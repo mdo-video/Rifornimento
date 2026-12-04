@@ -912,7 +912,7 @@ public class MainActivity extends Activity {
         }
         detail.addView(calcRow("Risparmio rispetto al più vicino",Fuel.e2(Math.max(0,saving))+" €",true));
         if(extraSaving>=.005)detail.addView(calcRow("Minimo costo stimato",Fuel.e2(cheapest.total)+" €",false));
-        detail.addView(Ui.text(this,"Soglia: "+Fuel.e2(minSave)+" € · penalità: 0,20 € per km A/R in più. Distanze stimate; importi arrotondati.",12,Ui.MUTED),Ui.wide(this,4));
+        detail.addView(Ui.text(this,"Soglia "+(Prefs.dynamicSaving(this)?"dinamica (1% del budget)":"manuale")+": "+Fuel.e2(minSave)+" € · penalità: 0,20 € per km A/R in più. Distanze stimate; importi arrotondati.",12,Ui.MUTED),Ui.wide(this,4));
         card.addView(box,Ui.wide(this,6));
 
         card.addView(routeActions(best.s,true),Ui.wide(this,8));

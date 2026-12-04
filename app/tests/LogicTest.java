@@ -32,6 +32,8 @@ public class LogicTest {
         java.io.File empty=new java.io.File(System.getProperty("java.io.tmpdir"),"rifornimento-empty-"+System.nanoTime());
         check(!Fuel.hasCache(empty)&&Fuel.cacheDue(empty,System.currentTimeMillis()),"empty cache");
         try{Fuel.loadCached(empty,42,14);throw new AssertionError("cache only should fail without files");}catch(java.io.IOException expected){}
-        System.out.println("OK history, migration, fuel, automatic comparisons and independent cache");
+        check(Math.abs(Fuel.dynamicThreshold(20)-.20)<1e-9,"dynamic threshold 20");
+        check(Math.abs(Fuel.dynamicThreshold(80)-.80)<1e-9,"dynamic threshold 80");
+        System.out.println("OK history, migration, fuel, automatic comparisons, independent cache and dynamic threshold");
     }
 }

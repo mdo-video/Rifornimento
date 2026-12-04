@@ -58,14 +58,39 @@ public class UpdatesActivity extends Activity {
             String tag=UpdateJob.prefs(this).getString("ready_version","");
             if(!notes.trim().isEmpty()&&!Updater.newer(tag,version)&&!Updater.newer(version,tag)){
                 col.addView(Ui.label(this,"Note della versione"),Ui.wide(this,8));
-                TextView text=Ui.text(this,notes.length()>1800?notes.substring(0,1800)+"…":notes,13,Ui.MUTED);col.addView(text,Ui.wide(this,4));
+                addNotes(col,notes);
             }
+        }
+        if(!ready){
+            col.addView(Ui.label(this,"Novità della versione installata"),Ui.wide(this,8));
+            try{
+                java.io.InputStream in=getAssets().open("changelog.md");
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                try{byte[] buf=new byte[2048];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}finally{in.close();}
+                addNotes(col,out.toString("UTF-8"));
+            }catch(java.io.IOException e){col.addView(Ui.text(this,"Consulta le note su GitHub.",13,Ui.MUTED));}
         }
         col.addView(Ui.label(this,"Aggiornamenti automatici"),Ui.wide(this,8));
         col.addView(Ui.text(this,"L’app controlla periodicamente le nuove versioni, scarica l’APK e invia una notifica quando è pronto. L’installazione resta una tua scelta.",14,Ui.MUTED),Ui.wide(this,4));
         Button details=Ui.button(this,"Tutte le versioni su GitHub",Ui.TEXT_ONLY);
         details.setOnClickListener(new View.OnClickListener(){public void onClick(View v){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/"+Updater.REPO+"/releases")));}catch(Exception ignored){}}});col.addView(details,Ui.wide(this,6));
         if(!message.isEmpty()&&ready)col.addView(Ui.text(this,message,13,Ui.MUTED),Ui.wide(this,4));
+    }
+    private void addNotes(LinearLayout col,String notes){
+        LinearLayout box=Ui.card(this);
+        for(String raw:notes.split("\\r?\\n")){
+            String line=raw.trim();
+            if(line.isEmpty())continue;
+            boolean bullet=line.startsWith("- ")||line.startsWith("* ");
+            boolean heading=line.startsWith("#");
+            if(heading)line=line.replaceFirst("^#+\\s*","");
+            else if(bullet)line=line.substring(2);
+            line=line.replace("**","");
+            TextView text=Ui.text(this,(bullet?"•  ":"")+line,heading?15:13,heading?Ui.TEXT:Ui.MUTED);
+            if(heading)text.setTypeface(Ui.medium());
+            box.addView(text,Ui.wide(this,5));
+        }
+        col.addView(box,Ui.wide(this,4));
     }
     private void check(){
         if(checking||installing)return;checking=true;message="";build();

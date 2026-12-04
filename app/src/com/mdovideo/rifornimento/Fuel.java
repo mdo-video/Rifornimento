@@ -421,6 +421,10 @@ final class Fuel {
         return best;
     }
 
+    static double dynamicThreshold(double budget){
+        return Math.round(Math.max(0,budget)*1.0)/100.0;
+    }
+
     static Option recommended(List<Option> list,double minimumSaving){
         if(list.isEmpty())return null;
         Option nearest=list.get(0),best=nearest;

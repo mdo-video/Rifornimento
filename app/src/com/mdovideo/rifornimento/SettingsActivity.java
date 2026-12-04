@@ -112,11 +112,12 @@ public class SettingsActivity extends Activity {
                 "Automatico confronta Self e Servito a parità di litri; tiene conto della deviazione stimata.",
                 0, null, null), Ui.wide(this, 0));
 
-        col.addView(Ui.settingRow(this,R.drawable.i_euro,"Risparmio minimo per una deviazione",Fuel.e2(Prefs.minSaving(this))+" € · tocca per modificare",0,null,new View.OnClickListener(){public void onClick(View v){
-            final double[] values={0,.25,.50,1,2,5};
-            String[] labels={"Nessuna soglia","0,25 €","0,50 €","1,00 €","2,00 €","5,00 €"};
-            int selected=-1;for(int i=0;i<values.length;i++)if(Math.abs(values[i]-Prefs.minSaving(a))<.001)selected=i;
-            new AlertDialog.Builder(a).setTitle("Quando vale la pena deviare?").setSingleChoiceItems(labels,selected,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){Prefs.setMinSaving(a,values[w]);d.dismiss();build();}}).setNegativeButton("Annulla",null).show();
+        col.addView(Ui.settingRow(this,R.drawable.i_euro,"Risparmio minimo per una deviazione",(Prefs.dynamicSaving(this)?"Dinamica · 1% del budget · ":"Manuale · ")+Fuel.e2(Prefs.minSaving(this))+" €",0,null,new View.OnClickListener(){public void onClick(View v){
+            final double[] values={-1,0,.25,.50,1,2,5};
+            String[] labels={"Dinamica · 1% del budget","Nessuna soglia minima","0,25 €","0,50 €","1,00 €","2,00 €","5,00 €"};
+            int selected=Prefs.dynamicSaving(a)?0:-1;
+            if(!Prefs.dynamicSaving(a))for(int i=1;i<values.length;i++)if(Math.abs(values[i]-Prefs.manualSaving(a))<.001)selected=i;
+            new AlertDialog.Builder(a).setTitle("Quando vale la pena deviare?").setSingleChoiceItems(labels,selected,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){Prefs.setDynamicSaving(a,w==0);if(w>0)Prefs.setMinSaving(a,values[w]);d.dismiss();build();}}).setNegativeButton("Annulla",null).show();
         }}),Ui.wide(this,4));
         // ---- App ----
         Ui.section(col, "App");

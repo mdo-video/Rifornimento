@@ -86,7 +86,16 @@ final class Prefs {
         sp(c).edit().putFloat("cons", (float) v).apply();
     }
 
+    static boolean dynamicSaving(Context c){
+        return sp(c).getBoolean("dynamic_saving",true);
+    }
+    static void setDynamicSaving(Context c,boolean value){
+        sp(c).edit().putBoolean("dynamic_saving",value).apply();
+    }
     static double minSaving(Context c) {
+        return dynamicSaving(c)?Fuel.dynamicThreshold(budget(c)):manualSaving(c);
+    }
+    static double manualSaving(Context c){
         return sp(c).getFloat("comparison_min_saving", .25f);
     }
 
