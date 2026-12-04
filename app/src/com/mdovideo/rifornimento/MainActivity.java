@@ -78,6 +78,7 @@ public class MainActivity extends Activity {
     private boolean updating;
     private boolean checkingUpdate;
     private boolean detailsExpanded;
+    private boolean comparisonExpanded;
     private int sortOrder=0;
     private int visibleOthers=20, visibleMissing=10;
     private String updateStatus = "";
@@ -924,17 +925,43 @@ public class MainActivity extends Activity {
         Fuel.Option self=Fuel.cheapest(Fuel.options(data,fuel,Fuel.SELF,litres,cons));
         Fuel.Option full=Fuel.cheapest(Fuel.options(data,fuel,Fuel.FULL,litres,cons));
         LinearLayout card=Ui.card(this);
-        card.setPadding(Ui.dp(this,12),Ui.dp(this,8),Ui.dp(this,12),Ui.dp(this,8));
-        TextView title=Ui.text(this,"Self o Servito?",16,Ui.TEXT);title.setTypeface(Ui.medium());card.addView(title);
-        card.addView(Ui.text(this,"Stessa quantità: "+litresText(litres)+" L · costo minimo stimato A/R",12,Ui.MUTED),Ui.wide(this,3));
-        if(self!=null)card.addView(comparisonRow("Self",self),Ui.wide(this,6));else card.addView(Ui.text(this,"Self: nessun prezzo disponibile",13,Ui.MUTED),Ui.wide(this,6));
-        if(full!=null)card.addView(comparisonRow("Servito",full),Ui.wide(this,4));else card.addView(Ui.text(this,"Servito: nessun prezzo disponibile",13,Ui.MUTED),Ui.wide(this,4));
+        card.setPadding(Ui.dp(this,12),Ui.dp(this,4),Ui.dp(this,12),Ui.dp(this,4));
+        String result;
         if(self!=null&&full!=null){
             double diff=full.total-self.total;
-            String result=Math.abs(diff)<.005?"Costo praticamente uguale":(diff>0?"Self":"Servito")+" costa "+Fuel.e2(Math.abs(diff))+" € in meno";
-            TextView verdict=Ui.text(this,result,14,Ui.ACCENT);verdict.setTypeface(Ui.medium());card.addView(verdict,Ui.wide(this,6));
-        }
-        card.addView(Ui.text(this,"Il consigliato considera anche la deviazione e la soglia di risparmio.",11,Ui.MUTED),Ui.wide(this,4));
+            result=Math.abs(diff)<.005?"Costo praticamente uguale":(diff>0?"Self":"Servito")+" costa "+Fuel.e2(Math.abs(diff))+" € in meno";
+        }else if(self!=null)result="Disponibile solo Self";
+        else if(full!=null)result="Disponibile solo Servito";
+        else result="Prezzi non disponibili";
+        LinearLayout head=Ui.row(this);
+        head.setMinimumHeight(Ui.dp(this,48));
+        head.setFocusable(true);
+        head.setBackground(Ui.ripple(null,Ui.shape(this,Color.WHITE,12)));
+        LinearLayout text=Ui.column(this);
+        text.addView(Ui.text(this,"Self o Servito?",12,Ui.MUTED));
+        TextView verdict=Ui.text(this,result,15,Ui.ACCENT);
+        verdict.setTypeface(Ui.medium());
+        text.addView(verdict);
+        head.addView(text,new LinearLayout.LayoutParams(0,-2,1));
+        final TextView arrow=Ui.text(this,comparisonExpanded?"▴":"▾",22,Ui.MUTED);
+        arrow.setGravity(Gravity.CENTER);
+        head.addView(arrow,new LinearLayout.LayoutParams(Ui.dp(this,32),-2));
+        card.addView(head,new LinearLayout.LayoutParams(-1,-2));
+        final LinearLayout details=Ui.column(this);
+        details.setVisibility(comparisonExpanded?View.VISIBLE:View.GONE);
+        details.addView(Ui.text(this,"Stessa quantità: "+litresText(litres)+" L · costo minimo stimato A/R",12,Ui.MUTED),Ui.wide(this,3));
+        if(self!=null)details.addView(comparisonRow("Self",self),Ui.wide(this,6));else details.addView(Ui.text(this,"Self: nessun prezzo disponibile",13,Ui.MUTED),Ui.wide(this,6));
+        if(full!=null)details.addView(comparisonRow("Servito",full),Ui.wide(this,4));else details.addView(Ui.text(this,"Servito: nessun prezzo disponibile",13,Ui.MUTED),Ui.wide(this,4));
+        details.addView(Ui.text(this,"Il consigliato considera anche la deviazione e la soglia di risparmio.",11,Ui.MUTED),Ui.wide(this,4));
+        card.addView(details,new LinearLayout.LayoutParams(-1,-2));
+        final String description="Self o Servito? "+result;
+        head.setContentDescription(description+(comparisonExpanded?". Comprimi dettagli":". Espandi dettagli"));
+        head.setOnClickListener(new View.OnClickListener(){public void onClick(View view){
+            comparisonExpanded=!comparisonExpanded;
+            details.setVisibility(comparisonExpanded?View.VISIBLE:View.GONE);
+            arrow.setText(comparisonExpanded?"▴":"▾");
+            head.setContentDescription(description+(comparisonExpanded?". Comprimi dettagli":". Espandi dettagli"));
+        }});
         return card;
     }
 
