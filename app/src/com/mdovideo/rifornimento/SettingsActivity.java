@@ -107,21 +107,9 @@ public class SettingsActivity extends Activity {
 
         // ---- Convenienza ----
         Ui.section(col, "Convenienza");
-        col.addView(Ui.settingRow(this, R.drawable.i_trend, "Risparmio minimo",
-                "Sotto " + Fuel.e2(Prefs.minSaving(this)) + " € di risparmio netto ti dico che il più vicino va bene lo stesso",
-                0, null, new View.OnClickListener() {
-                    public void onClick(View v) {
-                        Ui.askNumber(a, "Risparmio minimo",
-                                "Se andare più lontano ti fa risparmiare meno di questa cifra (strada già tolta), "
-                                        + "non vale la pena e ti consiglio il distributore più vicino.",
-                                "Euro", Fuel.e2(Prefs.minSaving(a)), 100, new Ui.NumberCallback() {
-                                    public void onNumber(double value) {
-                                        Prefs.setMinSaving(a, value);
-                                        build();
-                                    }
-                                });
-                    }
-                }), Ui.wide(this, 0));
+        col.addView(Ui.settingRow(this, R.drawable.i_trend, "Convenienza automatica",
+                "Risparmio netto meno 0,20 € per km aggiuntivo stimato (andata e ritorno).",
+                0, null, null), Ui.wide(this, 0));
 
         // ---- App ----
         Ui.section(col, "App");

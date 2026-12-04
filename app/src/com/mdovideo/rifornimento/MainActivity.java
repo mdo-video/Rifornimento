@@ -526,12 +526,14 @@ public class MainActivity extends Activity {
         }
         final Fuel.Option nearest = opts.get(0);
         Fuel.Option best = nearest;
-        for (Fuel.Option o : opts) if (o.total < best.total) best = o;
+        double bestScore = 0;
+        for (Fuel.Option o : opts) {
+            double extra = Math.max(0, 2 * (o.km - nearest.km));
+            double score = nearest.total - o.total - 0.20 * extra;
+            if (score > bestScore && nearest.total - o.total >= 0.005) { best = o; bestScore = score; }
+        }
         double saving = nearest.total - best.total;
-        double minSave = Prefs.minSaving(this);
-
-        if (saving < minSave) { best = nearest; saving = 0; }
-        // Raccomandazione coerente con la soglia.
+        double minSave = 0;
         TextView bl = Ui.label(this, "La scelta migliore");
         bl.setTextColor(G_BRIGHT);
         col.addView(bl);
@@ -708,7 +710,7 @@ public class MainActivity extends Activity {
             TextView h = Ui.text(this, "È anche il più vicino", 20, G_BRIGHT);
             h.setTypeface(Ui.medium());
             box.addView(h);
-            TextView d = Ui.text(this, "Nessuna alternativa supera la soglia di convenienza impostata (o costa meno).", 13, Ui.MUTED);
+            TextView d = Ui.text(this, "Nessuna alternativa offre un risparmio sufficiente rispetto alla deviazione stimata.", 13, Ui.MUTED);
             d.setPadding(0, Ui.dp(this, 4), 0, 0);
             box.addView(d);
         } else {
@@ -720,7 +722,7 @@ public class MainActivity extends Activity {
             TextView ht = Ui.text(this, "", 16, Ui.TEXT);
             ht.setText(h);
             box.addView(ht);
-            String why = "Rispetto ad " + nearest.s.title + ", il più vicino. Strada già detratta.";
+            String why = "Rispetto ad " + nearest.s.title + ": strada già detratta. Il risparmio giustifica la deviazione stimata.";
             if (saving < minSave) {
                 why += " Sotto la soglia di " + Fuel.e2(minSave) + " €: il più vicino va bene lo stesso.";
             }

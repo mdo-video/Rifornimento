@@ -16,7 +16,7 @@ final class CarPhoto {
  static void load(final Activity a, final LinearLayout row, final String car, final String details) {
   final ImageView view=(ImageView)row.getChildAt(0);
   final LinearLayout mid=(LinearLayout)row.getChildAt(1);
-  final String key=UUID.nameUUIDFromBytes(("v2 "+car+" "+details).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+  final String key=UUID.nameUUIDFromBytes(("v3 "+car+" "+details).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
   final File image=new File(a.getCacheDir(),key+".jpg"), credit=new File(a.getCacheDir(),key+".txt");
   pool.execute(new Runnable(){public void run(){
    try {
@@ -25,7 +25,13 @@ final class CarPhoto {
      String year=""; java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:19|20)[0-9]{2}").matcher(details); if(m.find())year=m.group();
      String model=car.replaceFirst("(?i)\\s+(?:[0-9]+(?:[.,][0-9]+)?\\s*(?:L\\b|[0-9]{2,}\\b)|[0-9]+(?:[.,][0-9]+)?\\s+|Turbo\\b|Hybrid\\b|Electric\\b).*","").trim();
      if(model.isEmpty())model=car;
-     String[] queries={model+" "+year+" automobile",model+" "+year,model+" automobile"};
+     String generation="";
+     if(model.equalsIgnoreCase("Fiat Panda") && !year.isEmpty()){
+      int y=Integer.parseInt(year);
+      generation=y>=2012?"319":y>=2003?"169":"141";
+     }
+     if(year.isEmpty())throw new IOException("Missing model year");
+     String[] queries=generation.isEmpty()?new String[]{model+" "+year+" automobile",model+" "+year}:new String[]{model+" "+generation+" front",model+" "+generation,model+" "+year};
      boolean saved=false;
      for(String query:queries){
       try {
@@ -40,6 +46,8 @@ final class CarPhoto {
          if(title.contains("interior")||title.contains("engine")||title.contains("logo")||title.contains("dashboard")||title.contains("wheel"))continue;
          boolean match=true;for(String word:model.toLowerCase(Locale.ROOT).split("\\s+"))if(word.length()>1&&!title.contains(word)){match=false;break;}if(!match)continue;
          JSONObject info=page.getJSONArray("imageinfo").getJSONObject(0), meta=info.getJSONObject("extmetadata");
+         String evidence=(title+" "+val(meta,"ImageDescription")+" "+val(meta,"Categories")).toLowerCase(Locale.ROOT);
+         if(!generation.isEmpty()){if(!java.util.regex.Pattern.compile("\\b"+generation+"\\b").matcher(evidence).find())continue;}else if(!java.util.regex.Pattern.compile("\\b"+year+"\\b").matcher(title+" "+val(meta,"ImageDescription")).find())continue;
          String license=val(meta,"LicenseShortName"), author=val(meta,"Artist"), licenseUrl=val(meta,"LicenseUrl");
          if(!(license.startsWith("CC BY")||license.equals("CC0")||license.equals("Public domain")))continue;
          if(license.startsWith("CC BY")&&(author.isEmpty()||licenseUrl.isEmpty()))continue;
@@ -68,6 +76,6 @@ final class CarPhoto {
   }});
  }
  private static String val(JSONObject o,String k){JSONObject v=o.optJSONObject(k);return v==null?"":Html.fromHtml(v.optString("value")).toString().trim();}
- private static byte[] get(String u,int limit)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent","Rifornimento/1.15 (https://github.com/mdo-video/Rifornimento)");try{return read(c.getInputStream(),limit);}finally{c.disconnect();}}
+ private static byte[] get(String u,int limit)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent","Rifornimento/1.16 (https://github.com/mdo-video/Rifornimento)");try{return read(c.getInputStream(),limit);}finally{c.disconnect();}}
  private static byte[] read(InputStream in,int limit)throws IOException{try(InputStream s=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=s.read(b))!=-1){if(out.size()+n>limit)throw new IOException();out.write(b,0,n);}return out.toByteArray();}}
 }
