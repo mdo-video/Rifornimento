@@ -61,8 +61,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.ver.outputs.tag }}
         run: |
+          NOTES="app/changelog/$TAG.md"
           if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ -f "$NOTES" ]; then
+              gh release edit "$TAG" --notes-file "$NOTES"
+            fi
             gh release upload "$TAG" "$PROJ/build/Rifornimento.apk" --clobber
           else
-            gh release create "$TAG" "$PROJ/build/Rifornimento.apk" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --generate-notes
+            if [ -f "$NOTES" ]; then
+              gh release create "$TAG" "$PROJ/build/Rifornimento.apk" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --notes-file "$NOTES"
+            else
+              gh release create "$TAG" "$PROJ/build/Rifornimento.apk" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --generate-notes
+            fi
           fi
