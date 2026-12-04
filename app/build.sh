@@ -8,6 +8,7 @@ rm -rf build && mkdir -p build/classes build/gen
 aapt package -f -m -J build/gen -M AndroidManifest.xml -S res -A assets -I "$JAR" \
   --min-sdk-version 26 --target-sdk-version 34 -F build/unsigned.apk
 # Niente lambda nel codice: dalvik-exchange non le converte.
+if grep -REn --include="*.java" -- "->|::" src; then echo "Lambda o method reference non supportata"; exit 1; fi
 javac -nowarn -encoding UTF-8 --release 8 -classpath "$JAR" -d build/classes src/com/mdovideo/rifornimento/*.java build/gen/com/mdovideo/rifornimento/R.java
 dalvik-exchange --dex --min-sdk-version=26 --output=build/classes.dex build/classes
 (cd build && zip -q unsigned.apk classes.dex)

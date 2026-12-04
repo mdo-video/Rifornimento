@@ -144,7 +144,7 @@ public class SettingsActivity extends Activity {
                         if(cars==null||cars.isEmpty()){status.setText(cars==null?"Catalogo non disponibile. Modifica la ricerca o usa Manuale.":"Veicolo non trovato nel catalogo offline. Usa Inserisci manualmente.");return;}
                         status.setText(cars.size()>=200?"Primi 200 risultati: precisa la ricerca":"Seleziona la motorizzazione ("+cars.size()+")");
                         list.setAdapter(new android.widget.ArrayAdapter<VehicleCatalog.Car>(SettingsActivity.this,android.R.layout.simple_list_item_1,cars));
-                        list.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener(){public void onItemClick(android.widget.AdapterView<?> parent,View view,int position,long id){if(position<0||position>=cars.size()||isFinishing()||isDestroyed())return;final VehicleCatalog.Car selected=cars.get(position);dialog.dismiss();ui.post(()->{if(!isFinishing()&&!isDestroyed())try{confirmCar(selected);}catch(RuntimeException e){android.util.Log.e("VehicleProfile","Conferma veicolo",e);Toast.makeText(SettingsActivity.this,"Errore apertura profilo: "+e.getClass().getSimpleName(),Toast.LENGTH_LONG).show();}});}});
+                        list.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener(){public void onItemClick(android.widget.AdapterView<?> parent,View view,int position,long id){if(position<0||position>=cars.size()||isFinishing()||isDestroyed())return;final VehicleCatalog.Car selected=cars.get(position);dialog.dismiss();ui.post(new Runnable(){public void run(){if(!isFinishing()&&!isDestroyed())try{confirmCar(selected);}catch(RuntimeException e){android.util.Log.e("VehicleProfile","Conferma veicolo",e);Toast.makeText(SettingsActivity.this,"Errore apertura profilo: "+e.getClass().getSimpleName(),Toast.LENGTH_LONG).show();}}});}});
                     }});
                 }});}}; ui.postDelayed(pending[0],200);
             }
@@ -158,7 +158,7 @@ public class SettingsActivity extends Activity {
         final android.widget.TextView specs=Ui.text(this,car.year+" · "+car.fuel+" · "+car.power+" CV · "+car.cc+" cm³",14,Ui.MUTED);
         form.addView(specs,Ui.wide(this,0));
         final int f=car.fuelIndex();
-        if(f<0||f>=Fuel.NAMES.length){new AlertDialog.Builder(this).setTitle("Carburante non supportato").setMessage("Seleziona un veicolo compatibile oppure inseriscilo manualmente.").setPositiveButton("Manuale",(d,w)->vehicleManual()).setNegativeButton("Chiudi",null).show();return;}
+        if(f<0||f>=Fuel.NAMES.length){new AlertDialog.Builder(this).setTitle("Carburante non supportato").setMessage("Seleziona un veicolo compatibile oppure inseriscilo manualmente.").setPositiveButton("Manuale",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){vehicleManual();}}).setNegativeButton("Chiudi",null).show();return;}
         final android.widget.EditText cons=new android.widget.EditText(this);
         cons.setInputType(8194); cons.setHint("Es. 6,0");
         final boolean hasCatalog=car.consumption>0;

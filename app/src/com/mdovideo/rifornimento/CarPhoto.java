@@ -20,8 +20,8 @@ final class CarPhoto {
   final String[] colors={"","white","black","grey","silver","red","blue","green","yellow","brown","orange"};
   final String[] names={"Qualsiasi","Bianco","Nero","Grigio","Argento","Rosso","Blu","Verde","Giallo","Marrone","Arancione"};
   view.setContentDescription("Scegli colore auto");
-  view.setOnClickListener(w->new android.app.AlertDialog.Builder(a).setTitle("Colore automobile").setSingleChoiceItems(names,color,(d,n)->{Prefs.setCarColor(a,n);d.dismiss();view.setImageResource(R.drawable.i_car);load(a,row,car,details);}).setNegativeButton("Annulla",null).show());
-  final String key=UUID.nameUUIDFromBytes(("v4 "+color+" "+car+" "+details).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+  view.setOnClickListener(new android.view.View.OnClickListener(){public void onClick(android.view.View w){new android.app.AlertDialog.Builder(a).setTitle("Colore automobile").setSingleChoiceItems(names,Prefs.carColor(a),new android.content.DialogInterface.OnClickListener(){public void onClick(android.content.DialogInterface d,int n){Prefs.setCarColor(a,n);d.dismiss();view.setImageResource(R.drawable.i_car);view.setColorFilter(new int[]{Ui.MUTED,0xffeeeeee,0xff222222,0xff888888,0xffbbbbbb,0xffe34b4b,0xff4488ee,0xff44aa66,0xffeebb33,0xff996644,0xffee8833}[n]);view.setScaleType(ImageView.ScaleType.CENTER_INSIDE);load(a,row,car,details);}}).setNegativeButton("Annulla",null).show();}});
+  final String key=UUID.nameUUIDFromBytes(("v5 "+color+" "+car+" "+details).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
   final File image=new File(a.getCacheDir(),key+".jpg"), credit=new File(a.getCacheDir(),key+".txt");
   if(!pending.add(key))return;
   pool.execute(new Runnable(){public void run(){
@@ -77,7 +77,7 @@ final class CarPhoto {
      try { view.clearColorFilter();view.setImageBitmap(bmp);view.setScaleType(ImageView.ScaleType.FIT_CENTER);
      view.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(a,64),Ui.dp(a,44)));
      view.setBackground(null); view.setClipToOutline(false);
-     view.setOnLongClickListener(w->{new android.app.AlertDialog.Builder(a).setTitle("Crediti fotografia").setMessage(lines[0]+"\n"+(lines.length>2?lines[2]:"")).setPositiveButton("Fonte",(d,n)->{if(lines.length>1)try{a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(lines[1])));}catch(Exception ignored){}}).setNegativeButton("Chiudi",null).show();return true;}); } catch(RuntimeException e){android.util.Log.w("Rifornimento","Photo display",e);}
+     view.setOnLongClickListener(new android.view.View.OnLongClickListener(){public boolean onLongClick(android.view.View w){new android.app.AlertDialog.Builder(a).setTitle("Crediti fotografia").setMessage(lines[0]+"\n"+(lines.length>2?lines[2]:"")).setPositiveButton("Fonte",new android.content.DialogInterface.OnClickListener(){public void onClick(android.content.DialogInterface d,int n){if(lines.length>1)try{a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(lines[1])));}catch(Exception ignored){}}}).setNegativeButton("Chiudi",null).show();return true;}}); } catch(RuntimeException e){android.util.Log.w("Rifornimento","Photo display",e);}
     }});
    }catch(Exception e){misses.put(key,System.currentTimeMillis());}finally{pending.remove(key);}
   }});
