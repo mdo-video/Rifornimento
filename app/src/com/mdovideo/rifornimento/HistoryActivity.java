@@ -1,0 +1,76 @@
+package com.mdovideo.rifornimento;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.graphics.Typeface;
+import java.util.List;
+import java.util.Calendar;
+import java.util.Locale;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+
+public class HistoryActivity extends Activity {
+    private int shown=30;
+    @Override protected void onCreate(Bundle state){super.onCreate(state);}
+    @Override protected void onResume(){super.onResume();build();}
+
+    private LinearLayout metric(String title,String value,String subtitle){
+        LinearLayout c=Ui.card(this);
+        c.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));
+        c.addView(Ui.text(this,title,12,Ui.MUTED));
+        TextView n=Ui.text(this,value,25,Ui.TEXT);n.setTypeface(Ui.medium());c.addView(n,Ui.wide(this,5));
+        c.addView(Ui.text(this,subtitle,11,Ui.MUTED),Ui.wide(this,3));
+        return c;
+    }
+    private void build(){
+        Ui.Page page=Ui.page(this,"Storico",true);
+        LinearLayout c=page.content;
+        List<History.Entry> entries=Prefs.history(this);
+        long now=System.currentTimeMillis();
+        double month=History.month(entries,now,0);
+        int known=0;for(History.Entry e:entries)if(e.time>0)known++;
+        LinearLayout metrics=Ui.row(this);
+        metrics.addView(metric("Questo mese",Fuel.e2(month)+" €",known==0?"Nessuna data disponibile":"Importi con data"),new LinearLayout.LayoutParams(0,-1,1));
+        LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,-1,1);mlp.leftMargin=Ui.dp(this,8);
+        metrics.addView(metric("Totale registrato",Fuel.e2(History.sum(entries))+" €",entries.size()+" rifornimenti"),mlp);
+        c.addView(metrics,Ui.wide(this,0));
+        c.addView(metric("Budget di riferimento",Fuel.e2(Prefs.budget(this))+" €",Prefs.budgetSource(this)),Ui.wide(this,8));
+        if(known>0){
+            c.addView(Ui.label(this,"Spesa negli ultimi sei mesi"),Ui.wide(this,8));
+            LinearLayout chart=Ui.card(this);
+            double[] values=new double[6];double max=1;
+            for(int i=0;i<6;i++){values[i]=History.month(entries,now,i-5);max=Math.max(max,values[i]);}
+            for(int i=0;i<6;i++){
+                Calendar d=Calendar.getInstance();d.setTimeInMillis(now);d.add(Calendar.MONTH,i-5);
+                LinearLayout row=Ui.row(this);
+                TextView name=Ui.text(this,new SimpleDateFormat("MMM",Locale.ITALY).format(d.getTime()),12,Ui.MUTED);
+                row.addView(name,new LinearLayout.LayoutParams(Ui.dp(this,35),-2));
+                LinearLayout track=Ui.row(this);track.setBackground(Ui.shape(this,Ui.CONTAINER_HIGHEST,6));
+                if(values[i]>0){View bar=new View(this);bar.setBackground(Ui.shape(this,Ui.ACCENT,6));track.addView(bar,new LinearLayout.LayoutParams(0,Ui.dp(this,10),(float)(values[i]/max)));View rest=new View(this);float remaining=(float)(1-values[i]/max);if(remaining>0)track.addView(rest,new LinearLayout.LayoutParams(0,Ui.dp(this,10),remaining));}
+                row.addView(track,new LinearLayout.LayoutParams(0,Ui.dp(this,10),1));
+                TextView val=Ui.text(this,Fuel.e2(values[i])+" €",12,Ui.TEXT);val.setGravity(android.view.Gravity.END);
+                row.addView(val,new LinearLayout.LayoutParams(Ui.dp(this,87),-2));
+                chart.addView(row,Ui.wide(this,8));
+            }
+            c.addView(chart);
+        }
+        if(known<entries.size())c.addView(Ui.text(this,"I rifornimenti delle versioni precedenti non hanno una data: sono inclusi nel totale, non nelle statistiche mensili.",13,Ui.MUTED),Ui.wide(this,12));
+        c.addView(Ui.label(this,"Rifornimenti registrati"),Ui.wide(this,8));
+        if(entries.isEmpty())c.addView(Ui.text(this,"Non hai ancora registrato rifornimenti. Usa il pulsante in Home.",14,Ui.MUTED),Ui.wide(this,8));
+        SimpleDateFormat fmt=new SimpleDateFormat("dd MMM yyyy · HH:mm",Locale.ITALY);
+        for(int i=entries.size()-1;i>=Math.max(0,entries.size()-shown);i--){
+            History.Entry e=entries.get(i);LinearLayout row=Ui.row(this);row.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));row.setBackground(Ui.shape(this,Ui.CONTAINER,16));
+            LinearLayout left=Ui.column(this);
+            left.addView(Ui.text(this,e.time>0?fmt.format(new Date(e.time)):"Data non disponibile",15,Ui.TEXT));
+            left.addView(Ui.text(this,e.fuel>=0?Fuel.NAMES[e.fuel]:"Carburante non registrato",12,Ui.MUTED),Ui.wide(this,3));
+            row.addView(left,new LinearLayout.LayoutParams(0,-2,1));
+            TextView price=Ui.text(this,Fuel.e2(e.euros)+" €",18,Ui.TEXT);price.setTypeface(Ui.medium());row.addView(price);
+            c.addView(row,Ui.wide(this,4));
+        }
+        if(entries.size()>shown){android.widget.Button more=Ui.button(this,"Mostra altri",Ui.OUTLINED);more.setOnClickListener(new View.OnClickListener(){public void onClick(View v){shown+=30;build();}});c.addView(more,Ui.wide(this,8));}
+        LinearLayout bottom=Ui.column(this);Ui.navigation(this,bottom,1);page.bottom.setVisibility(View.VISIBLE);page.bottom.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
+    }
+}

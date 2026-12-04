@@ -173,6 +173,7 @@ public class MainActivity extends Activity {
 
     private void start(boolean force) {
         if (loading) return;
+        if(lm==null){fail("Servizio di localizzazione non disponibile.");return;}
         if (!hasPermission()) {
             status = "Serve il permesso di posizione per trovare i distributori vicini.";
             if (!denied) askPermission();
@@ -257,7 +258,7 @@ public class MainActivity extends Activity {
     }
 
     private void beginTracking() {
-        if (!foreground || !hasPermission() || liveListener != null || !Prefs.setupDone(this)) return;
+        if (lm==null || !foreground || !hasPermission() || liveListener != null || !Prefs.setupDone(this)) return;
         liveListener = new LocationListener() {
             public void onLocationChanged(Location l) {
                 if (!foreground || l == null) return;
@@ -482,13 +483,14 @@ public class MainActivity extends Activity {
             col.addView(row, Ui.wide(this, r == 0 ? 0 : 8));
         }
 
-        if (fuel < 2) {
-            LinearLayout chips = Ui.row(this);
-            chips.addView(modeChip("Self", Fuel.SELF, mode));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.leftMargin = Ui.dp(this, 8);
-            chips.addView(modeChip("Servito", Fuel.FULL, mode), lp);
-            col.addView(chips, Ui.wide(this, 4));
+        LinearLayout controls=Ui.row(this);
+        if(fuel<2){
+            LinearLayout chips=Ui.row(this);
+            chips.addView(modeChip("Self",Fuel.SELF,mode),new LinearLayout.LayoutParams(0,-2,1));
+            LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(0,-2,1);
+            clp.leftMargin=Ui.dp(this,4);
+            chips.addView(modeChip("Servito",Fuel.FULL,mode),clp);
+            controls.addView(chips,new LinearLayout.LayoutParams(0,-2,1.15f));
         }
 
         double budget = Prefs.budget(this);
@@ -498,7 +500,7 @@ public class MainActivity extends Activity {
         TextView basis = Ui.text(this, "Calcolo su " + Fuel.e2(budget) + " € (circa " + litresText(litres) + " "
                 + (fuel == 3 ? "kg" : "L") + "), " + Fuel.n1(cons) + (fuel == 3 ? " kg/100 km" : " L/100 km") + ", andata e ritorno stimati", 12, Ui.OUTLINE);
         basis.setPadding(Ui.dp(this, 4), 0, 0, 0);
-        basis.setText("Budget " + Fuel.e2(budget) + " €  ·  Modifica ✎");
+        basis.setText("Budget " + Fuel.e2(budget) + " €  ✎");
         basis.setTextColor(Ui.ON_SECONDARY_CONTAINER);
         basis.setTextSize(13);
         basis.setGravity(Gravity.CENTER_VERTICAL);
@@ -506,8 +508,13 @@ public class MainActivity extends Activity {
         basis.setPadding(Ui.dp(this,12),0,Ui.dp(this,12),0);
         basis.setBackground(Ui.ripple(Ui.shape(this,Ui.SECONDARY_CONTAINER,14),Ui.shape(this,Color.WHITE,14)));
         basis.setOnClickListener(new View.OnClickListener(){public void onClick(View w){Ui.askNumber(MainActivity.this,"Importo previsto","Importo per il confronto","Euro",Fuel.e2(Prefs.budget(MainActivity.this)),500,new Ui.NumberCallback(){public void onNumber(double n){Prefs.setManualEuros(MainActivity.this,n);Prefs.setAuto(MainActivity.this,false);render();}});}});
-        col.addView(basis, Ui.wide(this, 4));
-
+        LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(0,-2,1);
+        if(fuel<2)blp.leftMargin=Ui.dp(this,6);
+        controls.addView(basis,blp);
+        col.addView(controls,Ui.wide(this,6));
+        TextView amount=Ui.text(this,"Circa "+litresText(litres)+(fuel==3?" kg":" L")+" · distanza stimata A/R",12,Ui.MUTED);
+        amount.setPadding(Ui.dp(this,4),Ui.dp(this,3),0,0);
+        col.addView(amount);
         addResults(col, fuel, mode, litres, cons);
         addRefuelButton(page);
     }
@@ -649,6 +656,8 @@ public class MainActivity extends Activity {
 
     private View modeChip(String label, final int value, int current) {
         TextView t = Ui.chip(this, label, value == current);
+        t.setPadding(Ui.dp(this,4),Ui.dp(this,4),Ui.dp(this,4),Ui.dp(this,4));
+        t.setTextSize(13);
         t.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 Prefs.setMode(MainActivity.this, value);
@@ -1046,7 +1055,11 @@ public class MainActivity extends Activity {
             }
         });
         page.bottom.setVisibility(View.VISIBLE);
-        page.bottom.addView(b, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout bottom=Ui.column(this);
+        bottom.addView(b,new LinearLayout.LayoutParams(-1,-2));
+        Ui.navigation(this,bottom,0);
+        page.bottom.setPadding(Ui.dp(this,12),Ui.dp(this,6),Ui.dp(this,12),Ui.dp(this,2));
+        page.bottom.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
     }
 
     // ---------- Primo avvio ----------

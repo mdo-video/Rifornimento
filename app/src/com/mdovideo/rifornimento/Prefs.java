@@ -109,31 +109,42 @@ final class Prefs {
         if (s.length() == 0) return out;
         for (String part : s.split(",")) {
             try {
-                out.add(Double.parseDouble(part));
+                double n=Double.parseDouble(part);
+                if(History.valid(n))out.add(n);
             } catch (NumberFormatException ignored) {
             }
         }
         return out;
     }
 
-    static void addLog(Context c, double euros) {
-        List<Double> l = log(c);
-        l.add(euros);
-        while (l.size() > KEEP) l.remove(0);
-        save(c, l);
+    static synchronized List<History.Entry> history(Context c) {
+        SharedPreferences store=sp(c);
+        if(store.contains("history_v1"))return History.decode(store.getString("history_v1",""));
+        List<History.Entry> entries=History.migrate(log(c));
+        store.edit().putString("history_v1",History.encode(entries)).apply();
+        return entries;
     }
 
-    static void clearLog(Context c) {
-        sp(c).edit().remove("elog").apply();
+    static synchronized void addLog(Context c, double euros) {
+        if(!History.valid(euros))return;
+        List<History.Entry> entries=history(c);
+        entries.add(new History.Entry(System.currentTimeMillis(),euros,fuel(c)));
+        List<Double> l=log(c);l.add(euros);
+        while(l.size()>KEEP)l.remove(0);
+        sp(c).edit().putString("elog",encodeLog(l)).putString("history_v1",History.encode(entries)).apply();
     }
 
-    private static void save(Context c, List<Double> l) {
+    static synchronized void clearLog(Context c) {
+        sp(c).edit().remove("elog").putString("history_v1","").apply();
+    }
+
+    private static String encodeLog(List<Double> l) {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < l.size(); i++) {
             if (i > 0) b.append(',');
             b.append(l.get(i).doubleValue());
         }
-        sp(c).edit().putString("elog", b.toString()).apply();
+        return b.toString();
     }
 
     /** True se la media viene dagli ultimi rifornimenti registrati. */

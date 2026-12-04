@@ -143,6 +143,42 @@ final class Ui {
         return p;
     }
 
+    static void navigation(final Activity a, LinearLayout parent, int selected) {
+        LinearLayout nav=row(a);
+        nav.setGravity(Gravity.CENTER);
+        String[] names={"Home","Storico","Impostazioni"};
+        int[] icons={R.drawable.i_home,R.drawable.i_history,R.drawable.i_settings};
+        for(int i=0;i<names.length;i++){
+            final int dest=i;
+            LinearLayout item=column(a);
+            item.setGravity(Gravity.CENTER);
+            item.setMinimumHeight(dp(a,60));
+            item.setPadding(0,dp(a,3),0,dp(a,3));
+            ImageView image=new ImageView(a);
+            image.setImageResource(icons[i]);
+            image.setColorFilter(i==selected?ON_SECONDARY_CONTAINER:MUTED);
+            image.setScaleType(ImageView.ScaleType.CENTER);
+            if(i==selected)image.setBackground(shape(a,SECONDARY_CONTAINER,20));
+            item.addView(image,new LinearLayout.LayoutParams(dp(a,64),dp(a,32)));
+            TextView label=text(a,names[i],12,i==selected?TEXT:MUTED);
+            if(i==selected)label.setTypeface(medium());
+            item.addView(label);
+            item.setContentDescription(names[i]+(i==selected?", selezionato":""));
+            item.setFocusable(true);
+            item.setBackground(ripple(null,shape(a,Color.WHITE,16)));
+            item.setOnClickListener(new View.OnClickListener(){public void onClick(View view){
+                if(dest==selected)return;
+                Class<?> target=dest==0?MainActivity.class:dest==1?HistoryActivity.class:SettingsActivity.class;
+                android.content.Intent intent=new android.content.Intent(a,target);
+                if(dest==0)intent.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP|android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                a.startActivity(intent);
+                if(!(a instanceof MainActivity))a.finish();
+            }});
+            nav.addView(item,new LinearLayout.LayoutParams(0,-2,1));
+        }
+        parent.addView(nav,new LinearLayout.LayoutParams(-1,-2));
+    }
+
     static LinearLayout column(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);

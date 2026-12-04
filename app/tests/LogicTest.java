@@ -1,0 +1,20 @@
+package com.mdovideo.rifornimento;
+import java.util.*;
+public class LogicTest {
+    static void check(boolean b,String msg){if(!b)throw new AssertionError(msg);}
+    public static void main(String[] args){
+        List<History.Entry> old=History.migrate(Arrays.asList(20.0,40.0,Double.NaN,-3.0));
+        check(old.size()==2&&old.get(0).time==0,"legacy date");
+        long now=System.currentTimeMillis();old.add(new History.Entry(now,30,0));
+        List<History.Entry> copy=History.decode(History.encode(old));
+        check(copy.size()==3&&History.sum(copy)==90,"history encoding");
+        check(History.month(copy,now,0)==30,"legacy excluded from month");
+        check(History.decode("bad;0:25:0;0:NaN:0").size()==1,"invalid history");
+        Fuel.Dataset d=new Fuel.Dataset();Fuel.Station st=new Fuel.Station();st.air=2;st.price[0][0]=1.7;d.stations.add(st);
+        Fuel.Option o=Fuel.options(d,0,0,20,6).get(0);
+        check(Math.abs(o.total-(34+2*2*1.3*6/100*1.7))<.000001,"round trip");
+        check(Math.abs(Fuel.zoneStats(d,0,0)[0]-1.7)<.000001,"zone mean");
+        check(Math.abs(Fuel.haversine(42,14,42,14))<.000001,"distance");
+        System.out.println("OK history, migration and fuel calculations");
+    }
+}

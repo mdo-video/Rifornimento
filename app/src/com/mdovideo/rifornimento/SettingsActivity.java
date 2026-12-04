@@ -66,12 +66,12 @@ public class SettingsActivity extends Activity {
                     }
                 }), Ui.wide(this, 4));
 
-        int n = Prefs.log(this).size();
+        int n = Prefs.history(this).size();
         col.addView(Ui.settingRow(this, R.drawable.i_delete, "Cancella i rifornimenti registrati",
                 n == 0 ? "Nessun rifornimento registrato" : n + " registrati", Ui.DANGER, null,
                 new View.OnClickListener() {
                     public void onClick(View v) {
-                        if (Prefs.log(a).size() == 0) return;
+                        if (Prefs.history(a).isEmpty()) return;
                         new AlertDialog.Builder(a)
                                 .setTitle("Cancellare il registro?")
                                 .setMessage("La spesa media tornerà quella impostata da te.")
@@ -121,6 +121,13 @@ public class SettingsActivity extends Activity {
                         checkUpdate();
                     }
                 }), Ui.wide(this, 4));
+        col.addView(Ui.settingRow(this,R.drawable.i_history,"Diagnostica locale",CrashLog.hasReport(this)?"Ultimo errore disponibile":"Nessun errore registrato",0,null,new View.OnClickListener(){public void onClick(View v){CrashLog.show(SettingsActivity.this);}}),Ui.wide(this,4));
+        if(!quickVehicle){
+            LinearLayout nav=Ui.column(this);
+            Ui.navigation(this,nav,2);
+            page.bottom.setVisibility(View.VISIBLE);
+            page.bottom.addView(nav,new LinearLayout.LayoutParams(-1,-2));
+        }
     }
 
     private void vehicle() {
