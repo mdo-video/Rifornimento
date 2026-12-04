@@ -912,20 +912,7 @@ public class MainActivity extends Activity {
         detail.addView(Ui.text(this,"Soglia: "+Fuel.e2(minSave)+" € · penalità: 0,20 € per km A/R in più. Distanze stimate; importi arrotondati.",12,Ui.MUTED),Ui.wide(this,4));
         card.addView(box,Ui.wide(this,6));
 
-        Button go = Ui.button(this, "Naviga", Ui.FILLED);
-        go.setTextColor(G_ON);
-        go.setPadding(Ui.dp(this,12),0,Ui.dp(this,12),0);
-        go.setMinHeight(Ui.dp(this, 48));
-        go.setMinimumHeight(Ui.dp(this, 48));
-        go.setBackground(Ui.ripple(Ui.shape(this, G_BRIGHT, 28), Ui.shape(this, Color.WHITE, 28)));
-        Ui.icon(go, R.drawable.i_nav);
-        go.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                openMaps(best.s);
-            }
-        });
-        go.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-2,-2);navLp.gravity=Gravity.CENTER_HORIZONTAL;navLp.topMargin=Ui.dp(this,8);card.addView(go,navLp);
+        card.addView(routeActions(best.s,true),Ui.wide(this,8));
         return card;
     }
 
@@ -982,8 +969,8 @@ public class MainActivity extends Activity {
         TextView price=Ui.text(this,Fuel.e2(o.total)+" €",18,Ui.TEXT);price.setTypeface(Ui.medium());row.addView(price);
         row.setMinimumHeight(Ui.dp(this,44));
         row.setBackground(Ui.ripple(null,Ui.shape(this,Color.WHITE,12)));
-        row.setContentDescription(label+" "+o.s.title+" "+Fuel.e2(o.total)+" euro. Apri navigazione");
-        row.setOnClickListener(new View.OnClickListener(){public void onClick(View v){openMaps(o.s);}});
+        row.setContentDescription(label+" "+o.s.title+" "+Fuel.e2(o.total)+" euro. Mostra opzioni percorso");
+        row.setOnClickListener(new View.OnClickListener(){public void onClick(View v){stationActions(o.s);}});
         return row;
     }
 
@@ -1013,11 +1000,9 @@ public class MainActivity extends Activity {
         price.setPadding(Ui.dp(this, 12), 0, 0, 0);
         card.addView(price, new LinearLayout.LayoutParams(-2, -2));
 
-        card.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                openMaps(o.s);
-            }
-        });
+        card.setContentDescription(o.s.title+". Mostra opzioni percorso");
+        card.setFocusable(true);
+        card.setOnClickListener(new View.OnClickListener(){public void onClick(View v){stationActions(o.s);}});
         return card;
     }
 
@@ -1068,7 +1053,7 @@ public class MainActivity extends Activity {
         ulp2.gravity = Gravity.END;
         right.addView(unit, ulp2);
         ImageView nav = new ImageView(this);
-        nav.setImageResource(R.drawable.i_nav);
+        nav.setImageResource(R.drawable.i_route);
         nav.setColorFilter(highlight ? Ui.ON_PRIMARY_CONTAINER : Ui.ACCENT);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24));
         nlp.gravity = Gravity.END;
@@ -1076,28 +1061,75 @@ public class MainActivity extends Activity {
         right.addView(nav, nlp);
         card.addView(right, new LinearLayout.LayoutParams(-2, -2));
 
-        card.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                openMaps(o.s);
-            }
-        });
+        card.setContentDescription(o.s.title+". Mostra opzioni percorso");
+        card.setFocusable(true);
+        card.setOnClickListener(new View.OnClickListener(){public void onClick(View v){stationActions(o.s);}});
         return card;
     }
 
-    private void openMaps(Fuel.Station s) {
-        Intent nav = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + s.lat + "," + s.lng + "&mode=d"));
+    /** Due azioni esplicite: solo il pulsante Naviga richiede la navigazione. */
+    private View routeActions(final Fuel.Station s,boolean featured){
+        LinearLayout row=Ui.row(this);
+        row.setGravity(Gravity.CENTER);
+        Button directions=Ui.button(this,"Indicazioni",Ui.OUTLINED);
+        Button navigate=Ui.button(this,"Naviga",Ui.FILLED);
+        directions.setPadding(Ui.dp(this,8),Ui.dp(this,6),Ui.dp(this,8),Ui.dp(this,6));
+        navigate.setPadding(Ui.dp(this,8),Ui.dp(this,6),Ui.dp(this,8),Ui.dp(this,6));
+        if(featured){
+            GradientDrawable outline=Ui.shape(this,Color.TRANSPARENT,24);
+            outline.setStroke(Ui.dp(this,1),G_BRIGHT);
+            directions.setBackground(Ui.ripple(outline,Ui.shape(this,Color.WHITE,24)));
+            directions.setTextColor(G_BRIGHT);
+            navigate.setBackground(Ui.ripple(Ui.shape(this,G_BRIGHT,24),Ui.shape(this,Color.WHITE,24)));
+            navigate.setTextColor(G_ON);
+        }
+        Ui.icon(directions,R.drawable.i_route);
+        Ui.icon(navigate,R.drawable.i_nav);
+        directions.setOnClickListener(new View.OnClickListener(){public void onClick(View v){openDirections(s);}});
+        navigate.setOnClickListener(new View.OnClickListener(){public void onClick(View v){openMaps(s);}});
+        row.addView(directions,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=Ui.dp(this,8);
+        row.addView(navigate,lp);
+        return row;
+    }
+
+    private void stationActions(final Fuel.Station s){
+        LinearLayout content=Ui.column(this);
+        content.setPadding(Ui.dp(this,20),Ui.dp(this,8),Ui.dp(this,20),Ui.dp(this,16));
+        content.addView(Ui.text(this,s.address==null?"":s.address,14,Ui.MUTED));
+        content.addView(Ui.text(this,"Visualizza il percorso e i tempi prima di partire, oppure avvia direttamente la navigazione.",14,Ui.TEXT),Ui.wide(this,12));
+        final AlertDialog dialog=new AlertDialog.Builder(this).setTitle(s.title).setView(content).setNegativeButton("Chiudi",null).create();
+        LinearLayout actions=Ui.row(this);
+        Button directions=Ui.button(this,"Indicazioni",Ui.OUTLINED);
+        Button navigate=Ui.button(this,"Naviga",Ui.FILLED);
+        directions.setPadding(Ui.dp(this,6),Ui.dp(this,6),Ui.dp(this,6),Ui.dp(this,6));
+        navigate.setPadding(Ui.dp(this,6),Ui.dp(this,6),Ui.dp(this,6),Ui.dp(this,6));
+        Ui.icon(directions,R.drawable.i_route);Ui.icon(navigate,R.drawable.i_nav);
+        directions.setOnClickListener(new View.OnClickListener(){public void onClick(View v){dialog.dismiss();openDirections(s);}});
+        navigate.setOnClickListener(new View.OnClickListener(){public void onClick(View v){dialog.dismiss();openMaps(s);}});
+        actions.addView(directions,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=Ui.dp(this,8);actions.addView(navigate,lp);
+        content.addView(actions,Ui.wide(this,16));dialog.show();
+    }
+
+    private void openDirections(Fuel.Station s){
+        // Maps Directions URL: senza dir_action=navigate, mostra il percorso.
+        Uri uri=Uri.parse("https://www.google.com/maps/dir/").buildUpon()
+            .appendQueryParameter("api","1")
+            .appendQueryParameter("destination",s.lat+","+s.lng)
+            .appendQueryParameter("travelmode","driving").build();
+        Intent maps=new Intent(Intent.ACTION_VIEW,uri);
+        maps.setPackage("com.google.android.apps.maps");
+        try{startActivity(maps);return;}catch(ActivityNotFoundException ignored){}
+        try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}
+        catch(ActivityNotFoundException e){Toast.makeText(this,"Nessuna app di mappe disponibile",Toast.LENGTH_LONG).show();}
+    }
+
+    private void openMaps(Fuel.Station s){
+        Intent nav=new Intent(Intent.ACTION_VIEW,Uri.parse("google.navigation:q="+s.lat+","+s.lng+"&mode=d"));
         nav.setPackage("com.google.android.apps.maps");
-        try {
-            startActivity(nav);
-            return;
-        } catch (ActivityNotFoundException ignored) {
-        }
-        Uri geo = Uri.parse("geo:" + s.lat + "," + s.lng + "?q=" + s.lat + "," + s.lng + "(" + Uri.encode(s.title) + ")");
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, geo));
-        } catch (ActivityNotFoundException e) {
-            Toast.makeText(this, "Nessuna app di mappe installata", Toast.LENGTH_LONG).show();
-        }
+        try{startActivity(nav);return;}catch(ActivityNotFoundException ignored){}
+        openDirections(s);
     }
 
     private void addRefuelButton(Ui.Page page) {
