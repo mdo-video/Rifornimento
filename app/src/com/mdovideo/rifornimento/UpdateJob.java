@@ -22,12 +22,17 @@ public class UpdateJob extends JobService {
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("auto_updates",Context.MODE_PRIVATE);}
 
     static void schedule(Context c){
-        JobScheduler js=(JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-        if(js==null)return;
-        for(JobInfo j:js.getAllPendingJobs())if(j.getId()==JOB)return;
-        js.schedule(new JobInfo.Builder(JOB,new ComponentName(c,UpdateJob.class))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setPeriodic(6L*60*60*1000).setPersisted(true).build());
+        try {
+            JobScheduler js=(JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            if(js==null)return;
+            for(JobInfo j:js.getAllPendingJobs())if(j.getId()==JOB)return;
+            int result=js.schedule(new JobInfo.Builder(JOB,new ComponentName(c,UpdateJob.class))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPeriodic(6L*60*60*1000).setPersisted(true).build());
+            if(result!=JobScheduler.RESULT_SUCCESS)android.util.Log.w("Rifornimento","Pianificazione aggiornamenti non disponibile");
+        } catch(RuntimeException e) {
+            android.util.Log.w("Rifornimento","Pianificazione aggiornamenti non disponibile; controllo in primo piano ancora attivo",e);
+        }
     }
 
     static boolean allowed(Context c){
