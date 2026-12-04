@@ -1,6 +1,7 @@
 package com.mdovideo.rifornimento;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.os.Bundle;
@@ -36,7 +37,7 @@ public class SettingsActivity extends Activity {
         final Activity a = this;
         Ui.Page page = Ui.page(this, "Impostazioni", true);
         LinearLayout col = page.content;
-        col.setPadding(Ui.dp(this, 8), Ui.dp(this, 0), Ui.dp(this, 8), Ui.dp(this, 32));
+        col.setPadding(Ui.dp(this, 12), Ui.dp(this, 0), Ui.dp(this, 12), Ui.dp(this, 24));
 
         // ---- Rifornimento ----
         Ui.section(col, "Rifornimento");
@@ -53,7 +54,7 @@ public class SettingsActivity extends Activity {
                                     }
                                 });
                     }
-                }), Ui.wide(this, 0));
+                }), Ui.wide(this, 4));
 
         final Switch sw = Ui.toggle(this, Prefs.auto(this));
         col.addView(Ui.settingRow(this, R.drawable.i_history, "Calcolo automatico",
@@ -63,7 +64,7 @@ public class SettingsActivity extends Activity {
                         Prefs.setAuto(a, !Prefs.auto(a));
                         build();
                     }
-                }), Ui.wide(this, 0));
+                }), Ui.wide(this, 4));
 
         int n = Prefs.log(this).size();
         col.addView(Ui.settingRow(this, R.drawable.i_delete, "Cancella i rifornimenti registrati",
@@ -83,13 +84,13 @@ public class SettingsActivity extends Activity {
                                 })
                                 .show();
                     }
-                }), Ui.wide(this, 0));
+                }), Ui.wide(this, 4));
 
         // ---- Auto ----
         Ui.section(col, "Auto");
         col.addView(Ui.settingRow(this, R.drawable.i_car, "Profilo veicolo",
                 Prefs.carModel(this).isEmpty() ? "Inserisci marca, modello, cilindrata e anno" : Prefs.carModel(this) + " · " + Prefs.carDetails(this), 0, null,
-                new View.OnClickListener() { public void onClick(View v) { vehicle(); } }), Ui.wide(this, 0));
+                new View.OnClickListener() { public void onClick(View v) { vehicle(); } }), Ui.wide(this, 4));
         col.addView(Ui.settingRow(this, R.drawable.i_car, "Consumo",
                 Fuel.n1(Prefs.consumption(this)) + (Prefs.fuel(this) == 3 ? " kg/100 km · " : " L/100 km · ") + Prefs.carSource(this), 0, null,
                 new View.OnClickListener() {
@@ -103,7 +104,7 @@ public class SettingsActivity extends Activity {
                                     }
                                 });
                     }
-                }), Ui.wide(this, 0));
+                }), Ui.wide(this, 4));
 
         // ---- Convenienza ----
         Ui.section(col, "Convenienza");
@@ -113,12 +114,13 @@ public class SettingsActivity extends Activity {
 
         // ---- App ----
         Ui.section(col, "App");
+        col.addView(Ui.settingRow(this,R.drawable.i_update,"Notifiche aggiornamenti",UpdateJob.allowed(this)?"Download automatico · tocca per gestire":"Attiva le notifiche per gli APK pronti",0,null,new View.OnClickListener(){public void onClick(View v){Intent i=new Intent("android.settings.APP_NOTIFICATION_SETTINGS");i.putExtra("android.provider.extra.APP_PACKAGE",getPackageName());try{startActivity(i);}catch(Exception e){startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));}}}),Ui.wide(this,4));
         col.addView(Ui.settingRow(this, R.drawable.i_update, "Cerca aggiornamenti",
                 "Versione " + Updater.installed(this), 0, null, new View.OnClickListener() {
                     public void onClick(View v) {
                         checkUpdate();
                     }
-                }), Ui.wide(this, 0));
+                }), Ui.wide(this, 4));
     }
 
     private void vehicle() {
@@ -214,7 +216,7 @@ public class SettingsActivity extends Activity {
                 Updater.Info found = null;
                 String error = null;
                 try {
-                    found = Updater.latest();
+                    found = UpdateJob.check(getApplicationContext());
                 } catch (Exception e) {
                     error = e.getMessage() == null ? e.toString() : e.getMessage();
                 }
@@ -243,16 +245,16 @@ public class SettingsActivity extends Activity {
 
     private void offer(final Updater.Info info) {
         new AlertDialog.Builder(this)
-                .setTitle("Versione " + info.version + " disponibile")
+                .setTitle("Versione " + info.version + " pronta")
                 .setNegativeButton("Più tardi", null)
-                .setPositiveButton("Aggiorna ora", new DialogInterface.OnClickListener() {
+                .setPositiveButton("Installa", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
-                        Toast.makeText(SettingsActivity.this, "Scarico l'aggiornamento…", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(SettingsActivity.this, "Apro l’installazione…", Toast.LENGTH_SHORT).show();
                         new Thread(new Runnable() {
                             public void run() {
                                 String error = null;
                                 try {
-                                    Updater.install(SettingsActivity.this, info);
+                                    Updater.installReady(SettingsActivity.this);
                                 } catch (Exception e) {
                                     error = e.getMessage() == null ? e.toString() : e.getMessage();
                                 }

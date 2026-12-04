@@ -76,6 +76,9 @@ public class MainActivity extends Activity {
     private Fuel.Dataset data;
     private Updater.Info update;
     private boolean updating;
+    private boolean checkingUpdate;
+    private boolean detailsExpanded;
+    private int visibleOthers=20, visibleMissing=10;
     private String updateStatus = "";
 
     @Override
@@ -89,11 +92,17 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         foreground = true;
+        UpdateJob.schedule(this);
         if (!Prefs.setupDone(this)) return;
+        if (android.os.Build.VERSION.SDK_INT>=33 && !UpdateJob.allowed(this) && !UpdateJob.prefs(this).getBoolean("asked",false) && hasPermission()) {
+            UpdateJob.prefs(this).edit().putBoolean("asked",true).apply();
+            requestPermissions(new String[]{UpdateJob.PERMISSION}, 2);
+        }
+        handleUpdateIntent();
         beginTracking();
         if (data == null || System.currentTimeMillis() - lastLoad > REFRESH_AFTER) start(false);
         else render();
-        if (System.currentTimeMillis() - Prefs.lastCheck(this) > 12L * 3600 * 1000) checkUpdate(false);
+        if (System.currentTimeMillis() - Prefs.lastCheck(this) > 60L * 60 * 1000) checkUpdate(false);
     }
 
     @Override
@@ -109,8 +118,35 @@ public class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleUpdateIntent();
+    }
+
+    private void handleUpdateIntent() {
+        Intent intent=getIntent();
+        if(intent==null || !intent.getBooleanExtra(UpdateJob.OPEN_READY,false))return;
+        intent.removeExtra(UpdateJob.OPEN_READY);
+        if(updating)return;
+        updating=true;
+        new Thread(new Runnable(){public void run(){
+            String problem=null;
+            try{Updater.installReady(MainActivity.this);}catch(Exception e){problem=e.getMessage();}
+            final String error=problem;
+            ui.post(new Runnable(){public void run(){
+                updating=false;
+                if(!isDestroyed()){
+                    if(error!=null)Toast.makeText(MainActivity.this,error,Toast.LENGTH_LONG).show();
+                    render();
+                }
+            }});
+        }}).start();
+    }
+
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        if (code == 2) { if(UpdateJob.allowed(this))checkUpdate(false); return; }
         if (code != REQ_LOCATION) return;
         boolean ok = false;
         for (int r : results) if (r == PackageManager.PERMISSION_GRANTED) ok = true;
@@ -431,6 +467,7 @@ public class MainActivity extends Activity {
             return;
         }
 
+        col.addView(Ui.label(this, "Prezzi medi in zona"));
         // Quattro carburanti: prezzo medio nella zona.
         for (int r = 0; r < 1; r++) {
             LinearLayout row = new LinearLayout(this);
@@ -461,7 +498,13 @@ public class MainActivity extends Activity {
         TextView basis = Ui.text(this, "Calcolo su " + Fuel.e2(budget) + " € (circa " + litresText(litres) + " "
                 + (fuel == 3 ? "kg" : "L") + "), " + Fuel.n1(cons) + (fuel == 3 ? " kg/100 km" : " L/100 km") + ", andata e ritorno stimati", 12, Ui.OUTLINE);
         basis.setPadding(Ui.dp(this, 4), 0, 0, 0);
-        basis.setText("Calcolo: " + Fuel.e2(budget) + " € · Modifica ✎");
+        basis.setText("Budget " + Fuel.e2(budget) + " €  ·  Modifica ✎");
+        basis.setTextColor(Ui.ON_SECONDARY_CONTAINER);
+        basis.setTextSize(13);
+        basis.setGravity(Gravity.CENTER_VERTICAL);
+        basis.setMinHeight(Ui.dp(this,44));
+        basis.setPadding(Ui.dp(this,12),0,Ui.dp(this,12),0);
+        basis.setBackground(Ui.ripple(Ui.shape(this,Ui.SECONDARY_CONTAINER,14),Ui.shape(this,Color.WHITE,14)));
         basis.setOnClickListener(new View.OnClickListener(){public void onClick(View w){Ui.askNumber(MainActivity.this,"Importo previsto","Importo per il confronto","Euro",Fuel.e2(Prefs.budget(MainActivity.this)),500,new Ui.NumberCallback(){public void onNumber(double n){Prefs.setManualEuros(MainActivity.this,n);Prefs.setAuto(MainActivity.this,false);render();}});}});
         col.addView(basis, Ui.wide(this, 4));
 
@@ -471,10 +514,10 @@ public class MainActivity extends Activity {
 
     private View updateCard() {
         LinearLayout c = Ui.column(this);
-        int p = Ui.dp(this, 16);
+        int p = Ui.dp(this, 12);
         c.setPadding(p, p, p, p);
-        c.setBackground(Ui.shape(this, Ui.PRIMARY_CONTAINER, 16));
-        TextView t = Ui.text(this, "Aggiornamento " + update.version + " disponibile", 17, Ui.ON_PRIMARY_CONTAINER);
+        c.setBackground(Ui.shape(this, Ui.PRIMARY_CONTAINER, 20));
+        TextView t = Ui.text(this, "Aggiornamento " + update.version + " pronto", 17, Ui.ON_PRIMARY_CONTAINER);
         t.setTypeface(Ui.medium());
         c.addView(t);
         String notes = update.notes.trim();
@@ -487,7 +530,7 @@ public class MainActivity extends Activity {
             st.setPadding(0, Ui.dp(this, 12), 0, 0);
             c.addView(st);
         } else {
-            Button b = Ui.button(this, "Aggiorna ora", Ui.FILLED);
+            Button b = Ui.button(this, "Installa aggiornamento", Ui.FILLED);
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     installUpdate();
@@ -499,12 +542,14 @@ public class MainActivity extends Activity {
     }
 
     private void checkUpdate(final boolean manual) {
+        if(checkingUpdate)return;
+        checkingUpdate=true;
         new Thread(new Runnable() {
             public void run() {
                 Updater.Info found = null;
                 String error = null;
                 try {
-                    found = Updater.latest();
+                    found = UpdateJob.check(getApplicationContext());
                 } catch (Exception e) {
                     error = e.getMessage() == null ? e.toString() : e.getMessage();
                 }
@@ -512,6 +557,7 @@ public class MainActivity extends Activity {
                 final String err = error;
                 ui.post(new Runnable() {
                     public void run() {
+                        checkingUpdate=false;
                         if (isDestroyed()) return;
                         if (err == null) {
                             Prefs.setLastCheck(MainActivity.this, System.currentTimeMillis());
@@ -534,14 +580,14 @@ public class MainActivity extends Activity {
     private void installUpdate() {
         if (updating || update == null) return;
         updating = true;
-        updateStatus = "Scarico l'aggiornamento…";
+        updateStatus = "Apro l’installazione…";
         render();
         final Updater.Info info = update;
         new Thread(new Runnable() {
             public void run() {
                 String error = null;
                 try {
-                    Updater.install(MainActivity.this, info);
+                    Updater.installReady(MainActivity.this);
                 } catch (Exception e) {
                     error = e.getMessage() == null ? e.toString() : e.getMessage();
                 }
@@ -580,11 +626,15 @@ public class MainActivity extends Activity {
         c.setClickable(true);
         int main = selected ? Ui.ON_PRIMARY_CONTAINER : Ui.TEXT;
         int soft = selected ? Ui.ON_PRIMARY_CONTAINER : Ui.MUTED;
-        TextView name = Ui.text(this, Fuel.NAMES[f], 11, soft);
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setMinimumHeight(Ui.dp(this,76));
+        c.setContentDescription(Fuel.NAMES[f]+(selected?", selezionato":"")+", prezzo medio");
+        TextView name = Ui.text(this, Fuel.NAMES[f], 12, soft);
         name.setTypeface(Ui.medium());
         c.addView(name);
         boolean has = stats[2] > 0;
-        TextView price = Ui.text(this, has ? Fuel.p3(stats[0]) : "—", 18, main);
+        TextView price = Ui.text(this, has ? Fuel.p3(stats[0]) : "—", 19, main);
+        price.setTypeface(Ui.medium());
         price.setPadding(0, Ui.dp(this, 4), 0, 0);
         c.addView(price);
         c.addView(Ui.text(this, Fuel.UNITS[f], 10, soft));
@@ -654,7 +704,7 @@ public class MainActivity extends Activity {
                     + nearest.s.title + ", strada inclusa.", 13, Ui.MUTED);
             how.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), Ui.dp(this, 4));
             col.addView(how);
-            for (int i = 0; i < others.size(); i++) {
+            for (int i = 0; i < Math.min(visibleOthers,others.size()); i++) {
                 Fuel.Option o = others.get(i);
                 double diff = nearest.total - o.total;
                 double extraKm = 2 * (o.km - nearest.km);
@@ -683,14 +733,19 @@ public class MainActivity extends Activity {
                     fg = AMBER;
                     bg = AMBER_BG;
                 }
-                LinearLayout extra = Ui.row(this);
+                LinearLayout extra = Ui.column(this);
                 extra.addView(pill(label, fg, bg));
                 TextView road = Ui.text(this, "strada +" + Fuel.n1(extraKm) + " km = " + Fuel.e2(roadExtra) + " €",
                         12, Ui.MUTED);
                 LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-2, -2);
-                rlp.leftMargin = Ui.dp(this, 10);
+                rlp.topMargin = Ui.dp(this, 3);
                 extra.addView(road, rlp);
                 col.addView(listCard(o, fuel, extra), Ui.wide(this, i == 0 ? 0 : 8));
+            }
+            if(others.size()>visibleOthers){
+                Button more=Ui.button(this,"Mostra altri distributori ("+(others.size()-visibleOthers)+")",Ui.OUTLINED);
+                more.setOnClickListener(new View.OnClickListener(){public void onClick(View v){visibleOthers+=20;render();}});
+                col.addView(more,Ui.wide(this,8));
             }
         }
 
@@ -711,8 +766,13 @@ public class MainActivity extends Activity {
         });
         if (!missing.isEmpty()) {
             col.addView(Ui.label(this, "Senza prezzo " + fname + " (" + missing.size() + ")"));
-            for (int i = 0; i < missing.size(); i++) {
+            for (int i = 0; i < Math.min(visibleMissing,missing.size()); i++) {
                 col.addView(stationCard(missing.get(i), fuel, false, null, null), Ui.wide(this, i == 0 ? 0 : 8));
+            }
+            if(missing.size()>visibleMissing){
+                Button more=Ui.button(this,"Mostra altri senza prezzo ("+(missing.size()-visibleMissing)+")",Ui.OUTLINED);
+                more.setOnClickListener(new View.OnClickListener(){public void onClick(View v){visibleMissing+=20;render();}});
+                col.addView(more,Ui.wide(this,8));
             }
         }
     }
@@ -773,7 +833,7 @@ public class MainActivity extends Activity {
         int p = Ui.dp(this, 10);
         card.setPadding(p, p, p, p);
         GradientDrawable bg = Ui.shape(this, G_BG, 20);
-        bg.setStroke(Ui.dp(this, 2), G_BRIGHT);
+        bg.setStroke(Ui.dp(this, 1), G_LINE);
         card.setBackground(bg);
 
         LinearLayout head = Ui.row(this);
@@ -795,7 +855,7 @@ public class MainActivity extends Activity {
         box.setPadding(bp, bp, bp, bp);
         box.setBackground(Ui.shape(this, G_DARK, 16));
         if (same) {
-            TextView h = Ui.text(this, "È anche il più vicino", 20, G_BRIGHT);
+            TextView h = Ui.text(this, "È anche il più vicino", 16, G_BRIGHT);
             h.setTypeface(Ui.medium());
             box.addView(h);
             TextView d = Ui.text(this, "Nessuna alternativa offre un risparmio sufficiente rispetto alla deviazione stimata.", 13, Ui.MUTED);
@@ -825,9 +885,9 @@ public class MainActivity extends Activity {
             llp.bottomMargin = Ui.dp(this, 8);
             line.setVisibility(View.GONE); box.addView(line, llp);
 
-            final LinearLayout detail=Ui.column(this); detail.setVisibility(View.GONE);
-            TextView more=Ui.text(this,"Dettagli del calcolo ▾",12,Ui.MUTED); box.addView(more); box.addView(detail);
-            more.setOnClickListener(new View.OnClickListener(){public void onClick(View w){detail.setVisibility(detail.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}});
+            final LinearLayout detail=Ui.column(this); detail.setVisibility(detailsExpanded?View.VISIBLE:View.GONE);
+            final TextView more=Ui.text(this,detailsExpanded?"Dettagli del calcolo ▴":"Dettagli del calcolo ▾",13,Ui.MUTED); more.setMinHeight(Ui.dp(this,40));more.setGravity(Gravity.CENTER_VERTICAL);box.addView(more);box.addView(detail);
+            more.setOnClickListener(new View.OnClickListener(){public void onClick(View w){detailsExpanded=!detailsExpanded;detail.setVisibility(detailsExpanded?View.VISIBLE:View.GONE);more.setText(detailsExpanded?"Dettagli del calcolo ▴":"Dettagli del calcolo ▾");}});
             double fuelSaving = litres * (nearest.price - best.price);
             double roadExtra = roadCost(best, litres) - roadCost(nearest, litres);
             double extraKm = 2 * (best.km - nearest.km);
@@ -840,8 +900,8 @@ public class MainActivity extends Activity {
         Button go = Ui.button(this, "Naviga", Ui.FILLED);
         go.setTextColor(G_ON);
         go.setPadding(Ui.dp(this,12),0,Ui.dp(this,12),0);
-        go.setMinHeight(Ui.dp(this, 44));
-        go.setMinimumHeight(Ui.dp(this, 44));
+        go.setMinHeight(Ui.dp(this, 48));
+        go.setMinimumHeight(Ui.dp(this, 48));
         go.setBackground(Ui.ripple(Ui.shape(this, G_BRIGHT, 28), Ui.shape(this, Color.WHITE, 28)));
         Ui.icon(go, R.drawable.i_nav);
         go.setOnClickListener(new View.OnClickListener() {
@@ -849,7 +909,7 @@ public class MainActivity extends Activity {
                 openMaps(best.s);
             }
         });
-        card.addView(go, Ui.wide(this, 6));
+        LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-2,-2);navLp.gravity=Gravity.END;navLp.topMargin=Ui.dp(this,4);card.addView(go,navLp);
         return card;
     }
 
@@ -857,7 +917,7 @@ public class MainActivity extends Activity {
     private View listCard(final Fuel.Option o, int fuel, View extra) {
         LinearLayout card = Ui.row(this);
         card.setGravity(Gravity.TOP);
-        int p = Ui.dp(this, 16);
+        int p = Ui.dp(this, 12);
         card.setPadding(p, p, p, p);
         GradientDrawable bg = Ui.shape(this, Ui.CONTAINER, 16);
         card.setBackground(Ui.ripple(bg, Ui.shape(this, Color.WHITE, 16)));
@@ -889,7 +949,7 @@ public class MainActivity extends Activity {
 
     private View stationCard(final Fuel.Option o, int fuel, boolean highlight, String headline, String detail) {
         LinearLayout card = Ui.row(this);
-        int p = Ui.dp(this, 16);
+        int p = Ui.dp(this, 12);
         card.setPadding(p, p, p, p);
         GradientDrawable bg = Ui.shape(this, highlight ? Ui.PRIMARY_CONTAINER : Ui.CONTAINER, 16);
         card.setBackground(Ui.ripple(bg, Ui.shape(this, Color.WHITE, 16)));
@@ -967,7 +1027,7 @@ public class MainActivity extends Activity {
     }
 
     private void addRefuelButton(Ui.Page page) {
-        Button b = Ui.button(this, "Ho fatto rifornimento", Ui.TONAL);
+        Button b = Ui.button(this, "Ho fatto rifornimento", Ui.FILLED);
         Ui.icon(b, R.drawable.i_fuel);
         b.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {

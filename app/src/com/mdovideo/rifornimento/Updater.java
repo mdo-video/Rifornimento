@@ -10,6 +10,14 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import java.util.HashSet;
+import java.util.Arrays;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -104,40 +112,79 @@ final class Updater {
         return out;
     }
 
-    /** Scarica l'APK dentro una sessione dell'installer e la conferma; poi Android chiede il consenso. */
-    static void install(Context c, Info info) throws IOException {
-        HttpURLConnection conn = open(info.url);
+    private static File cached(Context c) { return new File(c.getFilesDir(), "ready-update.apk"); }
+
+    private static void validate(Context c, File file, String expected) throws IOException {
+        PackageManager pm = c.getPackageManager();
         try {
-            if (conn.getResponseCode() != 200) throw new IOException("Download: errore " + conn.getResponseCode());
-            PackageInstaller pi = c.getPackageManager().getPackageInstaller();
-            PackageInstaller.SessionParams params =
-                    new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-            int id = pi.createSession(params);
-            PackageInstaller.Session s = pi.openSession(id);
-            try {
-                InputStream in = conn.getInputStream();
-                OutputStream out = s.openWrite("update", 0, info.size > 0 ? info.size : -1);
-                try {
-                    byte[] buf = new byte[65536];
-                    int n;
-                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                    s.fsync(out);
-                } finally {
-                    out.close();
-                    in.close();
+            PackageInfo incoming = pm.getPackageArchiveInfo(file.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+            PackageInfo current = pm.getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNATURES);
+            if (incoming == null || !c.getPackageName().equals(incoming.packageName)
+                    || incoming.versionCode <= current.versionCode
+                    || !newer(incoming.versionName, current.versionName)
+                    || (expected != null && (newer(expected, incoming.versionName) || newer(incoming.versionName, expected)))
+                    || incoming.signatures == null || current.signatures == null
+                    || !new HashSet<Signature>(Arrays.asList(incoming.signatures)).equals(new HashSet<Signature>(Arrays.asList(current.signatures))))
+                throw new IOException("APK non compatibile o firma non valida");
+        } catch (PackageManager.NameNotFoundException e) { throw new IOException(e); }
+    }
+
+    static synchronized boolean ready(Context c, Info info) {
+        File file = cached(c);
+        if (!file.isFile()) return false;
+        try { validate(c,file,info == null ? null : info.version); return true; }
+        catch (IOException e) { return false; }
+    }
+
+    static synchronized void prepare(Context c, Info info) throws IOException {
+        if (ready(c,info)) return;
+        File tmp = new File(c.getFilesDir(),"update-download.tmp");
+        HttpURLConnection conn = open(info.url);
+        long total=0;
+        try {
+            if (conn.getResponseCode()!=200) throw new IOException("Download: errore "+conn.getResponseCode());
+            try(InputStream in=conn.getInputStream();FileOutputStream out=new FileOutputStream(tmp)){
+                byte[] buf=new byte[65536];int n;
+                while((n=in.read(buf))!=-1){
+                    if(Thread.currentThread().isInterrupted())throw new IOException("Download sospeso");
+                    total+=n;
+                    if(total>150L*1024*1024)throw new IOException("APK troppo grande");
+                    out.write(buf,0,n);
                 }
-                Intent done = new Intent(c, InstallReceiver.class);
-                // FLAG_UPDATE_CURRENT | FLAG_MUTABLE (l'installer deve poter aggiungere i dati).
-                PendingIntent pending = PendingIntent.getBroadcast(c, id, done, 0x08000000 | 0x02000000);
-                s.commit(pending.getIntentSender());
-            } catch (IOException e) {
-                s.abandon();
-                throw e;
-            } finally {
-                s.close();
+                out.getFD().sync();
             }
+            if(info.size>0 && total!=info.size)throw new IOException("Download incompleto");
+            validate(c,tmp,info.version);
+            if(!tmp.renameTo(cached(c)))throw new IOException("Salvataggio APK non riuscito");
+        } finally {conn.disconnect();tmp.delete();}
+    }
+
+    static void install(Context c, Info info) throws IOException {
+        prepare(c,info);
+        installReady(c);
+    }
+
+    static synchronized void installReady(Context c) throws IOException {
+        File file=cached(c);
+        validate(c,file,null);
+        PackageInstaller pi=c.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        int id=pi.createSession(params);
+        PackageInstaller.Session session=pi.openSession(id);
+        boolean committed=false;
+        try {
+            try(InputStream in=new FileInputStream(file);OutputStream out=session.openWrite("base.apk",0,file.length())){
+                byte[] buf=new byte[65536];int n;
+                while((n=in.read(buf))!=-1)out.write(buf,0,n);
+                session.fsync(out);
+            }
+            Intent done=new Intent(c,InstallReceiver.class);
+            PendingIntent pending=PendingIntent.getBroadcast(c,id,done,0x08000000|0x02000000);
+            session.commit(pending.getIntentSender());
+            committed=true;
         } finally {
-            conn.disconnect();
+            if(!committed)try{session.abandon();}catch(Exception ignored){}
+            session.close();
         }
     }
 

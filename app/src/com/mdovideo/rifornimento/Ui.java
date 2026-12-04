@@ -106,8 +106,8 @@ final class Ui {
         p.root.addView(column, new FrameLayout.LayoutParams(-1, -1));
 
         p.bar = row(a);
-        p.bar.setPadding(dp(a, 4), dp(a, 8), dp(a, 4), dp(a, 4));
-        p.bar.setMinimumHeight(dp(a, 64));
+        p.bar.setPadding(dp(a, 4), dp(a, 2), dp(a, 4), dp(a, 2));
+        p.bar.setMinimumHeight(dp(a, 56));
         if (back) {
             ImageButton b = iconButton(a, R.drawable.i_back, "Indietro", TEXT);
             b.setOnClickListener(new View.OnClickListener() {
@@ -117,7 +117,8 @@ final class Ui {
             });
             p.bar.addView(b);
         }
-        p.title = text(a, title, back ? 22 : 28, TEXT);
+        p.title = text(a, title, back ? 21 : 24, TEXT);
+        p.title.setTypeface(medium());
         p.title.setSingleLine(true);
         p.title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         p.title.setPadding(dp(a, back ? 4 : 12), 0, dp(a, 8), 0);
@@ -126,13 +127,15 @@ final class Ui {
 
         ScrollView scroll = new ScrollView(a);
         p.content = column(a);
-        p.content.setPadding(dp(a, 16), dp(a, 8), dp(a, 16), dp(a, 32));
+        p.content.setPadding(dp(a, 12), dp(a, 4), dp(a, 12), dp(a, 20));
+        scroll.setClipToPadding(false);
+        scroll.setFillViewport(true);
         scroll.addView(p.content);
         column.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         p.bottom = row(a);
         p.bottom.setBackgroundColor(CONTAINER);
-        p.bottom.setPadding(dp(a, 16), dp(a, 12), dp(a, 16), dp(a, 12));
+        p.bottom.setPadding(dp(a, 12), dp(a, 8), dp(a, 12), dp(a, 8));
         p.bottom.setVisibility(View.GONE);
         column.addView(p.bottom, new LinearLayout.LayoutParams(-1, -2));
 
@@ -166,6 +169,7 @@ final class Ui {
         t.setText(s);
         t.setTextSize(sp);
         t.setTextColor(color);
+        t.setIncludeFontPadding(false);
         return t;
     }
 
@@ -177,7 +181,7 @@ final class Ui {
     static TextView label(Context c, String s) {
         TextView t = text(c, s, 14, ACCENT);
         t.setTypeface(medium());
-        t.setPadding(dp(c, 4), dp(c, 8), 0, dp(c, 8));
+        t.setPadding(dp(c, 4), dp(c, 10), 0, dp(c, 6));
         return t;
     }
 
@@ -250,7 +254,7 @@ final class Ui {
         TextView t = text(c, s, 14, selected ? ON_SECONDARY_CONTAINER : MUTED);
         t.setTypeface(medium());
         t.setGravity(Gravity.CENTER);
-        t.setMinHeight(dp(c, 40));
+        t.setMinHeight(dp(c, 44));
         t.setPadding(dp(c, 16), dp(c, 4), dp(c, 16), dp(c, 4));
         GradientDrawable bg = shape(c, selected ? SECONDARY_CONTAINER : Color.TRANSPARENT, 8);
         if (!selected) bg.setStroke(dp(c, 1), OUTLINE_VARIANT);
@@ -327,9 +331,9 @@ final class Ui {
     static LinearLayout settingRow(Context c, int icon, String headline, String supporting, int tint,
                                    View trailing, View.OnClickListener l) {
         LinearLayout r = row(c);
-        r.setMinimumHeight(dp(c, 72));
+        r.setMinimumHeight(dp(c, 64));
         r.setPadding(dp(c, 16), dp(c, 10), dp(c, 16), dp(c, 10));
-        r.setBackground(ripple(null, shape(c, Color.WHITE, 16)));
+        r.setBackground(ripple(shape(c,CONTAINER,16), shape(c, Color.WHITE, 16)));
         if (l != null) {
             r.setClickable(true);
             r.setOnClickListener(l);
