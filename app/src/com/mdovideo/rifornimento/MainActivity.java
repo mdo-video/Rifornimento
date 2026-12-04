@@ -414,16 +414,11 @@ public class MainActivity extends Activity {
         dashboardScroll = scroll;
         if (oldScroll > 0) scroll.post(new Runnable(){public void run(){if(dashboardScroll == scroll) scroll.scrollTo(0,oldScroll);}});
         page.action(R.drawable.i_refresh,"Aggiorna dati",new View.OnClickListener(){public void onClick(View v){
-            android.widget.PopupMenu menu=new android.widget.PopupMenu(MainActivity.this,v);
-            menu.getMenu().add(0,1,0,"Aggiorna tutto");
-            menu.getMenu().add(0,2,1,"Solo posizione");
-            menu.getMenu().add(0,3,2,"Solo prezzi MIMIT");
-            menu.setOnMenuItemClickListener(new android.widget.PopupMenu.OnMenuItemClickListener(){public boolean onMenuItemClick(android.view.MenuItem item){
-                int id=item.getItemId();
-                if(id==1||id==2){denied=false;start(true);}
-                if(id==1||id==3)refreshPrices(true);
-                return true;
-            }});menu.show();
+            new AlertDialog.Builder(MainActivity.this).setTitle("Aggiorna dati")
+                .setItems(new String[]{"Aggiorna tutto","Solo posizione","Solo prezzi MIMIT"},new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){
+                    if(w==0||w==1){denied=false;start(true);}
+                    if(w==0||w==2)refreshPrices(true);
+                }}).show();
         }});
         page.action(R.drawable.i_settings, "Impostazioni", new View.OnClickListener() {
             public void onClick(View v) {
