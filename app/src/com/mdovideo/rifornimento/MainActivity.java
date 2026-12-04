@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
     private boolean updating;
     private boolean checkingUpdate;
     private boolean detailsExpanded;
+    private boolean vehicleExpanded, statusExpanded, averagesExpanded;
     private boolean comparisonExpanded;
     private int sortOrder=0;
     private int visibleOthers=20, visibleMissing=10;
@@ -458,7 +459,13 @@ public class MainActivity extends Activity {
         vehicle.setFocusable(true);
         LinearLayout.LayoutParams vehicleLp = Ui.wide(this, 0);
         vehicleLp.bottomMargin = Ui.dp(this, 4);
-        col.addView(vehicle, vehicleLp);
+        final LinearLayout vehicleDetails=Ui.column(this);
+        vehicleDetails.addView(vehicle,vehicleLp);
+        vehicleDetails.setVisibility(vehicleExpanded||car.isEmpty()?View.VISIBLE:View.GONE);
+        final TextView vehicleToggle=Ui.text(this,car.isEmpty()?"Configura automobile":"Auto · "+shortCar+(vehicleExpanded?" ▴":" ▾"),12,Ui.MUTED);
+        vehicleToggle.setGravity(Gravity.CENTER_VERTICAL);vehicleToggle.setMinHeight(Ui.dp(this,32));vehicleToggle.setFocusable(true);
+        vehicleToggle.setOnClickListener(new View.OnClickListener(){public void onClick(View w){vehicleExpanded=!vehicleExpanded;render();}});
+        if(!car.isEmpty())col.addView(vehicleToggle);col.addView(vehicleDetails);
 
         addRefreshStatus(col);
 
@@ -486,31 +493,38 @@ public class MainActivity extends Activity {
             return;
         }
 
-        col.addView(Ui.label(this,"Prezzi medi in zona · €/L (metano €/kg)"));
-        // Quattro carburanti: prezzo medio nella zona.
-        for (int r = 0; r < 1; r++) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            for (int c = 0; c < 4; c++) {
-                int f = c;
-                View card = fuelCard(f, f == fuel, Fuel.zoneStats(data, f, mode));
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-                if (c > 0) lp.leftMargin = Ui.dp(this, 3);
-                row.addView(card, lp);
+        LinearLayout filters=Ui.row(this);
+        double[] stats=Fuel.zoneStats(data,fuel,mode);
+        TextView fuelSelect=Ui.chip(this,Fuel.NAMES[fuel]+" ▾",true);
+        fuelSelect.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),0);
+        fuelSelect.setOnClickListener(new View.OnClickListener(){public void onClick(View w){
+            new AlertDialog.Builder(MainActivity.this).setTitle("Carburante").setSingleChoiceItems(Fuel.NAMES,fuel,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){Prefs.setFuel(MainActivity.this,n);visibleOthers=20;visibleMissing=10;d.dismiss();render();}}).setNegativeButton("Chiudi",null).show();
+        }});
+        filters.addView(fuelSelect,new LinearLayout.LayoutParams(0,-2,1));
+        if(fuel<2){
+            TextView modeSelect=Ui.chip(this,Fuel.modeName(mode)+" ▾",false);
+            modeSelect.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),0);
+            modeSelect.setOnClickListener(new View.OnClickListener(){public void onClick(View w){
+                final int[] choices={Fuel.AUTO,Fuel.SELF,Fuel.FULL};
+                new AlertDialog.Builder(MainActivity.this).setTitle("Modalità di rifornimento").setSingleChoiceItems(new String[]{"Automatico","Self","Servito"},mode==Fuel.AUTO?0:mode==Fuel.SELF?1:2,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){Prefs.setMode(MainActivity.this,choices[n]);visibleOthers=20;visibleMissing=10;d.dismiss();render();}}).setNegativeButton("Chiudi",null).show();
+            }});
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=Ui.dp(this,6);filters.addView(modeSelect,lp);
+        }
+        col.addView(filters,Ui.wide(this,4));
+        TextView averages=Ui.text(this,"Media zona: "+(stats[2]>0?Fuel.p3(stats[0])+" "+Fuel.UNITS[fuel]:"—")+(averagesExpanded?" ▴":" ▾"),12,Ui.MUTED);
+        averages.setMinHeight(Ui.dp(this,32));averages.setGravity(Gravity.CENTER_VERTICAL);averages.setFocusable(true);
+        averages.setOnClickListener(new View.OnClickListener(){public void onClick(View w){averagesExpanded=!averagesExpanded;render();}});
+        col.addView(averages);
+        if(averagesExpanded){
+            LinearLayout row=Ui.row(this);
+            for(int f=0;f<4;f++){
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(f>0)lp.leftMargin=Ui.dp(this,3);
+                row.addView(fuelCard(f,f==fuel,Fuel.zoneStats(data,f,mode)),lp);
             }
-            col.addView(row, Ui.wide(this, r == 0 ? 0 : 8));
+            col.addView(row,Ui.wide(this,2));
+            col.addView(Ui.text(this,"€/L · Metano €/kg",11,Ui.MUTED));
         }
 
-        if(fuel<2){
-            LinearLayout chips=Ui.row(this);
-            String[] labels={"Automatico","Self","Servito"};int[] modes={Fuel.AUTO,Fuel.SELF,Fuel.FULL};
-            for(int i=0;i<3;i++){
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,i==0?1.3f:1f);
-                if(i>0)lp.leftMargin=Ui.dp(this,4);
-                chips.addView(modeChip(labels[i],modes[i],mode),lp);
-            }
-            col.addView(chips,Ui.wide(this,6));
-        }
         double budget=Prefs.budget(this);
         double litres=budget/Fuel.referencePrice(data,fuel);
         double cons=Prefs.consumption(this);
@@ -631,7 +645,12 @@ public class MainActivity extends Activity {
         else if(!pricesRefreshing&&stamp>0&&Fuel.cacheDue(getFilesDir(),System.currentTimeMillis()))prices+=" · da aggiornare";
         info.addView(statusText("Prezzi MIMIT",prices),Ui.wide(this,3));
         if(data!=null)info.addView(Ui.text(this,Fuel.stationsInZone(data)+" distributori entro "+(int)Fuel.ZONE_KM+" km",11,Ui.MUTED),Ui.wide(this,3));
-        col.addView(info,Ui.wide(this,0));
+        boolean warning=locating||pricesRefreshing||latestFix==null||stale||status.length()>0||priceStatus.length()>0||Fuel.cacheDue(getFilesDir(),System.currentTimeMillis());
+        String summary=(data==null?"Stato dati":Fuel.stationsInZone(data)+" distributori · prezzi "+(data.date.isEmpty()?"salvati":data.date))+(warning?" · verifica stato":"");
+        TextView toggle=Ui.text(this,summary+(statusExpanded?" ▴":" ▾"),12,warning?AMBER:Ui.MUTED);
+        toggle.setGravity(Gravity.CENTER_VERTICAL);toggle.setMinHeight(Ui.dp(this,32));toggle.setFocusable(true);
+        toggle.setOnClickListener(new View.OnClickListener(){public void onClick(View w){statusExpanded=!statusExpanded;render();}});
+        col.addView(toggle);if(statusExpanded||data==null)col.addView(info,Ui.wide(this,0));
     }
 
     private TextView statusText(String label,String value){
@@ -874,34 +893,35 @@ public class MainActivity extends Activity {
         card.addView(head, Ui.wide(this, 0));
 
         LinearLayout box=Ui.column(this);
-        int bp=Ui.dp(this,10);
+        int bp=Ui.dp(this,8);
         box.setPadding(bp,bp,bp,bp);
-        box.setBackground(Ui.shape(this,G_DARK,16));
+        box.setBackground(Ui.shape(this,G_DARK,12));
 
         TextView outcome=Ui.text(this,same?"Ti conviene restare vicino":Fuel.e2(saving)+" € di risparmio netto stimato",same?16:19,G_BRIGHT);
         outcome.setTypeface(Ui.medium());box.addView(outcome,new LinearLayout.LayoutParams(-1,-2));
         String explanation=same?"È il distributore più vicino tra quelli con un prezzo disponibile.":"Rispetto al più vicino: "+nearest.s.title+(fuel<2?" · "+Fuel.modeName(nearest.mode):"")+".";
         TextView context=Ui.text(this,explanation,13,Ui.MUTED);
-        box.addView(context,Ui.wide(this,4));
+        box.addView(context,Ui.wide(this,2));
+        final LinearLayout detail=Ui.column(this);detail.setVisibility(detailsExpanded?View.VISIBLE:View.GONE);
         double extraSaving=cheapest==null?0:best.total-cheapest.total;
         if(extraSaving>=.005){
             String option=cheapest.s.title+(fuel<2?" · "+Fuel.modeName(cheapest.mode):"");
             String reason=same&&extraSaving<minSave?"Sotto la soglia di "+Fuel.e2(minSave)+" €.":"La deviazione non conviene secondo i criteri impostati.";
             TextView alternative=Ui.text(this,option+" costa "+Fuel.e2(extraSaving)+" € in meno, viaggio incluso. "+reason,13,Ui.MUTED);
-            box.addView(alternative,Ui.wide(this,5));
+            detail.addView(alternative,Ui.wide(this,5));
+            if(same)box.addView(Ui.text(this,"Alternativa: "+Fuel.e2(extraSaving)+" € in meno · dettagli",12,Ui.MUTED),Ui.wide(this,2));
         }else if(same){
-            box.addView(Ui.text(this,"Ha anche il costo complessivo più basso (o equivalente al centesimo).",13,Ui.MUTED),Ui.wide(this,5));
+            detail.addView(Ui.text(this,"Ha anche il costo complessivo più basso (o equivalente al centesimo).",13,Ui.MUTED),Ui.wide(this,5));
         }
         View rule=new View(this);rule.setBackgroundColor(G_LINE);
-        LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,Ui.dp(this,1));divider.topMargin=Ui.dp(this,8);divider.bottomMargin=Ui.dp(this,4);box.addView(rule,divider);
-        box.addView(calcRow("Alla pompa · circa "+litresText(litres)+(fuel==3?" kg":" L"),Fuel.e2(litres*best.price)+" €",false));
-        box.addView(calcRow("Carburante per il viaggio A/R",Fuel.e2(roadCost(best,litres))+" €",false));
-        box.addView(calcRow("Totale con il viaggio",Fuel.e2(best.total)+" €",true));
-        final LinearLayout detail=Ui.column(this);detail.setVisibility(detailsExpanded?View.VISIBLE:View.GONE);
-        final TextView more=Ui.text(this,detailsExpanded?"Come calcolo la convenienza ▴":"Come calcolo la convenienza ▾",13,Ui.MUTED);
-        more.setMinHeight(Ui.dp(this,44));more.setGravity(Gravity.CENTER_VERTICAL);more.setFocusable(true);
+        LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,Ui.dp(this,1));divider.topMargin=Ui.dp(this,8);divider.bottomMargin=Ui.dp(this,4);detail.addView(rule,divider);
+        detail.addView(calcRow("Alla pompa · circa "+litresText(litres)+(fuel==3?" kg":" L"),Fuel.e2(litres*best.price)+" €",false));
+        detail.addView(calcRow("Carburante per il viaggio A/R",Fuel.e2(roadCost(best,litres))+" €",false));
+        detail.addView(calcRow("Totale con il viaggio",Fuel.e2(best.total)+" €",true));
+        final TextView more=Ui.text(this,detailsExpanded?"Nascondi dettagli ▴":"Costi e dettagli ▾",12,Ui.MUTED);
+        more.setMinHeight(Ui.dp(this,32));more.setGravity(Gravity.CENTER_VERTICAL);more.setFocusable(true);
         box.addView(more,new LinearLayout.LayoutParams(-1,-2));box.addView(detail,new LinearLayout.LayoutParams(-1,-2));
-        more.setOnClickListener(new View.OnClickListener(){public void onClick(View w){detailsExpanded=!detailsExpanded;detail.setVisibility(detailsExpanded?View.VISIBLE:View.GONE);more.setText(detailsExpanded?"Come calcolo la convenienza ▴":"Come calcolo la convenienza ▾");}});
+        more.setOnClickListener(new View.OnClickListener(){public void onClick(View w){detailsExpanded=!detailsExpanded;detail.setVisibility(detailsExpanded?View.VISIBLE:View.GONE);more.setText(detailsExpanded?"Nascondi dettagli ▴":"Costi e dettagli ▾");}});
         detail.addView(Ui.text(this,"Confronto la stessa quantità di carburante. Il budget serve a stimare la quantità, non è un limite di spesa.",12,Ui.MUTED),Ui.wide(this,2));
         detail.addView(calcRow("Riferimento · "+nearest.s.title,Fuel.e2(nearest.total)+" €",false));
         if(!same){
