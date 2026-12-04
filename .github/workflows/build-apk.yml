@@ -1,11 +1,9 @@
 name: Estrai e Compila APK
 
 on:
-  # Permette di avviare la compilazione manualmente con un clic
   workflow_dispatch:
-  # Si avvia anche ogni volta che fai push sul branch main
   push:
-    branches: [ main ]
+    branches: [ main, master ]
 
 jobs:
   build:
@@ -18,8 +16,13 @@ jobs:
       - name: 2. Estrai il file ZIP
         run: |
           mkdir -p progetto_estratto
-          # Sostituisci 'progetto.zip' con il nome esatto del tuo file
-          unzip -q progetto.zip -d progetto_estratto
+          ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Errore: Nessun file .zip trovato nella repository!"
+            exit 1
+          fi
+          echo "Estrazione di $ZIP_FILE..."
+          unzip -q "$ZIP_FILE" -d progetto_estratto
 
       - name: 3. Configura Java (JDK 17)
         uses: actions/setup-java@v4
@@ -29,7 +32,6 @@ jobs:
 
       - name: 4. Compila l'APK
         run: |
-          # Trova automaticamente la cartella che contiene gradlew
           PROJECT_DIR=$(find progetto_estratto -name "gradlew" -printf "%h\n" | head -n 1)
           if [ -z "$PROJECT_DIR" ]; then
             echo "Errore: gradlew non trovato nello ZIP!"
