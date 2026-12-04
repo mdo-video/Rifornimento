@@ -51,6 +51,10 @@ final class Prefs {
         sp(c).edit().putFloat("euros", (float) v).apply();
     }
 
+    static boolean saveVehicle(Context c,String name,String details,int fuel,double consumption,String source) {
+        if(name==null||name.trim().isEmpty()||fuel<0||fuel>3||!(consumption>0&&consumption<=50))return false;
+        return sp(c).edit().putString("car",name.trim()).putString("carDetails",details).putInt("fuel",fuel).putFloat("cons",(float)consumption).putString("carSource",source).commit();
+    }
     static String carModel(Context c) {
         return sp(c).getString("car", "");
     }

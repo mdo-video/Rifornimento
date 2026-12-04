@@ -144,7 +144,7 @@ public class SettingsActivity extends Activity {
                         if(cars==null||cars.isEmpty()){status.setText(cars==null?"Catalogo non disponibile. Modifica la ricerca o usa Manuale.":"Veicolo non trovato nel catalogo offline. Usa Inserisci manualmente.");return;}
                         status.setText(cars.size()>=200?"Primi 200 risultati: precisa la ricerca":"Seleziona la motorizzazione ("+cars.size()+")");
                         list.setAdapter(new android.widget.ArrayAdapter<VehicleCatalog.Car>(SettingsActivity.this,android.R.layout.simple_list_item_1,cars));
-                        list.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener(){public void onItemClick(android.widget.AdapterView<?> parent,View view,int position,long id){if(position<0||position>=cars.size()||isFinishing()||isDestroyed())return;dialog.dismiss();confirmCar(cars.get(position));}});
+                        list.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener(){public void onItemClick(android.widget.AdapterView<?> parent,View view,int position,long id){if(position<0||position>=cars.size()||isFinishing()||isDestroyed())return;final VehicleCatalog.Car selected=cars.get(position);dialog.dismiss();ui.post(()->{if(!isFinishing()&&!isDestroyed())try{confirmCar(selected);}catch(RuntimeException e){android.util.Log.e("VehicleProfile","Conferma veicolo",e);Toast.makeText(SettingsActivity.this,"Errore apertura profilo: "+e.getClass().getSimpleName(),Toast.LENGTH_LONG).show();}});}});
                     }});
                 }});}}; ui.postDelayed(pending[0],200);
             }
@@ -170,7 +170,7 @@ public class SettingsActivity extends Activity {
         final android.widget.ScrollView scroll=new android.widget.ScrollView(this); scroll.addView(form);
         final AlertDialog dialog=new AlertDialog.Builder(this).setTitle(car.name).setView(scroll).setNegativeButton("Annulla",null).setPositiveButton("Salva",null).create();
         form.setFocusableInTouchMode(true); form.requestFocus();
-        dialog.setOnShowListener(new DialogInterface.OnShowListener(){public void onShow(DialogInterface d){dialog.getButton(-1).setOnClickListener(new View.OnClickListener(){public void onClick(View v){double value;try{value=Double.parseDouble(cons.getText().toString().replace(',','.'));}catch(Exception e){value=0;}if(!(value>0&&value<=50)){cons.setError("Inserisci un consumo valido");return;} Prefs.setCarModel(SettingsActivity.this,car.name);Prefs.setCarDetails(SettingsActivity.this,car.cc+" / "+car.year+" · "+car.power+" CV");Prefs.setFuel(SettingsActivity.this,f);Prefs.setConsumption(SettingsActivity.this,value);Prefs.setCarSource(SettingsActivity.this,hasCatalog && Math.abs(value-car.consumption)<0.051?"Catalogo · consumo misto":"Manuale · veicolo da catalogo offline");dialog.dismiss();vehicleSaved();}});}});dialog.show();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener(){public void onShow(DialogInterface d){dialog.getButton(-1).setOnClickListener(new View.OnClickListener(){public void onClick(View v){double value;try{value=Double.parseDouble(cons.getText().toString().replace(',','.'));}catch(Exception e){value=0;}if(!(value>0&&value<=50)){cons.setError("Inserisci un consumo valido");return;} if(!Prefs.saveVehicle(SettingsActivity.this,car.name,car.cc+" / "+car.year+" · "+car.power+" CV",f,value,hasCatalog && Math.abs(value-car.consumption)<0.051?"Catalogo · consumo misto":"Manuale · veicolo da catalogo offline")){cons.setError("Salvataggio non riuscito");return;}dialog.dismiss();vehicleSaved();}});}});dialog.show();
     }
 
     private void vehicleManual() {
@@ -201,7 +201,7 @@ public class SettingsActivity extends Activity {
                 new AlertDialog.Builder(SettingsActivity.this).setTitle("Stima indicativa: "+Fuel.n1(estimate)+(f==3?" kg/100 km":" L/100 km"))
                     .setMessage("Stima generica da cilindrata, anno e carburante. Non è un dato omologato del modello; correggila con il consumo reale nelle impostazioni.")
                     .setNegativeButton("Annulla",null).setPositiveButton("Usa stima",new DialogInterface.OnClickListener(){ public void onClick(DialogInterface d,int w){
-                        Prefs.setCarModel(SettingsActivity.this,name); Prefs.setCarDetails(SettingsActivity.this,details); Prefs.setFuel(SettingsActivity.this,f); Prefs.setConsumption(SettingsActivity.this,estimate); Prefs.setCarSource(SettingsActivity.this,"Stima indicativa"); dialog.dismiss(); vehicleSaved();
+                        if(!Prefs.saveVehicle(SettingsActivity.this,name,details,f,estimate,"Stima indicativa")){Toast.makeText(SettingsActivity.this,"Salvataggio non riuscito",Toast.LENGTH_LONG).show();return;} dialog.dismiss(); vehicleSaved();
                     }}).show();
             }});
         }}); dialog.show();
