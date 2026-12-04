@@ -12,13 +12,23 @@ jobs:
       - uses: actions/checkout@v4
       - name: Prepara i sorgenti
         run: |
-          B=$(find . -name build.sh -not -path './.git/*' | head -1)
-          if [ -z "$B" ]; then
-            Z=$(ls -1 Rifornimento-*.zip 2>/dev/null | sort -V | tail -1)
-            [ -n "$Z" ] || { echo "Nessuno zip dei sorgenti trovato"; exit 1; }
-            echo "Uso $Z"
-            mkdir -p _src && unzip -q -o "$Z" -d _src
-            B=$(find _src -name build.sh | head -1)
+          B=$(find app -name build.sh 2>/dev/null | head -1)
+          Z=$(ls -1 Rifornimento-*.zip 2>/dev/null | sort -V | tail -1)
+          if [ -n "$Z" ]; then
+            mkdir -p _src
+            unzip -q -o "$Z" -d _src
+            C=$(find _src -name build.sh | head -1)
+            if [ -n "$C" ]; then
+              VZIP=$(grep -o 'versionName="[^"]*"' "$(dirname "$C")/AndroidManifest.xml" | head -1 | cut -d'"' -f2)
+              VAPP=0
+              if [ -n "$B" ]; then
+                VAPP=$(grep -o 'versionName="[^"]*"' "$(dirname "$B")/AndroidManifest.xml" | head -1 | cut -d'"' -f2)
+              fi
+              if dpkg --compare-versions "$VZIP" gt "$VAPP"; then
+                B="$C"
+                echo "Uso $Z (versione $VZIP)"
+              fi
+            fi
           fi
           [ -n "$B" ] || { echo "build.sh non trovato"; exit 1; }
           echo "PROJ=$(dirname "$B")" >> "$GITHUB_ENV"
