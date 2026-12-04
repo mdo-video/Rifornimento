@@ -120,7 +120,7 @@ public class SettingsActivity extends Activity {
         }}),Ui.wide(this,4));
         // ---- App ----
         Ui.section(col, "App");
-        col.addView(Ui.settingRow(this,R.drawable.i_update,"Notifiche aggiornamenti",UpdateJob.allowed(this)?"Download automatico · tocca per gestire":"Attiva le notifiche per gli APK pronti",0,null,new View.OnClickListener(){public void onClick(View v){Intent i=new Intent("android.settings.APP_NOTIFICATION_SETTINGS");i.putExtra("android.provider.extra.APP_PACKAGE",getPackageName());try{startActivity(i);}catch(Exception e){startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));}}}),Ui.wide(this,4));
+        col.addView(Ui.settingRow(this,R.drawable.i_update,"Notifiche aggiornamenti",UpdateJob.allowed(this)?"Attive · controllo ogni 15 min circa":"Disattivate · tocca per abilitarle",0,null,new View.OnClickListener(){public void onClick(View v){Intent i=new Intent("android.settings.APP_NOTIFICATION_SETTINGS");i.putExtra("android.provider.extra.APP_PACKAGE",getPackageName());try{startActivity(i);}catch(Exception e){startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));}}}),Ui.wide(this,4));
         col.addView(Ui.settingRow(this, R.drawable.i_update, "Cerca aggiornamenti",
                 "Versione " + Updater.installed(this), 0, null, new View.OnClickListener() {
                     public void onClick(View v) {

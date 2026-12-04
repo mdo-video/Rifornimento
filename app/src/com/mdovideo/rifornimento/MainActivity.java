@@ -99,18 +99,21 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         foreground = true;
+        UpdateJob.ensureChannel(this);
         UpdateJob.schedule(this);
         PriceJob.schedule(this);
         if (!Prefs.setupDone(this)) return;
-        if (android.os.Build.VERSION.SDK_INT>=33 && !UpdateJob.allowed(this) && !UpdateJob.prefs(this).getBoolean("asked",false) && hasPermission()) {
-            UpdateJob.prefs(this).edit().putBoolean("asked",true).apply();
+        if (android.os.Build.VERSION.SDK_INT>=33 && !UpdateJob.permissionGranted(this) && !UpdateJob.prefs(this).getBoolean("asked_v135",false)) {
+            UpdateJob.prefs(this).edit().putBoolean("asked_v135",true).apply();
             requestPermissions(new String[]{UpdateJob.PERMISSION}, 2);
+            return;
         }
         handleUpdateIntent();
         beginTracking();
         if(latestFix==null||System.currentTimeMillis()-latestFix.getTime()>REFRESH_AFTER)start(false);else render();
         checkPriceCache();ui.removeCallbacks(priceTick);ui.postDelayed(priceTick,60000L);
-        if (System.currentTimeMillis() - Prefs.lastCheck(this) > 60L * 60 * 1000) checkUpdate(false);
+        if(System.currentTimeMillis()-UpdateJob.prefs(this).getLong("last_attempt",0)>5L*60*1000)checkUpdate(false);
+        else new Thread(new Runnable(){public void run(){UpdateJob.notifyCached(getApplicationContext());}}).start();
     }
 
     @Override
@@ -152,7 +155,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
-        if (code == 2) { if(UpdateJob.allowed(this))checkUpdate(false); return; }
+        if(code==2){beginTracking();if(latestFix==null)start(false);checkPriceCache();ui.removeCallbacks(priceTick);ui.postDelayed(priceTick,60000L);checkUpdate(false);return;}
         if (code != REQ_LOCATION) return;
         boolean ok = false;
         for (int r : results) if (r == PackageManager.PERMISSION_GRANTED) ok = true;
