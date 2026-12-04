@@ -17,11 +17,6 @@ jobs:
         run: |
           mkdir -p progetto_estratto
           ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "Errore: Nessun file .zip trovato nella repository!"
-            exit 1
-          fi
-          echo "Estrazione di $ZIP_FILE..."
           unzip -q "$ZIP_FILE" -d progetto_estratto
 
       - name: 3. Configura Java (JDK 17)
@@ -32,18 +27,31 @@ jobs:
 
       - name: 4. Compila l'APK
         run: |
+          # Caso A: Cerca gradlew
           PROJECT_DIR=$(find progetto_estratto -name "gradlew" -printf "%h\n" | head -n 1)
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "Errore: gradlew non trovato nello ZIP!"
-            exit 1
+          if [ -n "$PROJECT_DIR" ]; then
+            cd "$PROJECT_DIR"
+            chmod +x gradlew
+            ./gradlew assembleDebug
+            exit 0
           fi
-          cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+
+          # Caso B: Cerca build.gradle senza gradlew e usa gradle di sistema
+          GRADLE_DIR=$(find progetto_estratto -name "settings.gradle*" -o -name "build.gradle*" -printf "%h\n" | head -n 1)
+          if [ -n "$GRADLE_DIR" ]; then
+            echo "gradlew mancante, uso Gradle di sistema in $GRADLE_DIR..."
+            cd "$GRADLE_DIR"
+            gradle assembleDebug
+            exit 0
+          fi
+
+          # Caso C: Nessun progetto Gradle trovato -> mostra il contenuto dello ZIP
+          echo "STRUTTURA DELLO ZIP:"
+          find progetto_estratto -maxdepth 3
+          exit 1
 
       - name: 5. Carica l'APK per il download
         uses: actions/upload-artifact@v4
         with:
           name: APK-Compilato
-          path: progetto_estratto/**/app/build/outputs/apk/debug/*.apk
-          
+          path: progetto_estratto/**/build/outputs/apk/debug/*.apk
