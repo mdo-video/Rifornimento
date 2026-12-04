@@ -412,6 +412,64 @@ final class Ui {
         dlg.show();
     }
 
+    static void askRefuel(final Activity a, final NumberCallback cb) {
+        final StringBuilder amount = new StringBuilder();
+        final LinearLayout box = column(a);
+        box.setPadding(dp(a,20),dp(a,12),dp(a,20),dp(a,20));
+        TextView heading = text(a,"Ho fatto rifornimento",22,TEXT);
+        heading.setGravity(android.view.Gravity.CENTER);
+        box.addView(heading);
+        TextView hint = text(a,"Quanto hai speso?",14,MUTED);
+        hint.setGravity(android.view.Gravity.CENTER);
+        box.addView(hint,wide(a,6));
+        final TextView display = text(a,"0 €",38,TEXT);
+        display.setGravity(android.view.Gravity.CENTER);
+        display.setPadding(0,dp(a,14),0,dp(a,14));
+        display.setBackground(shape(a,CONTAINER_HIGHEST,20));
+        box.addView(display,wide(a,16));
+        final AlertDialog dialog = new AlertDialog.Builder(a).setView(box).create();
+        final Button save = button(a,"Registra rifornimento",FILLED);
+        save.setEnabled(false);
+        String[] keys={"1","2","3","4","5","6","7","8","9",",","0","⌫"};
+        for(int i=0;i<4;i++){
+            LinearLayout line=row(a);
+            for(int j=0;j<3;j++){
+                final String key=keys[i*3+j];
+                Button b=button(a,key,TONAL);
+                b.setTextSize(24);
+                if(key.equals("⌫"))b.setContentDescription("Cancella ultima cifra");
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(a,52),1);
+                lp.setMargins(dp(a,3),0,dp(a,3),0);
+                line.addView(b,lp);
+                b.setOnClickListener(new View.OnClickListener(){public void onClick(View view){
+                    if(key.equals("⌫")){if(amount.length()>0)amount.deleteCharAt(amount.length()-1);}
+                    else if(key.equals(",")){if(amount.indexOf(",")<0){if(amount.length()==0)amount.append("0");amount.append(",");}}
+                    else if(amount.length()<7 && (amount.indexOf(",")<0 || amount.length()-amount.indexOf(",")<=2)){
+                        if(amount.toString().equals("0"))amount.setLength(0);
+                        amount.append(key);
+                    }
+                    display.setText((amount.length()==0?"0":amount.toString())+" €");
+                    double n=0;try{n=Double.parseDouble(amount.toString().replace(',','.'));}catch(Exception ignored){}
+                    save.setEnabled(n>0&&n<=500);
+                }});
+            }
+            box.addView(line,wide(a,6));
+        }
+        box.addView(save,wide(a,16));
+        save.setOnClickListener(new View.OnClickListener(){public void onClick(View view){
+            double n;try{n=Double.parseDouble(amount.toString().replace(',','.'));}catch(Exception e){return;}
+            if(n>0&&n<=500){dialog.dismiss();cb.onNumber(n);}
+        }});
+        Button cancel=button(a,"Annulla",TEXT_ONLY);
+        box.addView(cancel,wide(a,4));
+        cancel.setOnClickListener(new View.OnClickListener(){public void onClick(View view){dialog.dismiss();}});
+        android.widget.ScrollView scroll=new android.widget.ScrollView(a);
+        // Keep the dialog compact and usable even in landscape.
+        dialog.setView(scroll);
+        scroll.addView(box);
+        dialog.show();
+    }
+
     static String initialCaps(String s) {
         return s.length() == 0 ? s : s.substring(0, 1).toUpperCase(Locale.ITALIAN) + s.substring(1);
     }

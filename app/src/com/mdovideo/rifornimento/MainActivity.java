@@ -879,7 +879,7 @@ public class MainActivity extends Activity {
         Ui.icon(b, R.drawable.i_fuel);
         b.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                Ui.askNumber(MainActivity.this, "Ho fatto rifornimento", "Quanti euro hai speso?", "Euro", "", 500,
+                Ui.askRefuel(MainActivity.this,
                         new Ui.NumberCallback() {
                             public void onNumber(double value) {
                                 Prefs.addLog(MainActivity.this, value);
