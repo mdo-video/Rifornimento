@@ -25,26 +25,7 @@ jobs:
       - name: Ripristina firma esistente
         run: |
           if [ ! -f "$PROJ/debug.keystore" ]; then
-            K=$(unzip -Z1 Rifornimento-1_13-sorgenti.zip | grep -E '(^|/)debug\.keystore
-        run: sudo apt-get update && sudo apt-get install -y openjdk-21-jdk-headless aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
-      - name: Compila
-        run: bash "$PROJ/build.sh"
-      - name: Legge la versione dal manifest
-        id: ver
-        run: |
-          V=$(grep -o 'versionName="[^"]*"' "$PROJ/AndroidManifest.xml" | head -1 | cut -d'"' -f2)
-          echo "tag=v$V" >> "$GITHUB_OUTPUT"
-      - name: Pubblica la release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.ver.outputs.tag }}
-        run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$PROJ/build/Rifornimento.apk" --clobber
-          else
-            gh release create "$TAG" "$PROJ/build/Rifornimento.apk" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --generate-notes
-          fi
- | head -1)
+            K=$(unzip -Z1 Rifornimento-1_13-sorgenti.zip | awk '/(^|\/)debug[.]keystore$/ {print; exit}')
             test -n "$K"
             unzip -p Rifornimento-1_13-sorgenti.zip "$K" > "$PROJ/debug.keystore"
           fi
