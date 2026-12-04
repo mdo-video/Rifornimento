@@ -1,0 +1,957 @@
+package com.mdovideo.rifornimento;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
+public class MainActivity extends Activity {
+
+    private static final int REQ_LOCATION = 1;
+    private static final int GREEN = Color.parseColor("#81C995");
+    private static final long REFRESH_AFTER = 10L * 60 * 1000;
+    // Colori della scelta migliore (verde) e delle etichette risparmio/costo.
+    private static final int G_BG = Color.parseColor("#14472A");
+    private static final int G_DARK = Color.parseColor("#0E3320");
+    private static final int G_LINE = Color.parseColor("#2F6B49");
+    private static final int G_BRIGHT = Color.parseColor("#4ADE80");
+    private static final int G_ON = Color.parseColor("#06210F");
+    private static final int GOOD_BG = Color.parseColor("#1F4A33");
+    private static final int AMBER = Color.parseColor("#F5B971");
+    private static final int AMBER_BG = Color.parseColor("#4A3A22");
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private LocationManager lm;
+    private LocationListener listener;
+    private Runnable timeout;
+    private boolean gotFix;
+    private boolean loading;
+    private boolean locating;
+    private boolean denied;
+    private long lastLoad;
+    private String status = "";
+    private Fuel.Dataset data;
+    private Updater.Info update;
+    private boolean updating;
+    private String updateStatus = "";
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+        render();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!Prefs.setupDone(this)) return;
+        if (data == null || System.currentTimeMillis() - lastLoad > REFRESH_AFTER) start(false);
+        else render();
+        if (System.currentTimeMillis() - Prefs.lastCheck(this) > 12L * 3600 * 1000) checkUpdate(false);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        stopLocation();
+        if (locating) {
+            locating = false;
+            loading = false;
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        if (code != REQ_LOCATION) return;
+        boolean ok = false;
+        for (int r : results) if (r == PackageManager.PERMISSION_GRANTED) ok = true;
+        denied = !ok;
+        if (ok) {
+            start(false);
+        } else {
+            status = "Senza il permesso di posizione non posso cercare i distributori.";
+            render();
+        }
+    }
+
+    // ---------- Posizione e dati ----------
+
+    private boolean hasPermission() {
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void askPermission() {
+        requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+    }
+
+    private void start(boolean force) {
+        if (loading) return;
+        if (!hasPermission()) {
+            status = "Serve il permesso di posizione per trovare i distributori vicini.";
+            if (!denied) askPermission();
+            render();
+            return;
+        }
+        loading = true;
+        locating = true;
+        status = "Cerco la tua posizione…";
+        render();
+        locate(force);
+    }
+
+    private Location lastKnown() {
+        Location best = null;
+        String[] providers = {LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER,
+                LocationManager.PASSIVE_PROVIDER};
+        for (String p : providers) {
+            try {
+                Location l = lm.getLastKnownLocation(p);
+                if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+            } catch (SecurityException ignored) {
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        return best;
+    }
+
+    private void locate(final boolean force) {
+        final Location known = lastKnown();
+        if (known != null && System.currentTimeMillis() - known.getTime() < 2 * 60 * 1000) {
+            gotLocation(known, force);
+            return;
+        }
+        gotFix = false;
+        listener = new LocationListener() {
+            public void onLocationChanged(Location l) {
+                if (gotFix) return;
+                gotFix = true;
+                stopLocation();
+                gotLocation(l, force);
+            }
+
+            public void onStatusChanged(String provider, int s, Bundle extras) { }
+
+            public void onProviderEnabled(String provider) { }
+
+            public void onProviderDisabled(String provider) { }
+        };
+        boolean any = false;
+        String[] providers = {LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER};
+        for (String p : providers) {
+            try {
+                if (lm.isProviderEnabled(p)) {
+                    lm.requestLocationUpdates(p, 0, 0, listener, Looper.getMainLooper());
+                    any = true;
+                }
+            } catch (SecurityException ignored) {
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        if (!any) {
+            stopLocation();
+            if (known != null) {
+                gotLocation(known, force);
+            } else {
+                fail("Attiva la posizione del telefono e riprova.");
+            }
+            return;
+        }
+        timeout = new Runnable() {
+            public void run() {
+                if (gotFix) return;
+                gotFix = true;
+                stopLocation();
+                if (known != null) gotLocation(known, force);
+                else fail("Non riesco a ottenere la posizione. Riprova all'aperto o attiva il GPS.");
+            }
+        };
+        ui.postDelayed(timeout, 20000);
+    }
+
+    private void stopLocation() {
+        if (timeout != null) {
+            ui.removeCallbacks(timeout);
+            timeout = null;
+        }
+        if (listener != null) {
+            try {
+                lm.removeUpdates(listener);
+            } catch (SecurityException ignored) {
+            }
+            listener = null;
+        }
+    }
+
+    private void fail(String message) {
+        locating = false;
+        loading = false;
+        status = message;
+        render();
+    }
+
+    private void gotLocation(Location l, final boolean force) {
+        locating = false;
+        status = "Scarico i prezzi…";
+        render();
+        final double lat = l.getLatitude();
+        final double lng = l.getLongitude();
+        final File dir = getFilesDir();
+        new Thread(new Runnable() {
+            public void run() {
+                Fuel.Dataset d = null;
+                String error = null;
+                try {
+                    d = Fuel.load(dir, lat, lng, force);
+                } catch (Exception e) {
+                    error = e.getMessage() == null ? e.toString() : e.getMessage();
+                }
+                final Fuel.Dataset result = d;
+                final String err = error;
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (isDestroyed()) return;
+                        loading = false;
+                        if (result != null) {
+                            data = result;
+                            lastLoad = System.currentTimeMillis();
+                            status = "";
+                        } else if (data == null) {
+                            status = "Non riesco a scaricare i prezzi: " + err;
+                        } else {
+                            status = "Aggiornamento non riuscito, mostro i dati precedenti.";
+                        }
+                        render();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    // ---------- Schermata ----------
+
+    private void render() {
+        if (!Prefs.setupDone(this)) {
+            welcome();
+            return;
+        }
+        Ui.Page page = Ui.page(this, "Rifornimento", false);
+        page.action(R.drawable.i_refresh, "Aggiorna", new View.OnClickListener() {
+            public void onClick(View v) {
+                denied = false;
+                start(true);
+            }
+        });
+        page.action(R.drawable.i_settings, "Impostazioni", new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, SettingsActivity.class));
+            }
+        });
+        LinearLayout col = page.content;
+        final int fuel = Prefs.fuel(this);
+        final int mode = Prefs.mode(this);
+
+        String car = Prefs.carModel(this).trim();
+        String details = Prefs.carDetails(this).trim();
+        String subtitle = car.isEmpty() ? "Tocca per scegliere il veicolo" :
+                (details.isEmpty() ? "" : details + " · ") + Fuel.NAMES[fuel] + " · "
+                + Fuel.n1(Prefs.consumption(this)) + (fuel == 3 ? " kg/100 km" : " L/100 km");
+        TextView arrow = Ui.text(this, "›", 26, Ui.MUTED);
+        LinearLayout vehicle = Ui.settingRow(this, R.drawable.i_car,
+                car.isEmpty() ? "Seleziona automobile" : car, subtitle, 0, arrow,
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        Intent intent = new Intent(MainActivity.this, SettingsActivity.class);
+                        intent.putExtra(SettingsActivity.EXTRA_VEHICLE, true);
+                        startActivity(intent);
+                    }
+                });
+        if (!car.isEmpty()) CarPhoto.load(this, vehicle, car, details);
+        Ui.clickable(vehicle);
+        vehicle.setFocusable(true);
+        LinearLayout.LayoutParams vehicleLp = Ui.wide(this, 0);
+        vehicleLp.bottomMargin = Ui.dp(this, 12);
+        col.addView(vehicle, vehicleLp);
+
+        TextView st = Ui.text(this, statusLine(), 13, Ui.MUTED);
+        st.setPadding(Ui.dp(this, 4), 0, 0, Ui.dp(this, 12));
+        col.addView(st);
+
+        if (update != null) {
+            LinearLayout.LayoutParams ulp = Ui.wide(this, 0);
+            ulp.bottomMargin = Ui.dp(this, 12);
+            col.addView(updateCard(), ulp);
+        }
+
+        if (data == null) {
+            if (!loading) {
+                Button retry = Ui.button(this, denied ? "Apri impostazioni app" : "Riprova", Ui.FILLED);
+                retry.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (denied) {
+                            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:" + getPackageName())));
+                        } else {
+                            start(true);
+                        }
+                    }
+                });
+                col.addView(retry, Ui.wide(this, 16));
+            }
+            addRefuelButton(page);
+            return;
+        }
+
+        // Quattro carburanti: prezzo medio nella zona.
+        for (int r = 0; r < 2; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 0; c < 2; c++) {
+                int f = r * 2 + c;
+                View card = fuelCard(f, f == fuel, Fuel.zoneStats(data, f, mode));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+                if (c == 0) lp.rightMargin = Ui.dp(this, 4);
+                else lp.leftMargin = Ui.dp(this, 4);
+                row.addView(card, lp);
+            }
+            col.addView(row, Ui.wide(this, r == 0 ? 0 : 8));
+        }
+
+        if (fuel < 2) {
+            LinearLayout chips = Ui.row(this);
+            chips.addView(modeChip("Self", Fuel.SELF, mode));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.leftMargin = Ui.dp(this, 8);
+            chips.addView(modeChip("Servito", Fuel.FULL, mode), lp);
+            col.addView(chips, Ui.wide(this, 12));
+        }
+
+        double budget = Prefs.budget(this);
+        double[] zone = Fuel.zoneStats(data, fuel, mode);
+        double litres = budget / (zone[2] > 0 && zone[0] > 0 ? zone[0] : 1.8);
+        double cons = Prefs.consumption(this);
+        TextView basis = Ui.text(this, "Calcolo su " + Fuel.e2(budget) + " € (circa " + litresText(litres) + " "
+                + (fuel == 3 ? "kg" : "L") + "), " + Fuel.n1(cons) + (fuel == 3 ? " kg/100 km" : " L/100 km") + ", andata e ritorno stimati", 12, Ui.OUTLINE);
+        basis.setPadding(Ui.dp(this, 4), 0, 0, 0);
+        col.addView(basis, Ui.wide(this, 8));
+
+        addResults(col, fuel, mode, litres, cons);
+        addRefuelButton(page);
+    }
+
+    private View updateCard() {
+        LinearLayout c = Ui.column(this);
+        int p = Ui.dp(this, 16);
+        c.setPadding(p, p, p, p);
+        c.setBackground(Ui.shape(this, Ui.PRIMARY_CONTAINER, 16));
+        TextView t = Ui.text(this, "Aggiornamento " + update.version + " disponibile", 17, Ui.ON_PRIMARY_CONTAINER);
+        t.setTypeface(Ui.medium());
+        c.addView(t);
+        String notes = update.notes.trim();
+        int nl = notes.indexOf('\n');
+        if (nl > 0) notes = notes.substring(0, nl).trim();
+        if (notes.length() > 140) notes = notes.substring(0, 140) + "…";
+        if (notes.length() > 0) c.addView(Ui.text(this, notes, 13, Ui.ON_PRIMARY_CONTAINER));
+        if (updating) {
+            TextView st = Ui.text(this, updateStatus, 14, Ui.ON_PRIMARY_CONTAINER);
+            st.setPadding(0, Ui.dp(this, 12), 0, 0);
+            c.addView(st);
+        } else {
+            Button b = Ui.button(this, "Aggiorna ora", Ui.FILLED);
+            b.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    installUpdate();
+                }
+            });
+            c.addView(b, Ui.wide(this, 12));
+        }
+        return c;
+    }
+
+    private void checkUpdate(final boolean manual) {
+        new Thread(new Runnable() {
+            public void run() {
+                Updater.Info found = null;
+                String error = null;
+                try {
+                    found = Updater.latest();
+                } catch (Exception e) {
+                    error = e.getMessage() == null ? e.toString() : e.getMessage();
+                }
+                final Updater.Info info = found;
+                final String err = error;
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (isDestroyed()) return;
+                        if (err == null) {
+                            Prefs.setLastCheck(MainActivity.this, System.currentTimeMillis());
+                            boolean isNew = info != null && Updater.newer(info.version, Updater.installed(MainActivity.this));
+                            update = isNew ? info : null;
+                        }
+                        if (manual) {
+                            String msg = err != null ? "Controllo non riuscito: " + err
+                                    : update != null ? "Disponibile la versione " + update.version
+                                    : "Hai già la versione più recente";
+                            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
+                        }
+                        render();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void installUpdate() {
+        if (updating || update == null) return;
+        updating = true;
+        updateStatus = "Scarico l'aggiornamento…";
+        render();
+        final Updater.Info info = update;
+        new Thread(new Runnable() {
+            public void run() {
+                String error = null;
+                try {
+                    Updater.install(MainActivity.this, info);
+                } catch (Exception e) {
+                    error = e.getMessage() == null ? e.toString() : e.getMessage();
+                }
+                final String err = error;
+                ui.post(new Runnable() {
+                    public void run() {
+                        updating = false;
+                        if (isDestroyed()) return;
+                        if (err != null) {
+                            Toast.makeText(MainActivity.this, "Aggiornamento non riuscito: " + err,
+                                    Toast.LENGTH_LONG).show();
+                        }
+                        render();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private String statusLine() {
+        if (data == null || (loading && status.length() > 0)) return status.length() > 0 ? status : " ";
+        String s = "Prezzi" + (data.date.length() > 0 ? " del " + data.date : "") + ", ore 8 · "
+                + Fuel.stationsInZone(data) + " distributori entro " + (int) Fuel.ZONE_KM + " km";
+        if (data.offline) s += " · offline";
+        if (status.length() > 0) s += "\n" + status;
+        return s;
+    }
+
+    private View fuelCard(final int f, boolean selected, double[] stats) {
+        LinearLayout c = Ui.column(this);
+        int p = Ui.dp(this, 14);
+        c.setPadding(p, p, p, p);
+        GradientDrawable bg = Ui.shape(this, selected ? Ui.PRIMARY_CONTAINER : Ui.CONTAINER, 16);
+        c.setBackground(Ui.ripple(bg, Ui.shape(this, Color.WHITE, 16)));
+        c.setClickable(true);
+        int main = selected ? Ui.ON_PRIMARY_CONTAINER : Ui.TEXT;
+        int soft = selected ? Ui.ON_PRIMARY_CONTAINER : Ui.MUTED;
+        TextView name = Ui.text(this, Fuel.NAMES[f], 14, soft);
+        name.setTypeface(Ui.medium());
+        c.addView(name);
+        boolean has = stats[2] > 0;
+        TextView price = Ui.text(this, has ? Fuel.p3(stats[0]) : "—", 26, main);
+        price.setPadding(0, Ui.dp(this, 4), 0, 0);
+        c.addView(price);
+        c.addView(Ui.text(this, has ? Fuel.UNITS[f] + " · min " + Fuel.p3(stats[1]) : "nessun dato", 12, soft));
+        c.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Prefs.setFuel(MainActivity.this, f);
+                render();
+            }
+        });
+        return c;
+    }
+
+    private View modeChip(String label, final int value, int current) {
+        TextView t = Ui.chip(this, label, value == current);
+        t.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Prefs.setMode(MainActivity.this, value);
+                render();
+            }
+        });
+        return t;
+    }
+
+    private void addResults(LinearLayout col, int fuel, int mode, double litres, double cons) {
+        List<Fuel.Option> opts = Fuel.options(data, fuel, mode, litres, cons);
+        String fname = Fuel.NAMES[fuel].toLowerCase();
+        if (opts.isEmpty()) {
+            TextView none = Ui.text(this, "Nessun distributore con prezzo " + fname + " entro "
+                    + (int) Fuel.LOAD_KM + " km.", 15, Ui.MUTED);
+            none.setGravity(Gravity.CENTER);
+            col.addView(none, Ui.wide(this, 32));
+            return;
+        }
+        final Fuel.Option nearest = opts.get(0);
+        Fuel.Option best = nearest;
+        for (Fuel.Option o : opts) if (o.total < best.total) best = o;
+        double saving = nearest.total - best.total;
+        double minSave = Prefs.minSaving(this);
+
+        if (saving < minSave) { best = nearest; saving = 0; }
+        // Raccomandazione coerente con la soglia.
+        TextView bl = Ui.label(this, "La scelta migliore");
+        bl.setTextColor(G_BRIGHT);
+        col.addView(bl);
+        col.addView(bestCard(best, nearest, fuel, litres, cons, saving, minSave), Ui.wide(this, 0));
+
+        // Il riferimento del confronto: il più vicino.
+        if (best != nearest) {
+            col.addView(Ui.label(this, "Il più vicino · punto di riferimento"), Ui.wide(this, 16));
+            TextView full = Ui.text(this, "Rifornimento di " + litresText(litres) + " L con la strada: "
+                    + Fuel.e2(nearest.total) + " €", 13, Ui.MUTED);
+            col.addView(listCard(nearest, fuel, full), Ui.wide(this, 0));
+        }
+
+        List<Fuel.Option> others = new ArrayList<Fuel.Option>();
+        for (Fuel.Option o : opts) if (o != nearest && o != best) others.add(o);
+        Collections.sort(others, new Comparator<Fuel.Option>() {
+            public int compare(Fuel.Option a, Fuel.Option b) {
+                return Double.compare(a.total, b.total);
+            }
+        });
+        if (!others.isEmpty()) {
+            col.addView(Ui.label(this, "Tutti gli altri (" + others.size() + ")"), Ui.wide(this, 16));
+            TextView how = Ui.text(this, "Quanto spendi in meno o in più sul rifornimento rispetto ad "
+                    + nearest.s.title + ", strada inclusa.", 13, Ui.MUTED);
+            how.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), Ui.dp(this, 4));
+            col.addView(how);
+            for (int i = 0; i < others.size(); i++) {
+                Fuel.Option o = others.get(i);
+                double diff = nearest.total - o.total;
+                double extraKm = 2 * (o.km - nearest.km);
+                double roadExtra = roadCost(o, litres) - roadCost(nearest, litres);
+                String label;
+                int fg;
+                int bg;
+                if (Math.abs(diff) < 0.005) {
+                    label = "Stesso costo";
+                    fg = Ui.MUTED;
+                    bg = Ui.CONTAINER_HIGH;
+                } else if (diff >= 0.05) {
+                    label = Fuel.e2(diff) + " € in meno";
+                    fg = G_BRIGHT;
+                    bg = GOOD_BG;
+                } else if (diff > 0) {
+                    label = Fuel.e2(diff) + " € in meno";
+                    fg = Ui.MUTED;
+                    bg = Ui.CONTAINER_HIGH;
+                } else if (diff > -0.05) {
+                    label = Fuel.e2(-diff) + " € in più";
+                    fg = Ui.MUTED;
+                    bg = Ui.CONTAINER_HIGH;
+                } else {
+                    label = Fuel.e2(-diff) + " € in più";
+                    fg = AMBER;
+                    bg = AMBER_BG;
+                }
+                LinearLayout extra = Ui.row(this);
+                extra.addView(pill(label, fg, bg));
+                TextView road = Ui.text(this, "strada +" + Fuel.n1(extraKm) + " km = " + Fuel.e2(roadExtra) + " €",
+                        12, Ui.MUTED);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-2, -2);
+                rlp.leftMargin = Ui.dp(this, 10);
+                extra.addView(road, rlp);
+                col.addView(listCard(o, fuel, extra), Ui.wide(this, i == 0 ? 0 : 8));
+            }
+        }
+
+        // Distributori senza il prezzo del carburante scelto: li mostro comunque, con gli altri prezzi.
+        List<Fuel.Option> missing = new ArrayList<Fuel.Option>();
+        for (Fuel.Station st : data.stations) {
+            if (!Double.isNaN(st.priceFor(fuel, mode))) continue;
+            Fuel.Option o = new Fuel.Option();
+            o.s = st;
+            o.price = Double.NaN;
+            o.km = st.air * Fuel.ROAD_FACTOR;
+            missing.add(o);
+        }
+        Collections.sort(missing, new Comparator<Fuel.Option>() {
+            public int compare(Fuel.Option a, Fuel.Option b) {
+                return Double.compare(a.km, b.km);
+            }
+        });
+        if (!missing.isEmpty()) {
+            col.addView(Ui.label(this, "Senza prezzo " + fname + " (" + missing.size() + ")"));
+            for (int i = 0; i < missing.size(); i++) {
+                col.addView(stationCard(missing.get(i), fuel, false, null, null), Ui.wide(this, i == 0 ? 0 : 8));
+            }
+        }
+    }
+
+    // ---------- Schede della scelta migliore e della lista ----------
+
+    private static String signed(double v) {
+        return (v < 0 ? "−" : "+") + Fuel.e2(Math.abs(v)) + " €";
+    }
+
+    private static String litresText(double l) {
+        return l == Math.rint(l) ? String.valueOf((int) l) : Fuel.n1(l);
+    }
+
+    /** Costo della sola strada (andata e ritorno) per arrivare al distributore. */
+    private static double roadCost(Fuel.Option o, double litres) {
+        return o.total - litres * o.price;
+    }
+
+    private TextView priceView(double price, String unit, int sp, int main, int soft) {
+        String num = Double.isNaN(price) ? "—" : Fuel.p3(price);
+        SpannableString sp2 = new SpannableString(num + " " + unit);
+        sp2.setSpan(new RelativeSizeSpan(0.55f), num.length(), sp2.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sp2.setSpan(new ForegroundColorSpan(soft), num.length(), sp2.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        TextView t = Ui.text(this, "", sp, main);
+        t.setText(sp2);
+        t.setSingleLine(true);
+        return t;
+    }
+
+    private TextView pill(String s, int fg, int bg) {
+        TextView t = Ui.text(this, s, 13, fg);
+        t.setTypeface(Ui.medium());
+        t.setPadding(Ui.dp(this, 12), Ui.dp(this, 5), Ui.dp(this, 12), Ui.dp(this, 5));
+        t.setBackground(Ui.shape(this, bg, 16));
+        return t;
+    }
+
+    private View calcRow(String label, String value, boolean bold) {
+        LinearLayout r = Ui.row(this);
+        TextView l = Ui.text(this, label, 15, Ui.TEXT);
+        TextView v = Ui.text(this, value, 15, Ui.TEXT);
+        if (bold) {
+            l.setTypeface(Typeface.DEFAULT_BOLD);
+            v.setTypeface(Typeface.DEFAULT_BOLD);
+        }
+        r.addView(l, new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(v, new LinearLayout.LayoutParams(-2, -2));
+        r.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
+        return r;
+    }
+
+    /** Scheda verde "Scegli questo" con il calcolo del risparmio. */
+    private View bestCard(final Fuel.Option best, Fuel.Option nearest, int fuel, double litres, double cons,
+                          double saving, double minSave) {
+        boolean same = best == nearest;
+        LinearLayout card = Ui.column(this);
+        int p = Ui.dp(this, 16);
+        card.setPadding(p, p, p, p);
+        GradientDrawable bg = Ui.shape(this, G_BG, 20);
+        bg.setStroke(Ui.dp(this, 2), G_BRIGHT);
+        card.setBackground(bg);
+
+        TextView badge = Ui.text(this, "✓  Scegli questo", 14, G_ON);
+        badge.setTypeface(Ui.medium());
+        badge.setPadding(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
+        badge.setBackground(Ui.shape(this, G_BRIGHT, 16));
+        card.addView(badge, new LinearLayout.LayoutParams(-2, -2));
+
+        LinearLayout head = Ui.row(this);
+        head.setGravity(Gravity.TOP);
+        LinearLayout left = Ui.column(this);
+        TextView title = Ui.text(this, best.s.title, 22, Ui.TEXT);
+        title.setTypeface(Ui.medium());
+        left.addView(title);
+        if (best.s.address.length() > 0) left.addView(Ui.text(this, best.s.address, 13, Ui.MUTED));
+        left.addView(Ui.text(this, Fuel.n1(best.km) + " km da te", 13, Ui.MUTED));
+        head.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView price = priceView(best.price, Fuel.UNITS[fuel], 28, Ui.TEXT, Ui.MUTED);
+        price.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        head.addView(price, new LinearLayout.LayoutParams(-2, -2));
+        card.addView(head, Ui.wide(this, 12));
+
+        LinearLayout box = Ui.column(this);
+        int bp = Ui.dp(this, 16);
+        box.setPadding(bp, bp, bp, bp);
+        box.setBackground(Ui.shape(this, G_DARK, 16));
+        if (same) {
+            TextView h = Ui.text(this, "È anche il più vicino", 20, G_BRIGHT);
+            h.setTypeface(Ui.medium());
+            box.addView(h);
+            TextView d = Ui.text(this, "Nessuna alternativa supera la soglia di convenienza impostata (o costa meno).", 13, Ui.MUTED);
+            d.setPadding(0, Ui.dp(this, 4), 0, 0);
+            box.addView(d);
+        } else {
+            String big = Fuel.e2(saving) + " €";
+            SpannableString h = new SpannableString(big + " in meno sul rifornimento");
+            h.setSpan(new RelativeSizeSpan(1.8f), 0, big.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            h.setSpan(new ForegroundColorSpan(G_BRIGHT), 0, big.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            h.setSpan(new StyleSpan(Typeface.BOLD), 0, big.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            TextView ht = Ui.text(this, "", 16, Ui.TEXT);
+            ht.setText(h);
+            box.addView(ht);
+            String why = "Rispetto ad " + nearest.s.title + ", il più vicino. Strada già detratta.";
+            if (saving < minSave) {
+                why += " Sotto la soglia di " + Fuel.e2(minSave) + " €: il più vicino va bene lo stesso.";
+            }
+            TextView d = Ui.text(this, why, 13, Ui.MUTED);
+            d.setPadding(0, Ui.dp(this, 4), 0, 0);
+            box.addView(d);
+
+            View line = new View(this);
+            line.setBackgroundColor(G_LINE);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 1));
+            llp.topMargin = Ui.dp(this, 12);
+            llp.bottomMargin = Ui.dp(this, 8);
+            box.addView(line, llp);
+
+            double fuelSaving = litres * (nearest.price - best.price);
+            double roadExtra = roadCost(best, litres) - roadCost(nearest, litres);
+            double extraKm = 2 * (best.km - nearest.km);
+            box.addView(calcRow("Prezzo più basso (" + litresText(litres) + " L)", signed(-fuelSaving), false));
+            box.addView(calcRow("Strada in più (+" + Fuel.n1(extraKm) + " km)", signed(roadExtra), false));
+            box.addView(calcRow("Risparmio netto", Fuel.e2(saving) + " €", true));
+        }
+        card.addView(box, Ui.wide(this, 16));
+
+        Button go = Ui.button(this, "Naviga", Ui.FILLED);
+        go.setTextColor(G_ON);
+        go.setMinHeight(Ui.dp(this, 56));
+        go.setMinimumHeight(Ui.dp(this, 56));
+        go.setBackground(Ui.ripple(Ui.shape(this, G_BRIGHT, 28), Ui.shape(this, Color.WHITE, 28)));
+        Ui.icon(go, R.drawable.i_nav);
+        go.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openMaps(best.s);
+            }
+        });
+        card.addView(go, Ui.wide(this, 16));
+        return card;
+    }
+
+    /** Scheda compatta: nome, indirizzo e km a sinistra, prezzo a destra, una vista in più sotto. */
+    private View listCard(final Fuel.Option o, int fuel, View extra) {
+        LinearLayout card = Ui.row(this);
+        card.setGravity(Gravity.TOP);
+        int p = Ui.dp(this, 16);
+        card.setPadding(p, p, p, p);
+        GradientDrawable bg = Ui.shape(this, Ui.CONTAINER, 16);
+        card.setBackground(Ui.ripple(bg, Ui.shape(this, Color.WHITE, 16)));
+        card.setClickable(true);
+
+        LinearLayout left = Ui.column(this);
+        TextView title = Ui.text(this, o.s.title, 17, Ui.TEXT);
+        title.setTypeface(Ui.medium());
+        left.addView(title);
+        String where = (o.s.address.length() > 0 ? o.s.address + " · " : "") + Fuel.n1(o.km) + " km";
+        left.addView(Ui.text(this, where, 13, Ui.MUTED));
+        if (extra != null) {
+            extra.setPadding(0, Ui.dp(this, 8), 0, 0);
+            left.addView(extra);
+        }
+        card.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView price = priceView(o.price, Fuel.UNITS[fuel], 20, Ui.TEXT, Ui.MUTED);
+        price.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        card.addView(price, new LinearLayout.LayoutParams(-2, -2));
+
+        card.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openMaps(o.s);
+            }
+        });
+        return card;
+    }
+
+    private View stationCard(final Fuel.Option o, int fuel, boolean highlight, String headline, String detail) {
+        LinearLayout card = Ui.row(this);
+        int p = Ui.dp(this, 16);
+        card.setPadding(p, p, p, p);
+        GradientDrawable bg = Ui.shape(this, highlight ? Ui.PRIMARY_CONTAINER : Ui.CONTAINER, 16);
+        card.setBackground(Ui.ripple(bg, Ui.shape(this, Color.WHITE, 16)));
+        card.setClickable(true);
+        int main = highlight ? Ui.ON_PRIMARY_CONTAINER : Ui.TEXT;
+        int soft = highlight ? Ui.ON_PRIMARY_CONTAINER : Ui.MUTED;
+
+        LinearLayout left = Ui.column(this);
+        TextView title = Ui.text(this, o.s.title, 17, main);
+        title.setTypeface(Ui.medium());
+        left.addView(title);
+        if (o.s.address.length() > 0) left.addView(Ui.text(this, o.s.address, 13, soft));
+        left.addView(Ui.text(this, Fuel.n1(o.km) + " km", 13, soft));
+        TextView all = Ui.text(this, Fuel.pricesLine(o.s, Prefs.mode(this)), 12, soft);
+        all.setPadding(0, Ui.dp(this, 4), 0, 0);
+        left.addView(all);
+        if (headline != null) {
+            TextView h = Ui.text(this, headline, 15, highlight ? Ui.ON_PRIMARY_CONTAINER : GREEN);
+            h.setTypeface(Ui.medium());
+            h.setPadding(0, Ui.dp(this, 8), 0, 0);
+            left.addView(h);
+        }
+        if (detail != null) {
+            boolean good = !highlight && detail.startsWith("Risparmio");
+            TextView dt = Ui.text(this, detail, highlight ? 12 : 13, highlight ? soft : good ? GREEN : Ui.MUTED);
+            dt.setPadding(0, Ui.dp(this, highlight ? 2 : 4), 0, 0);
+            left.addView(dt);
+        }
+        card.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
+
+        LinearLayout right = Ui.column(this);
+        right.setGravity(Gravity.END);
+        right.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        // Larghezza "wrap" esplicita: con il valore di default (match_parent) il prezzo veniva tagliato.
+        TextView priceView = Ui.text(this, Double.isNaN(o.price) ? "—" : Fuel.p3(o.price), 22, main);
+        priceView.setSingleLine(true);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-2, -2);
+        plp.gravity = Gravity.END;
+        right.addView(priceView, plp);
+        TextView unit = Ui.text(this, Fuel.UNITS[fuel], 12, soft);
+        LinearLayout.LayoutParams ulp2 = new LinearLayout.LayoutParams(-2, -2);
+        ulp2.gravity = Gravity.END;
+        right.addView(unit, ulp2);
+        ImageView nav = new ImageView(this);
+        nav.setImageResource(R.drawable.i_nav);
+        nav.setColorFilter(highlight ? Ui.ON_PRIMARY_CONTAINER : Ui.ACCENT);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24));
+        nlp.gravity = Gravity.END;
+        nlp.topMargin = Ui.dp(this, 8);
+        right.addView(nav, nlp);
+        card.addView(right, new LinearLayout.LayoutParams(-2, -2));
+
+        card.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openMaps(o.s);
+            }
+        });
+        return card;
+    }
+
+    private void openMaps(Fuel.Station s) {
+        Intent nav = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + s.lat + "," + s.lng + "&mode=d"));
+        nav.setPackage("com.google.android.apps.maps");
+        try {
+            startActivity(nav);
+            return;
+        } catch (ActivityNotFoundException ignored) {
+        }
+        Uri geo = Uri.parse("geo:" + s.lat + "," + s.lng + "?q=" + s.lat + "," + s.lng + "(" + Uri.encode(s.title) + ")");
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, geo));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Nessuna app di mappe installata", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void addRefuelButton(Ui.Page page) {
+        Button b = Ui.button(this, "Ho fatto rifornimento", Ui.TONAL);
+        Ui.icon(b, R.drawable.i_fuel);
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Ui.askNumber(MainActivity.this, "Ho fatto rifornimento", "Quanti euro hai speso?", "Euro", "", 500,
+                        new Ui.NumberCallback() {
+                            public void onNumber(double value) {
+                                Prefs.addLog(MainActivity.this, value);
+                                int n = Prefs.log(MainActivity.this).size();
+                                String extra = n < Prefs.AUTO_AFTER && Prefs.auto(MainActivity.this)
+                                        ? " (" + n + "/" + Prefs.AUTO_AFTER + " per la media automatica)" : "";
+                                Toast.makeText(MainActivity.this, "Registrati " + Fuel.e2(value) + " €" + extra,
+                                        Toast.LENGTH_LONG).show();
+                                render();
+                            }
+                        });
+            }
+        });
+        page.bottom.setVisibility(View.VISIBLE);
+        page.bottom.addView(b, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    // ---------- Primo avvio ----------
+
+    private void welcome() {
+        final Ui.Page page = Ui.page(this, "Benvenuto", false);
+        LinearLayout col = page.content;
+        TextView q = Ui.text(this, "Quanto spendi di solito per un pieno?", 28, Ui.TEXT);
+        q.setPadding(Ui.dp(this, 4), Ui.dp(this, 24), Ui.dp(this, 4), Ui.dp(this, 12));
+        col.addView(q);
+        TextView why = Ui.text(this, "Mi serve per capire se vale la pena fare più strada per un distributore più "
+                + "economico. Puoi cambiarla quando vuoi dalle Impostazioni; dopo 10 rifornimenti registrati "
+                + "la calcolo io.", 15, Ui.MUTED);
+        why.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), Ui.dp(this, 24));
+        col.addView(why);
+
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        input.setText(Fuel.n1(Prefs.manualEuros(this)));
+        input.setSelection(input.getText().length());
+        col.addView(Ui.field(this, "Euro per pieno", input, null), Ui.wide(this, 0));
+
+        LinearLayout chips = Ui.row(this);
+        int[] quick = {10, 20, 30, 50};
+        for (int i = 0; i < quick.length; i++) {
+            final int amount = quick[i];
+            TextView c = Ui.chip(this, amount + " €", false);
+            c.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    input.setText(String.valueOf(amount));
+                    input.setSelection(input.getText().length());
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            if (i > 0) lp.leftMargin = Ui.dp(this, 8);
+            chips.addView(c, lp);
+        }
+        col.addView(chips, Ui.wide(this, 16));
+
+        Button go = Ui.button(this, "Continua", Ui.FILLED);
+        go.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                double e;
+                try {
+                    e = Double.parseDouble(input.getText().toString().trim().replace(',', '.'));
+                } catch (NumberFormatException ex) {
+                    e = 0;
+                }
+                if (e <= 0 || e > 500) {
+                    Toast.makeText(MainActivity.this, "Scrivi una cifra in euro", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Prefs.setManualEuros(MainActivity.this, e);
+                Prefs.setSetupDone(MainActivity.this, true);
+                start(false);
+                render();
+            }
+        });
+        page.bottom.setVisibility(View.VISIBLE);
+        page.bottom.addView(go, new LinearLayout.LayoutParams(-1, -2));
+    }
+}

@@ -1,0 +1,34 @@
+package com.mdovideo.rifornimento;
+import java.util.*;
+import java.io.*;
+import java.text.Normalizer;
+import android.content.Context;
+/** Offline catalog, imported from supplied vehicle-data-csv archive. */
+final class VehicleCatalog {
+ static final class Car {
+  String name,year,cc,power,fuel; double consumption;
+  public String toString(){return name+"\n"+year+" · "+fuel+" · "+power+" CV · "+cc+" cm³";}
+  int fuelIndex(){return Arrays.asList("Benzina","Diesel","GPL","Metano").indexOf(fuel);}
+ }
+ static final java.util.regex.Pattern MARKS=java.util.regex.Pattern.compile("\\p{M}"), SEP=java.util.regex.Pattern.compile("[^\\p{L}\\p{N}.]+"), YEAR=java.util.regex.Pattern.compile("(?:19|20)\\d{2}");
+ static String norm(String s){return SEP.matcher(MARKS.matcher(Normalizer.normalize(s,Normalizer.Form.NFD)).replaceAll("").toLowerCase(Locale.ROOT)).replaceAll(" ").trim();}
+ static int number(String s){try{return Integer.parseInt(s);}catch(Exception e){return 0;}}
+ static List<Car> search(Context context,String query) throws IOException {
+  return search(context.getAssets().open("vehicles.tsv"),query);
+ }
+ static List<Car> search(InputStream stream,String query) throws IOException {
+  List<Car> out=new ArrayList<Car>(); Set<String> seen=new HashSet<String>();
+  String[] tokens=norm(query).split(" +"); int year=0; List<String> words=new ArrayList<String>(); for(String t:tokens)if(YEAR.matcher(t).matches())year=number(t);else words.add(t);
+  try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"))){String line;
+   while((line=reader.readLine())!=null){if(Thread.currentThread().isInterrupted())break;String[] r=line.split("\t",-1);if(r.length<10)continue;
+    int start=number(r[2]),end=number(r[3]);if(year>0&&(start==0||year<start||(end>0&&year>end)))continue;
+    String hay=r.length>10?r[10]:norm(r[0]+" "+r[1]+" "+r[4]+" "+r[5]+" "+r[6]+" "+r[8]+" "+r[9]);boolean ok=true;
+    for(String t:words)if(!hay.contains(t)){ok=false;break;}if(!ok)continue;
+    Car c=new Car();c.name=r[0]+" "+r[1];c.year=year>0?String.valueOf(year):r[2]+(r[3].isEmpty()?"–":"–"+r[3]);c.cc=r[4].isEmpty()?"—":r[4];c.power=r[5].isEmpty()?"—":r[5];c.fuel=r[6];try{c.consumption=Double.parseDouble(r[7]);}catch(Exception e){}
+    if(seen.add(c.toString()+"|"+c.consumption))out.add(c);
+   }
+  }
+  Collections.sort(out,new Comparator<Car>(){public int compare(Car a,Car b){int x=a.name.compareToIgnoreCase(b.name);return x!=0?x:a.year.compareTo(b.year);}});
+  return out.size()>200?new ArrayList<Car>(out.subList(0,200)):out;
+ }
+}

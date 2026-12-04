@@ -1,0 +1,57 @@
+package com.mdovideo.rifornimento;
+import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.widget.*;
+import android.text.Html;
+import org.json.*;
+import java.io.*;
+import java.net.*;
+import java.util.*;
+
+final class CarPhoto {
+ private static final java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newSingleThreadExecutor();
+ private static final Set<String> pending=Collections.synchronizedSet(new HashSet<String>());
+ private static final Map<String,Long> misses=Collections.synchronizedMap(new HashMap<String,Long>());
+ static void load(final Activity a, final LinearLayout row, final String car, final String details) {
+  final ImageView view=(ImageView)row.getChildAt(0);
+  final LinearLayout mid=(LinearLayout)row.getChildAt(1);
+  final String key=UUID.nameUUIDFromBytes((car+" "+details).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+  final File image=new File(a.getCacheDir(),key+".jpg"), credit=new File(a.getCacheDir(),key+".txt");
+  pool.execute(new Runnable(){public void run(){
+   try {
+    if(!image.exists() || !credit.exists()){
+     Long miss=misses.get(key); if(miss!=null && System.currentTimeMillis()-miss<3600000) return;
+     String year=""; java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:19|20)[0-9]{2}").matcher(details); if(m.find())year=m.group();
+     String query=car+" "+year+" filetype:bitmap";
+     String url="https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=5&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=320&gsrsearch="+URLEncoder.encode(query,"UTF-8");
+     JSONObject pages=new JSONObject(new String(get(url,2000000),"UTF-8")).getJSONObject("query").getJSONObject("pages");
+     JSONObject best=null; int rank=Integer.MAX_VALUE;
+     for(Iterator<String> it=pages.keys();it.hasNext();){JSONObject p=pages.getJSONObject(it.next());if(p.optInt("index",999)<rank){rank=p.optInt("index",999);best=p;}}
+     if(best==null)throw new IOException();
+     JSONObject info=best.getJSONArray("imageinfo").getJSONObject(0), meta=info.getJSONObject("extmetadata");
+     String license=val(meta,"LicenseShortName"), author=val(meta,"Artist"), licenseUrl=val(meta,"LicenseUrl");
+     if(!(license.startsWith("CC BY")||license.equals("CC0")||license.equals("Public domain")))throw new IOException();
+     if(license.startsWith("CC BY")&&(author.isEmpty()||licenseUrl.isEmpty()))throw new IOException();
+     String caption=author+" · "+license+" · Wikimedia Commons";
+     byte[] bytes=get(info.getString("thumburl"),3000000);
+     Bitmap bmp=BitmapFactory.decodeByteArray(bytes,0,bytes.length);if(bmp==null)throw new IOException();
+     try(FileOutputStream f=new FileOutputStream(image)){bmp.compress(Bitmap.CompressFormat.JPEG,90,f);}
+     try(FileOutputStream f=new FileOutputStream(credit)){f.write((caption+"\n"+info.getString("descriptionurl")+"\n"+licenseUrl).getBytes("UTF-8"));}
+    }
+    final Bitmap bmp=BitmapFactory.decodeFile(image.getPath());if(bmp==null)throw new IOException();
+    final String[] lines=new String(read(new FileInputStream(credit),20000),"UTF-8").split("\n",3);
+    a.runOnUiThread(new Runnable(){public void run(){
+     if(a.isFinishing()||!car.equals(Prefs.carModel(a).trim())||!details.equals(Prefs.carDetails(a).trim()))return;
+     view.clearColorFilter();view.setImageBitmap(bmp);view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+     view.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(a,88),Ui.dp(a,60)));
+     TextView label=Ui.text(a,"Foto indicativa · "+lines[0],10,Ui.MUTED);label.setMaxLines(2);mid.addView(label);
+     if(lines.length>1)label.setOnClickListener(new android.view.View.OnClickListener(){public void onClick(android.view.View v){try{a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(lines[1])));}catch(Exception ignored){}}});
+    }});
+   }catch(Exception e){misses.put(key,System.currentTimeMillis());}
+  }});
+ }
+ private static String val(JSONObject o,String k){JSONObject v=o.optJSONObject(k);return v==null?"":Html.fromHtml(v.optString("value")).toString().trim();}
+ private static byte[] get(String u,int limit)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent","Rifornimento/1.14 (https://github.com/mdo-video/Rifornimento)");try{return read(c.getInputStream(),limit);}finally{c.disconnect();}}
+ private static byte[] read(InputStream in,int limit)throws IOException{try(InputStream s=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=s.read(b))!=-1){if(out.size()+n>limit)throw new IOException();out.write(b,0,n);}return out.toByteArray();}}
+}
