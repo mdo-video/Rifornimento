@@ -19,30 +19,20 @@ jobs:
           ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
           unzip -q "$ZIP_FILE" -d progetto_estratto
 
-      - name: 3. Configura Java (JDK 11)
+      - name: 3. Configura Java (JDK 21)
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '11'
+          java-version: '21'
 
-      - name: 4. Installa ambiente Android completo (Ubuntu + SDK)
+      - name: 4. Installa pacchetti richiesti da build.sh
         run: |
           sudo apt-get update
-          sudo apt-get install -y aapt dalvik-exchange apksigner zipalign android-sdk-platform-23
+          sudo apt-get install -y aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
 
-          # Fallback: se android-sdk-platform-23 non bastasse, collega anche l'SDK di GitHub
-          if [ ! -f "/usr/lib/android-sdk/platforms/android-23/android.jar" ]; then
-            yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-23"
-            sudo mkdir -p /usr/lib/android-sdk/platforms
-            sudo ln -sf "$ANDROID_HOME/platforms/android-23" /usr/lib/android-sdk/platforms/android-23
-          fi
-
-      - name: 5. Mostra ed esegui build.sh
+      - name: 5. Esegui build.sh
         run: |
           BUILD_SCRIPT=$(find progetto_estratto -name "build.sh" | head -n 1)
-          echo "--- CONTENUTO DI BUILD.SH ---"
-          cat "$BUILD_SCRIPT"
-          echo "-----------------------------"
           BUILD_DIR=$(dirname "$BUILD_SCRIPT")
           cd "$BUILD_DIR"
           chmod +x build.sh
@@ -52,5 +42,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: APK-Compilato
-          path: progetto_estratto/**/*.apk
+          path: progetto_estratto/**/build/Rifornimento.apk
           
