@@ -505,9 +505,15 @@ public class MainActivity extends Activity {
         basis.setBackground(Ui.ripple(Ui.shape(this,Ui.SECONDARY_CONTAINER,14),Ui.shape(this,Color.WHITE,14)));
         basis.setOnClickListener(new View.OnClickListener(){public void onClick(View w){Ui.askNumber(MainActivity.this,"Importo previsto","Budget di riferimento: la quantità resta uguale tra Self e Servito.","Euro",Fuel.e2(Prefs.budget(MainActivity.this)),500,new Ui.NumberCallback(){public void onNumber(double n){Prefs.setManualEuros(MainActivity.this,n);Prefs.setAuto(MainActivity.this,false);render();}});}});
         controls.addView(basis,new LinearLayout.LayoutParams(0,-2,1));
-        TextView amount=Ui.text(this,"≈ "+litresText(litres)+(fuel==3?" kg":" L")+" · A/R stimata",12,Ui.MUTED);
-        amount.setGravity(Gravity.CENTER);
-        controls.addView(amount,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout quantity=Ui.column(this);
+        quantity.setGravity(Gravity.CENTER);
+        quantity.setMinimumHeight(Ui.dp(this,44));
+        TextView amount=Ui.text(this,"≈ "+litresText(litres)+(fuel==3?" kg":" L"),15,Ui.TEXT);
+        amount.setGravity(Gravity.CENTER);amount.setTypeface(Ui.medium());
+        quantity.addView(amount,new LinearLayout.LayoutParams(-1,-2));
+        TextView quantityLabel=Ui.text(this,"Quantità di confronto",11,Ui.MUTED);
+        quantityLabel.setGravity(Gravity.CENTER);quantity.addView(quantityLabel,new LinearLayout.LayoutParams(-1,-2));
+        controls.addView(quantity,new LinearLayout.LayoutParams(0,-2,1));
         col.addView(controls,Ui.wide(this,4));
         addResults(col,fuel,mode,litres,cons);
         addRefuelButton(page);
@@ -677,7 +683,7 @@ public class MainActivity extends Activity {
         double saving=nearest.total-best.total;
         TextView bl=Ui.label(this,mode==Fuel.AUTO&&fuel<2?"Consigliato · Self o Servito":"La scelta migliore");
         bl.setTextColor(G_BRIGHT);col.addView(bl);
-        col.addView(bestCard(best,nearest,fuel,litres,cons,saving,minSave),Ui.wide(this,0));
+        col.addView(bestCard(best,nearest,Fuel.cheapest(opts),fuel,litres,saving,minSave),Ui.wide(this,0));
         if(fuel<2)col.addView(modeComparison(fuel,litres,cons),Ui.wide(this,8));
 
         // Il riferimento del confronto: il più vicino.
@@ -822,6 +828,8 @@ public class MainActivity extends Activity {
         LinearLayout r = Ui.row(this);
         TextView l = Ui.text(this, label, 15, Ui.TEXT);
         TextView v = Ui.text(this, value, 15, Ui.TEXT);
+        l.setPadding(0,0,Ui.dp(this,8),0);
+        v.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
         if (bold) {
             l.setTypeface(Typeface.DEFAULT_BOLD);
             v.setTypeface(Typeface.DEFAULT_BOLD);
@@ -833,7 +841,7 @@ public class MainActivity extends Activity {
     }
 
     /** Scheda verde "Scegli questo" con il calcolo del risparmio. */
-    private View bestCard(final Fuel.Option best, Fuel.Option nearest, int fuel, double litres, double cons,
+    private View bestCard(final Fuel.Option best, Fuel.Option nearest, Fuel.Option cheapest, int fuel, double litres,
                           double saving, double minSave) {
         boolean same = best == nearest;
         LinearLayout card = Ui.column(this);
@@ -855,55 +863,49 @@ public class MainActivity extends Activity {
         TextView price = priceView(best.price, Fuel.UNITS[fuel], 23, Ui.TEXT, Ui.MUTED);
         price.setPadding(Ui.dp(this, 12), 0, 0, 0);
         head.addView(price, new LinearLayout.LayoutParams(-2, -2));
-        card.addView(head, Ui.wide(this, 6));
+        card.addView(head, Ui.wide(this, 0));
 
-        LinearLayout box = Ui.column(this);
-        int bp = Ui.dp(this, 8);
-        box.setPadding(bp, bp, bp, bp);
-        box.setBackground(Ui.shape(this, G_DARK, 16));
-        if (same) {
-            TextView h = Ui.text(this, "È anche il più vicino", 16, G_BRIGHT);
-            h.setTypeface(Ui.medium());
-            box.addView(h);
-            TextView d = Ui.text(this,"Non vale la pena fare più strada con la soglia attuale di "+Fuel.e2(minSave)+" €.",13,Ui.MUTED);
-            d.setPadding(0, Ui.dp(this, 4), 0, 0);
-            box.addView(d);
-        } else {
-            String big = Fuel.e2(saving) + " €";
-            SpannableString h = new SpannableString(big + " di risparmio netto");
-            h.setSpan(new RelativeSizeSpan(1.35f), 0, big.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            h.setSpan(new ForegroundColorSpan(G_BRIGHT), 0, big.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            h.setSpan(new StyleSpan(Typeface.BOLD), 0, big.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            TextView ht = Ui.text(this, "", 16, Ui.TEXT);
-            ht.setText(h);
-            box.addView(ht);
-            String why = "Rispetto a " + nearest.s.title + (fuel<2?" · "+Fuel.modeName(nearest.mode):"") + " · strada inclusa";
-            if (saving < minSave) {
-                why += " Sotto la soglia di " + Fuel.e2(minSave) + " €: il più vicino va bene lo stesso.";
-            }
-            TextView d = Ui.text(this, why, 13, Ui.MUTED);
-            d.setPadding(0, Ui.dp(this, 4), 0, 0);
-            box.addView(d);
+        LinearLayout box=Ui.column(this);
+        int bp=Ui.dp(this,10);
+        box.setPadding(bp,bp,bp,bp);
+        box.setBackground(Ui.shape(this,G_DARK,16));
 
-            View line = new View(this);
-            line.setBackgroundColor(G_LINE);
-            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 1));
-            llp.topMargin = Ui.dp(this, 12);
-            llp.bottomMargin = Ui.dp(this, 8);
-            line.setVisibility(View.GONE); box.addView(line, llp);
-
-            final LinearLayout detail=Ui.column(this); detail.setVisibility(detailsExpanded?View.VISIBLE:View.GONE);
-            final TextView more=Ui.text(this,detailsExpanded?"Dettagli del calcolo ▴":"Dettagli del calcolo ▾",13,Ui.MUTED); more.setMinHeight(Ui.dp(this,40));more.setGravity(Gravity.CENTER_VERTICAL);box.addView(more);box.addView(detail);
-            more.setOnClickListener(new View.OnClickListener(){public void onClick(View w){detailsExpanded=!detailsExpanded;detail.setVisibility(detailsExpanded?View.VISIBLE:View.GONE);more.setText(detailsExpanded?"Dettagli del calcolo ▴":"Dettagli del calcolo ▾");}});
-            double fuelSaving = litres * (nearest.price - best.price);
-            double roadExtra = roadCost(best, litres) - roadCost(nearest, litres);
-            double extraKm = 2 * (best.km - nearest.km);
-            detail.addView(calcRow("Differenza carburante (" + litresText(litres) + (fuel==3?" kg)":" L)"), signed(-fuelSaving), false));
-            detail.addView(calcRow("Strada in più (+" + Fuel.n1(extraKm) + " km)", signed(roadExtra), false));
-            detail.addView(calcRow("Risparmio netto", Fuel.e2(saving) + " €", true));
+        TextView outcome=Ui.text(this,same?"Ti conviene restare vicino":Fuel.e2(saving)+" € di risparmio netto stimato",same?16:19,G_BRIGHT);
+        outcome.setTypeface(Ui.medium());box.addView(outcome,new LinearLayout.LayoutParams(-1,-2));
+        String explanation=same?"È il distributore più vicino tra quelli con un prezzo disponibile.":"Rispetto al più vicino: "+nearest.s.title+(fuel<2?" · "+Fuel.modeName(nearest.mode):"")+".";
+        TextView context=Ui.text(this,explanation,13,Ui.MUTED);
+        box.addView(context,Ui.wide(this,4));
+        double extraSaving=cheapest==null?0:best.total-cheapest.total;
+        if(extraSaving>=.005){
+            String option=cheapest.s.title+(fuel<2?" · "+Fuel.modeName(cheapest.mode):"");
+            String reason=same&&extraSaving<minSave?"Sotto la soglia di "+Fuel.e2(minSave)+" €.":"La deviazione non conviene secondo i criteri impostati.";
+            TextView alternative=Ui.text(this,option+" costa "+Fuel.e2(extraSaving)+" € in meno, viaggio incluso. "+reason,13,Ui.MUTED);
+            box.addView(alternative,Ui.wide(this,5));
+        }else if(same){
+            box.addView(Ui.text(this,"Ha anche il costo complessivo più basso (o equivalente al centesimo).",13,Ui.MUTED),Ui.wide(this,5));
         }
-        box.addView(calcRow("Costo totale stimato",Fuel.e2(best.total)+" €",true));
-        card.addView(box, Ui.wide(this, 6));
+        View rule=new View(this);rule.setBackgroundColor(G_LINE);
+        LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,Ui.dp(this,1));divider.topMargin=Ui.dp(this,8);divider.bottomMargin=Ui.dp(this,4);box.addView(rule,divider);
+        box.addView(calcRow("Alla pompa · circa "+litresText(litres)+(fuel==3?" kg":" L"),Fuel.e2(litres*best.price)+" €",false));
+        box.addView(calcRow("Carburante per il viaggio A/R",Fuel.e2(roadCost(best,litres))+" €",false));
+        box.addView(calcRow("Totale con il viaggio",Fuel.e2(best.total)+" €",true));
+        final LinearLayout detail=Ui.column(this);detail.setVisibility(detailsExpanded?View.VISIBLE:View.GONE);
+        final TextView more=Ui.text(this,detailsExpanded?"Come calcolo la convenienza ▴":"Come calcolo la convenienza ▾",13,Ui.MUTED);
+        more.setMinHeight(Ui.dp(this,44));more.setGravity(Gravity.CENTER_VERTICAL);more.setFocusable(true);
+        box.addView(more,new LinearLayout.LayoutParams(-1,-2));box.addView(detail,new LinearLayout.LayoutParams(-1,-2));
+        more.setOnClickListener(new View.OnClickListener(){public void onClick(View w){detailsExpanded=!detailsExpanded;detail.setVisibility(detailsExpanded?View.VISIBLE:View.GONE);more.setText(detailsExpanded?"Come calcolo la convenienza ▴":"Come calcolo la convenienza ▾");}});
+        detail.addView(Ui.text(this,"Confronto la stessa quantità di carburante. Il budget serve a stimare la quantità, non è un limite di spesa.",12,Ui.MUTED),Ui.wide(this,2));
+        detail.addView(calcRow("Riferimento · "+nearest.s.title,Fuel.e2(nearest.total)+" €",false));
+        if(!same){
+            double fuelSaving=litres*(nearest.price-best.price);
+            double roadExtra=roadCost(best,litres)-roadCost(nearest,litres);
+            detail.addView(calcRow("Differenza alla pompa",signed(-fuelSaving),false));
+            detail.addView(calcRow("Differenza costo viaggio",signed(roadExtra),false));
+        }
+        detail.addView(calcRow("Risparmio rispetto al più vicino",Fuel.e2(Math.max(0,saving))+" €",true));
+        if(extraSaving>=.005)detail.addView(calcRow("Minimo costo stimato",Fuel.e2(cheapest.total)+" €",false));
+        detail.addView(Ui.text(this,"Soglia: "+Fuel.e2(minSave)+" € · penalità: 0,20 € per km A/R in più. Distanze stimate; importi arrotondati.",12,Ui.MUTED),Ui.wide(this,4));
+        card.addView(box,Ui.wide(this,6));
 
         Button go = Ui.button(this, "Naviga", Ui.FILLED);
         go.setTextColor(G_ON);
@@ -917,7 +919,8 @@ public class MainActivity extends Activity {
                 openMaps(best.s);
             }
         });
-        LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-2,-2);navLp.gravity=Gravity.END;navLp.topMargin=Ui.dp(this,4);card.addView(go,navLp);
+        go.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-2,-2);navLp.gravity=Gravity.CENTER_HORIZONTAL;navLp.topMargin=Ui.dp(this,8);card.addView(go,navLp);
         return card;
     }
 
