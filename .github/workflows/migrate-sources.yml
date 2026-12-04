@@ -1,0 +1,27 @@
+name: Migrazione sorgenti di prova
+on:
+  push:
+    branches: [test-sorgenti]
+    paths: ['.github/workflows/migrate-sources.yml']
+permissions:
+  contents: write
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Estrai sorgenti
+        run: |
+          mkdir -p /tmp/rifornimento
+          unzip -q Rifornimento-1_13-sorgenti.zip -d /tmp/rifornimento
+          B=$(find /tmp/rifornimento -name build.sh -print -quit)
+          test -n "$B"
+          P=$(dirname "$B")
+          mkdir -p app
+          cp -a "$P/." app/
+          rm -rf app/.github app/debug.keystore
+          git add -f app
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Extract version 1.13 sources for migration test"
+          git push origin HEAD:test-sorgenti
