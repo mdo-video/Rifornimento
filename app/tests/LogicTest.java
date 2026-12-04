@@ -15,6 +15,20 @@ public class LogicTest {
         check(Math.abs(o.total-(34+2*2*1.3*6/100*1.7))<.000001,"round trip");
         check(Math.abs(Fuel.zoneStats(d,0,0)[0]-1.7)<.000001,"zone mean");
         check(Math.abs(Fuel.haversine(42,14,42,14))<.000001,"distance");
-        System.out.println("OK history, migration and fuel calculations");
+        st.price[0][1]=1.9;
+        Fuel.Station second=new Fuel.Station();second.air=2.1;second.price[0][1]=1.6;d.stations.add(second);
+        check(st.priceFor(0,Fuel.AUTO)==1.7&&second.priceFor(0,Fuel.AUTO)==1.6,"automatic modes");
+        check(Math.abs(Fuel.referencePrice(d,0)-1.7)<1e-9,"fixed quantity self reference");
+        List<Fuel.Option> both=Fuel.options(d,0,Fuel.AUTO,20,6);
+        check(both.get(0).mode==Fuel.SELF&&both.get(1).mode==Fuel.FULL,"actual mode");
+        check(Fuel.recommended(both,.25)==both.get(1),"automatic cheaper mode");
+        check(Fuel.recommended(both,5)==both.get(0),"minimum saving");
+        check(Fuel.cheapest(Fuel.options(d,0,Fuel.FULL,20,6)).s==second,"compare full");
+        check(Fuel.cheapest(Fuel.options(d,0,Fuel.SELF,20,6)).s==st,"compare self");
+        second.price[0][0]=1.6;
+        check(Fuel.options(d,0,Fuel.AUTO,20,6).get(1).mode==Fuel.SELF,"equal price self preference");
+        second.air=26;
+        check(Fuel.options(d,0,Fuel.AUTO,20,6).size()==1,"radius after movement");
+        System.out.println("OK history, migration, fuel and automatic mode comparisons");
     }
 }

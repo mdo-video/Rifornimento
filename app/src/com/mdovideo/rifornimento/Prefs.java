@@ -27,11 +27,12 @@ final class Prefs {
     }
 
     static int mode(Context c) {
-        return sp(c).getInt("mode", Fuel.SELF);
+        int value=sp(c).getInt("comparison_mode",Fuel.AUTO);
+        return value>=0&&value<=Fuel.AUTO?value:Fuel.AUTO;
     }
 
     static void setMode(Context c, int v) {
-        sp(c).edit().putInt("mode", v).apply();
+        sp(c).edit().putInt("comparison_mode",Math.max(0,Math.min(Fuel.AUTO,v))).apply();
     }
 
     static boolean setupDone(Context c) {
@@ -86,11 +87,11 @@ final class Prefs {
     }
 
     static double minSaving(Context c) {
-        return sp(c).getFloat("minsave", 1.0f);
+        return sp(c).getFloat("comparison_min_saving", .25f);
     }
 
     static void setMinSaving(Context c, double v) {
-        sp(c).edit().putFloat("minsave", (float) v).apply();
+        sp(c).edit().putFloat("comparison_min_saving", (float) v).apply();
     }
 
     static long lastCheck(Context c) {

@@ -109,9 +109,15 @@ public class SettingsActivity extends Activity {
         // ---- Convenienza ----
         Ui.section(col, "Convenienza");
         col.addView(Ui.settingRow(this, R.drawable.i_trend, "Convenienza automatica",
-                "Risparmio netto meno 0,20 € per km aggiuntivo stimato (andata e ritorno).",
+                "Automatico confronta Self e Servito a parità di litri; tiene conto della deviazione stimata.",
                 0, null, null), Ui.wide(this, 0));
 
+        col.addView(Ui.settingRow(this,R.drawable.i_euro,"Risparmio minimo per una deviazione",Fuel.e2(Prefs.minSaving(this))+" € · tocca per modificare",0,null,new View.OnClickListener(){public void onClick(View v){
+            final double[] values={0,.25,.50,1,2,5};
+            String[] labels={"Nessuna soglia","0,25 €","0,50 €","1,00 €","2,00 €","5,00 €"};
+            int selected=-1;for(int i=0;i<values.length;i++)if(Math.abs(values[i]-Prefs.minSaving(a))<.001)selected=i;
+            new AlertDialog.Builder(a).setTitle("Quando vale la pena deviare?").setSingleChoiceItems(labels,selected,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){Prefs.setMinSaving(a,values[w]);d.dismiss();build();}}).setNegativeButton("Annulla",null).show();
+        }}),Ui.wide(this,4));
         // ---- App ----
         Ui.section(col, "App");
         col.addView(Ui.settingRow(this,R.drawable.i_update,"Notifiche aggiornamenti",UpdateJob.allowed(this)?"Download automatico · tocca per gestire":"Attiva le notifiche per gli APK pronti",0,null,new View.OnClickListener(){public void onClick(View v){Intent i=new Intent("android.settings.APP_NOTIFICATION_SETTINGS");i.putExtra("android.provider.extra.APP_PACKAGE",getPackageName());try{startActivity(i);}catch(Exception e){startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));}}}),Ui.wide(this,4));

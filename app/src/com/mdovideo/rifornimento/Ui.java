@@ -162,7 +162,8 @@ final class Ui {
             item.addView(image,new LinearLayout.LayoutParams(dp(a,64),dp(a,32)));
             TextView label=text(a,names[i],12,i==selected?TEXT:MUTED);
             if(i==selected)label.setTypeface(medium());
-            item.addView(label);
+            label.setGravity(Gravity.CENTER);
+            item.addView(label,new LinearLayout.LayoutParams(-1,-2));
             item.setContentDescription(names[i]+(i==selected?", selezionato":""));
             item.setFocusable(true);
             item.setBackground(ripple(null,shape(a,Color.WHITE,16)));

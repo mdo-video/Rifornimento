@@ -30,6 +30,7 @@ final class Fuel {
     static final String[] UNITS = {"€/L", "€/L", "€/L", "€/kg"};
     static final int SELF = 0;
     static final int FULL = 1;
+    static final int AUTO = 2;
 
     /** Km su strada stimati = distanza in linea d'aria x questo fattore. */
     static final double ROAD_FACTOR = 1.3;
@@ -63,7 +64,7 @@ final class Fuel {
 
         /** Per GPL e metano il self non conta: vale il prezzo più basso. */
         double priceFor(int fuel, int mode) {
-            if (fuel >= 2) {
+            if (fuel >= 2 || mode == AUTO) {
                 double a = price[fuel][0];
                 double b = price[fuel][1];
                 if (Double.isNaN(a)) return b;
@@ -85,6 +86,7 @@ final class Fuel {
         double price;
         double km;
         double total;
+        int mode;
     }
 
     // ---------- Caricamento ----------
@@ -367,11 +369,13 @@ final class Fuel {
     static List<Option> options(Dataset d, int fuel, int mode, double litres, double consumption) {
         List<Option> list = new ArrayList<Option>();
         for (Station s : d.stations) {
+            if(s.air>LOAD_KM)continue;
             double p = s.priceFor(fuel, mode);
             if (Double.isNaN(p)) continue;
             Option o = new Option();
             o.s = s;
             o.price = p;
+            o.mode = fuel>=2 ? -1 : mode==AUTO ? (Double.isNaN(s.price[fuel][SELF]) || (!Double.isNaN(s.price[fuel][FULL]) && s.price[fuel][FULL]<s.price[fuel][SELF]) ? FULL : SELF) : mode;
             o.km = s.air * ROAD_FACTOR;
             o.total = litres * p + 2 * o.km * consumption / 100.0 * p;
             list.add(o);
@@ -383,6 +387,39 @@ final class Fuel {
         });
         return list;
     }
+
+    /** Prezzo di riferimento indipendente dal filtro Self/Servito. */
+    static double referencePrice(Dataset d,int fuel){
+        double[] a=zoneStats(d,fuel,SELF);
+        if(a[2]>0)return a[0];
+        a=zoneStats(d,fuel,FULL);
+        if(a[2]>0)return a[0];
+        double sum=0;int count=0;
+        for(Station s:d.stations)if(s.air<=LOAD_KM){
+            double p=s.priceFor(fuel,AUTO);if(!Double.isNaN(p)){sum+=p;count++;}
+        }
+        return count>0?sum/count:1.8;
+    }
+
+    static Option cheapest(List<Option> list){
+        Option best=null;
+        for(Option o:list)if(best==null||o.total<best.total-1e-9||(Math.abs(o.total-best.total)<1e-9&&o.km<best.km))best=o;
+        return best;
+    }
+
+    static Option recommended(List<Option> list,double minimumSaving){
+        if(list.isEmpty())return null;
+        Option nearest=list.get(0),best=nearest;
+        double scoreBest=0;
+        for(Option o:list){
+            double saving=nearest.total-o.total;
+            double score=saving-0.20*Math.max(0,2*(o.km-nearest.km));
+            if(saving>=Math.max(.005,minimumSaving)&&score>scoreBest){scoreBest=score;best=o;}
+        }
+        return best;
+    }
+
+    static String modeName(int mode){return mode==SELF?"Self":mode==FULL?"Servito":"Automatico";}
 
     private static final String[] SHORT = {"Benzina", "Gasolio", "GPL", "Metano"};
 
