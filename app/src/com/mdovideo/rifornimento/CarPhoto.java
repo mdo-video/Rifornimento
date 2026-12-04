@@ -16,7 +16,12 @@ final class CarPhoto {
  static void load(final Activity a, final LinearLayout row, final String car, final String details) {
   final ImageView view=(ImageView)row.getChildAt(0);
   final LinearLayout mid=(LinearLayout)row.getChildAt(1);
-  final String key=UUID.nameUUIDFromBytes(("v3 "+car+" "+details).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+  final int color=Prefs.carColor(a);
+  final String[] colors={"","white","black","grey","silver","red","blue","green","yellow","brown","orange"};
+  final String[] names={"Qualsiasi","Bianco","Nero","Grigio","Argento","Rosso","Blu","Verde","Giallo","Marrone","Arancione"};
+  view.setContentDescription("Scegli colore auto");
+  view.setOnClickListener(w->new android.app.AlertDialog.Builder(a).setTitle("Colore automobile").setSingleChoiceItems(names,color,(d,n)->{Prefs.setCarColor(a,n);d.dismiss();a.recreate();}).setNegativeButton("Annulla",null).show());
+  final String key=UUID.nameUUIDFromBytes(("v4 "+color+" "+car+" "+details).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
   final File image=new File(a.getCacheDir(),key+".jpg"), credit=new File(a.getCacheDir(),key+".txt");
   pool.execute(new Runnable(){public void run(){
    try {
@@ -35,7 +40,7 @@ final class CarPhoto {
      boolean saved=false;
      for(String query:queries){
       try {
-       String url="https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=320&gsrsearch="+URLEncoder.encode(query+" filetype:bitmap","UTF-8");
+       String url="https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=320&gsrsearch="+URLEncoder.encode(query+" "+colors[color]+" filetype:bitmap","UTF-8");
        JSONObject pages=new JSONObject(new String(get(url,4000000),"UTF-8")).getJSONObject("query").getJSONObject("pages");
        ArrayList<JSONObject> results=new ArrayList<JSONObject>();
        for(Iterator<String> it=pages.keys();it.hasNext();)results.add(pages.getJSONObject(it.next()));
@@ -48,6 +53,7 @@ final class CarPhoto {
          JSONObject info=page.getJSONArray("imageinfo").getJSONObject(0), meta=info.getJSONObject("extmetadata");
          String evidence=(title+" "+val(meta,"ImageDescription")+" "+val(meta,"Categories")).toLowerCase(Locale.ROOT);
          if(!generation.isEmpty()){if(!java.util.regex.Pattern.compile("\\b"+generation+"\\b").matcher(evidence).find())continue;}else if(!java.util.regex.Pattern.compile("\\b"+year+"\\b").matcher(title+" "+val(meta,"ImageDescription")).find())continue;
+         if(color>0&&!evidence.contains(colors[color]))continue;
          String license=val(meta,"LicenseShortName"), author=val(meta,"Artist"), licenseUrl=val(meta,"LicenseUrl");
          if(!(license.startsWith("CC BY")||license.equals("CC0")||license.equals("Public domain")))continue;
          if(license.startsWith("CC BY")&&(author.isEmpty()||licenseUrl.isEmpty()))continue;
@@ -68,14 +74,14 @@ final class CarPhoto {
     a.runOnUiThread(new Runnable(){public void run(){
      if(a.isFinishing()||!car.equals(Prefs.carModel(a).trim())||!details.equals(Prefs.carDetails(a).trim()))return;
      view.clearColorFilter();view.setImageBitmap(bmp);view.setScaleType(ImageView.ScaleType.FIT_CENTER);
-     view.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(a,88),Ui.dp(a,60)));
-     TextView label=Ui.text(a,"Foto indicativa · "+lines[0],10,Ui.MUTED);label.setMaxLines(2);mid.addView(label);
-     if(lines.length>1)label.setOnClickListener(new android.view.View.OnClickListener(){public void onClick(android.view.View v){try{a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(lines[1])));}catch(Exception ignored){}}});
+     view.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(a,64),Ui.dp(a,44)));
+     view.setBackground(null); view.setClipToOutline(false);
+     view.setOnLongClickListener(w->{new android.app.AlertDialog.Builder(a).setTitle("Crediti fotografia").setMessage(lines[0]+"\n"+(lines.length>2?lines[2]:"")).setPositiveButton("Fonte",(d,n)->{if(lines.length>1)try{a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(lines[1])));}catch(Exception ignored){}}).setNegativeButton("Chiudi",null).show();return true;});
     }});
    }catch(Exception e){misses.put(key,System.currentTimeMillis());}
   }});
  }
  private static String val(JSONObject o,String k){JSONObject v=o.optJSONObject(k);return v==null?"":Html.fromHtml(v.optString("value")).toString().trim();}
- private static byte[] get(String u,int limit)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent","Rifornimento/1.16 (https://github.com/mdo-video/Rifornimento)");try{return read(c.getInputStream(),limit);}finally{c.disconnect();}}
+ private static byte[] get(String u,int limit)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent","Rifornimento/1.18 (https://github.com/mdo-video/Rifornimento)");try{return read(c.getInputStream(),limit);}finally{c.disconnect();}}
  private static byte[] read(InputStream in,int limit)throws IOException{try(InputStream s=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=s.read(b))!=-1){if(out.size()+n>limit)throw new IOException();out.write(b,0,n);}return out.toByteArray();}}
 }

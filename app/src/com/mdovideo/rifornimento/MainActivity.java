@@ -290,12 +290,13 @@ public class MainActivity extends Activity {
 
         String car = Prefs.carModel(this).trim();
         String details = Prefs.carDetails(this).trim();
+        String shortCar = car.replaceFirst("(?i)\\s+\\d+\\s*(?:MT|AT|CVT)\\b.*", "").replaceFirst("(?i)\\s*\\(.*\\)$", "");
         String subtitle = car.isEmpty() ? "Tocca per scegliere il veicolo" :
-                (details.isEmpty() ? "" : details + " · ") + Fuel.NAMES[fuel] + " · "
+                (details.replaceFirst("^.*?((?:19|20)[0-9]{2}).*$", "$1") + " · ") + Fuel.NAMES[fuel] + " · "
                 + Fuel.n1(Prefs.consumption(this)) + (fuel == 3 ? " kg/100 km" : " L/100 km");
         TextView arrow = Ui.text(this, "›", 26, Ui.MUTED);
         LinearLayout vehicle = Ui.settingRow(this, R.drawable.i_car,
-                car.isEmpty() ? "Seleziona automobile" : car, subtitle, 0, arrow,
+                car.isEmpty() ? "Seleziona automobile" : shortCar, subtitle, 0, arrow,
                 new View.OnClickListener() {
                     public void onClick(View v) {
                         Intent intent = new Intent(MainActivity.this, SettingsActivity.class);
@@ -303,15 +304,20 @@ public class MainActivity extends Activity {
                         startActivity(intent);
                     }
                 });
+        vehicle.setMinimumHeight(Ui.dp(this,56));
+        vehicle.setPadding(Ui.dp(this,8),Ui.dp(this,5),Ui.dp(this,8),Ui.dp(this,5));
+        LinearLayout vm=(LinearLayout)vehicle.getChildAt(1);
+        vm.setPadding(Ui.dp(this,8),0,Ui.dp(this,4),0);
+        for(int i=0;i<vm.getChildCount();i++){TextView tv=(TextView)vm.getChildAt(i);tv.setSingleLine(true);tv.setEllipsize(android.text.TextUtils.TruncateAt.END);tv.setTextSize(i==0?14:11);}
         if (!car.isEmpty()) CarPhoto.load(this, vehicle, car, details);
         Ui.clickable(vehicle);
         vehicle.setFocusable(true);
         LinearLayout.LayoutParams vehicleLp = Ui.wide(this, 0);
-        vehicleLp.bottomMargin = Ui.dp(this, 12);
+        vehicleLp.bottomMargin = Ui.dp(this, 4);
         col.addView(vehicle, vehicleLp);
 
-        TextView st = Ui.text(this, statusLine(), 13, Ui.MUTED);
-        st.setPadding(Ui.dp(this, 4), 0, 0, Ui.dp(this, 12));
+        TextView st = Ui.text(this, statusLine(), 11, Ui.MUTED);
+        st.setPadding(Ui.dp(this, 4), 0, 0, Ui.dp(this, 4));
         col.addView(st);
 
         if (update != null) {
@@ -340,15 +346,14 @@ public class MainActivity extends Activity {
         }
 
         // Quattro carburanti: prezzo medio nella zona.
-        for (int r = 0; r < 2; r++) {
+        for (int r = 0; r < 1; r++) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
-            for (int c = 0; c < 2; c++) {
-                int f = r * 2 + c;
+            for (int c = 0; c < 4; c++) {
+                int f = c;
                 View card = fuelCard(f, f == fuel, Fuel.zoneStats(data, f, mode));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-                if (c == 0) lp.rightMargin = Ui.dp(this, 4);
-                else lp.leftMargin = Ui.dp(this, 4);
+                if (c > 0) lp.leftMargin = Ui.dp(this, 3);
                 row.addView(card, lp);
             }
             col.addView(row, Ui.wide(this, r == 0 ? 0 : 8));
@@ -360,7 +365,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.leftMargin = Ui.dp(this, 8);
             chips.addView(modeChip("Servito", Fuel.FULL, mode), lp);
-            col.addView(chips, Ui.wide(this, 12));
+            col.addView(chips, Ui.wide(this, 4));
         }
 
         double budget = Prefs.budget(this);
@@ -370,7 +375,9 @@ public class MainActivity extends Activity {
         TextView basis = Ui.text(this, "Calcolo su " + Fuel.e2(budget) + " € (circa " + litresText(litres) + " "
                 + (fuel == 3 ? "kg" : "L") + "), " + Fuel.n1(cons) + (fuel == 3 ? " kg/100 km" : " L/100 km") + ", andata e ritorno stimati", 12, Ui.OUTLINE);
         basis.setPadding(Ui.dp(this, 4), 0, 0, 0);
-        col.addView(basis, Ui.wide(this, 8));
+        basis.setText("Calcolo: " + Fuel.e2(budget) + " € · Modifica ✎");
+        basis.setOnClickListener(new View.OnClickListener(){public void onClick(View w){Ui.askNumber(MainActivity.this,"Importo previsto","Importo per il confronto","Euro",Fuel.e2(Prefs.budget(MainActivity.this)),500,new Ui.NumberCallback(){public void onNumber(double n){Prefs.setManualEuros(MainActivity.this,n);Prefs.setAuto(MainActivity.this,false);render();}});}});
+        col.addView(basis, Ui.wide(this, 4));
 
         addResults(col, fuel, mode, litres, cons);
         addRefuelButton(page);
@@ -479,21 +486,21 @@ public class MainActivity extends Activity {
 
     private View fuelCard(final int f, boolean selected, double[] stats) {
         LinearLayout c = Ui.column(this);
-        int p = Ui.dp(this, 14);
+        int p = Ui.dp(this, 6);
         c.setPadding(p, p, p, p);
         GradientDrawable bg = Ui.shape(this, selected ? Ui.PRIMARY_CONTAINER : Ui.CONTAINER, 16);
         c.setBackground(Ui.ripple(bg, Ui.shape(this, Color.WHITE, 16)));
         c.setClickable(true);
         int main = selected ? Ui.ON_PRIMARY_CONTAINER : Ui.TEXT;
         int soft = selected ? Ui.ON_PRIMARY_CONTAINER : Ui.MUTED;
-        TextView name = Ui.text(this, Fuel.NAMES[f], 14, soft);
+        TextView name = Ui.text(this, Fuel.NAMES[f], 11, soft);
         name.setTypeface(Ui.medium());
         c.addView(name);
         boolean has = stats[2] > 0;
-        TextView price = Ui.text(this, has ? Fuel.p3(stats[0]) : "—", 26, main);
+        TextView price = Ui.text(this, has ? Fuel.p3(stats[0]) : "—", 18, main);
         price.setPadding(0, Ui.dp(this, 4), 0, 0);
         c.addView(price);
-        c.addView(Ui.text(this, has ? Fuel.UNITS[f] + " · min " + Fuel.p3(stats[1]) : "nessun dato", 12, soft));
+        c.addView(Ui.text(this, Fuel.UNITS[f], 10, soft));
         c.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 Prefs.setFuel(MainActivity.this, f);
@@ -676,7 +683,7 @@ public class MainActivity extends Activity {
                           double saving, double minSave) {
         boolean same = best == nearest;
         LinearLayout card = Ui.column(this);
-        int p = Ui.dp(this, 16);
+        int p = Ui.dp(this, 10);
         card.setPadding(p, p, p, p);
         GradientDrawable bg = Ui.shape(this, G_BG, 20);
         bg.setStroke(Ui.dp(this, 2), G_BRIGHT);
@@ -700,7 +707,7 @@ public class MainActivity extends Activity {
         TextView price = priceView(best.price, Fuel.UNITS[fuel], 28, Ui.TEXT, Ui.MUTED);
         price.setPadding(Ui.dp(this, 12), 0, 0, 0);
         head.addView(price, new LinearLayout.LayoutParams(-2, -2));
-        card.addView(head, Ui.wide(this, 12));
+        card.addView(head, Ui.wide(this, 6));
 
         LinearLayout box = Ui.column(this);
         int bp = Ui.dp(this, 16);
@@ -735,20 +742,23 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 1));
             llp.topMargin = Ui.dp(this, 12);
             llp.bottomMargin = Ui.dp(this, 8);
-            box.addView(line, llp);
+            line.setVisibility(View.GONE); box.addView(line, llp);
 
+            final LinearLayout detail=Ui.column(this); detail.setVisibility(View.GONE);
+            TextView more=Ui.text(this,"Dettagli del calcolo ▾",12,Ui.MUTED); box.addView(more); box.addView(detail);
+            more.setOnClickListener(new View.OnClickListener(){public void onClick(View w){detail.setVisibility(detail.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}});
             double fuelSaving = litres * (nearest.price - best.price);
             double roadExtra = roadCost(best, litres) - roadCost(nearest, litres);
             double extraKm = 2 * (best.km - nearest.km);
-            box.addView(calcRow("Prezzo più basso (" + litresText(litres) + " L)", signed(-fuelSaving), false));
-            box.addView(calcRow("Strada in più (+" + Fuel.n1(extraKm) + " km)", signed(roadExtra), false));
-            box.addView(calcRow("Risparmio netto", Fuel.e2(saving) + " €", true));
+            detail.addView(calcRow("Prezzo più basso (" + litresText(litres) + " L)", signed(-fuelSaving), false));
+            detail.addView(calcRow("Strada in più (+" + Fuel.n1(extraKm) + " km)", signed(roadExtra), false));
+            detail.addView(calcRow("Risparmio netto", Fuel.e2(saving) + " €", true));
         }
-        card.addView(box, Ui.wide(this, 16));
+        card.addView(box, Ui.wide(this, 6));
 
         Button go = Ui.button(this, "Naviga", Ui.FILLED);
         go.setTextColor(G_ON);
-        go.setMinHeight(Ui.dp(this, 56));
+        go.setMinHeight(Ui.dp(this, 44));
         go.setMinimumHeight(Ui.dp(this, 56));
         go.setBackground(Ui.ripple(Ui.shape(this, G_BRIGHT, 28), Ui.shape(this, Color.WHITE, 28)));
         Ui.icon(go, R.drawable.i_nav);

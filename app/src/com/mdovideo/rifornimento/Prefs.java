@@ -59,6 +59,8 @@ final class Prefs {
         sp(c).edit().putString("car", v).apply();
     }
 
+    static int carColor(Context c) { return sp(c).getInt("color:"+carModel(c),0); }
+    static void setCarColor(Context c,int n) { sp(c).edit().putInt("color:"+carModel(c),n).apply(); }
     static String carDetails(Context c) { return sp(c).getString("carDetails", ""); }
     static void setCarDetails(Context c, String v) { sp(c).edit().putString("carDetails", v).apply(); }
     static String carSource(Context c) { return sp(c).getString("carSource", "Manuale"); }
