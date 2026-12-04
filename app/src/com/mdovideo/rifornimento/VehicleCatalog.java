@@ -8,7 +8,7 @@ final class VehicleCatalog {
  static final class Car {
   String name,year,cc,power,fuel; double consumption;
   public String toString(){return name+"\n"+year+" · "+fuel+" · "+power+" CV · "+cc+" cm³";}
-  int fuelIndex(){return Arrays.asList("Benzina","Diesel","GPL","Metano").indexOf(fuel);}
+  int fuelIndex(){String x=fuel==null?"":fuel.trim().toLowerCase(Locale.ROOT); if(x.equals("gasolio")||x.equals("diesel"))return 1; if(x.equals("benzina"))return 0; if(x.equals("gpl"))return 2; if(x.equals("metano"))return 3; return -1;}
  }
  static final java.util.regex.Pattern MARKS=java.util.regex.Pattern.compile("\\p{M}"), SEP=java.util.regex.Pattern.compile("[^\\p{L}\\p{N}.]+"), YEAR=java.util.regex.Pattern.compile("(?:19|20)\\d{2}");
  static String norm(String s){return SEP.matcher(MARKS.matcher(Normalizer.normalize(s,Normalizer.Form.NFD)).replaceAll("").toLowerCase(Locale.ROOT)).replaceAll(" ").trim();}

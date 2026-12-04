@@ -136,7 +136,7 @@ public class SettingsActivity extends Activity {
                 if(pending[0]!=null)ui.removeCallbacks(pending[0]); if(active[0]!=null)active[0].cancel(true); list.setAdapter(null);
                 if(term.length()<3){status.setText("Digita almeno 3 caratteri");return;}
                 status.setText("Ricerca…");
-                pending[0]=new Runnable(){public void run(){if(!dialog.isShowing())return; active[0]=worker.submit(new Runnable(){public void run(){
+                pending[0]=new Runnable(){public void run(){if(!dialog.isShowing()||worker.isShutdown()||isFinishing()||isDestroyed())return; active[0]=worker.submit(new Runnable(){public void run(){
                     if(Thread.currentThread().isInterrupted())return;
                     java.util.List<VehicleCatalog.Car> result=null;try{result=VehicleCatalog.search(SettingsActivity.this,term);}catch(Exception e){android.util.Log.e("VehicleCatalog","Ricerca offline fallita",e);}
                     final java.util.List<VehicleCatalog.Car> cars=result;
@@ -144,13 +144,13 @@ public class SettingsActivity extends Activity {
                         if(cars==null||cars.isEmpty()){status.setText(cars==null?"Catalogo non disponibile. Modifica la ricerca o usa Manuale.":"Veicolo non trovato nel catalogo offline. Usa Inserisci manualmente.");return;}
                         status.setText(cars.size()>=200?"Primi 200 risultati: precisa la ricerca":"Seleziona la motorizzazione ("+cars.size()+")");
                         list.setAdapter(new android.widget.ArrayAdapter<VehicleCatalog.Car>(SettingsActivity.this,android.R.layout.simple_list_item_1,cars));
-                        list.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener(){public void onItemClick(android.widget.AdapterView<?> parent,View view,int position,long id){dialog.dismiss();confirmCar(cars.get(position));}});
+                        list.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener(){public void onItemClick(android.widget.AdapterView<?> parent,View view,int position,long id){if(position<0||position>=cars.size()||isFinishing()||isDestroyed())return;dialog.dismiss();confirmCar(cars.get(position));}});
                     }});
                 }});}}; ui.postDelayed(pending[0],200);
             }
             public void afterTextChanged(android.text.Editable e){}
         });
-        dialog.setOnDismissListener(new DialogInterface.OnDismissListener(){public void onDismiss(DialogInterface d){generation[0]++;if(pending[0]!=null)ui.removeCallbacks(pending[0]);worker.shutdownNow();}});dialog.show();
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener(){public void onDismiss(DialogInterface d){generation[0]++;if(pending[0]!=null)ui.removeCallbacks(pending[0]);if(active[0]!=null)active[0].cancel(true);worker.shutdownNow();}});dialog.show();
     }
     private void confirmCar(final VehicleCatalog.Car car){
         final LinearLayout form=Ui.column(this);
@@ -158,6 +158,7 @@ public class SettingsActivity extends Activity {
         final android.widget.TextView specs=Ui.text(this,car.year+" · "+car.fuel+" · "+car.power+" CV · "+car.cc+" cm³",14,Ui.MUTED);
         form.addView(specs,Ui.wide(this,0));
         final int f=car.fuelIndex();
+        if(f<0||f>=Fuel.NAMES.length){new AlertDialog.Builder(this).setTitle("Carburante non supportato").setMessage("Seleziona un veicolo compatibile oppure inseriscilo manualmente.").setPositiveButton("Manuale",(d,w)->vehicleManual()).setNegativeButton("Chiudi",null).show();return;}
         final android.widget.EditText cons=new android.widget.EditText(this);
         cons.setInputType(8194); cons.setHint("Es. 6,0");
         final boolean hasCatalog=car.consumption>0;
@@ -193,7 +194,7 @@ public class SettingsActivity extends Activity {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
                 int c, y; try { c=Integer.parseInt(cc.getText().toString()); y=Integer.parseInt(year.getText().toString()); } catch(Exception e) { cc.setError("Inserisci cilindrata e anno validi"); return; }
                 if(c<500 || c>10000 || y<1950 || y>java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)+1 || model.getText().toString().trim().isEmpty()) { model.setError("Controlla i dati del veicolo"); return; }
-                final int f=fuel.getSelectedItemPosition();
+                final int f=fuel.getSelectedItemPosition(); if(f<0||f>=4)return;
                 final String name=model.getText().toString().trim(), details=c+" / "+y;
                 double base = new double[]{6.2,5.2,8.0,4.2}[f];
                 final double estimate=Math.round((base + (c-1200)*0.0015 + Math.max(0,2015-y)*0.035)*10)/10.0;

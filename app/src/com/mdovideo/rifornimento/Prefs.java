@@ -19,11 +19,11 @@ final class Prefs {
     }
 
     static int fuel(Context c) {
-        return sp(c).getInt("fuel", 0);
+        return Math.max(0,Math.min(3,sp(c).getInt("fuel", 0)));
     }
 
     static void setFuel(Context c, int v) {
-        sp(c).edit().putInt("fuel", v).apply();
+        sp(c).edit().putInt("fuel", Math.max(0,Math.min(3,v))).apply();
     }
 
     static int mode(Context c) {
