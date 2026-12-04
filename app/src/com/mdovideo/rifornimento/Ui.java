@@ -407,9 +407,9 @@ final class Ui {
                 })
                 .create();
         // La tastiera numerica si apre da sola, senza toccare il campo.
-        dlg.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         input.requestFocus();
         dlg.show();
+        if(dlg.getWindow()!=null)dlg.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
     }
 
     static void askRefuel(final Activity a, final NumberCallback cb) {
@@ -427,7 +427,9 @@ final class Ui {
         display.setPadding(0,dp(a,14),0,dp(a,14));
         display.setBackground(shape(a,CONTAINER_HIGHEST,20));
         box.addView(display,wide(a,16));
-        final AlertDialog dialog = new AlertDialog.Builder(a).setView(box).create();
+        final android.widget.ScrollView scroll=new android.widget.ScrollView(a);
+        scroll.addView(box);
+        final AlertDialog dialog = new AlertDialog.Builder(a).setView(scroll).create();
         final Button save = button(a,"Registra rifornimento",FILLED);
         save.setEnabled(false);
         String[] keys={"1","2","3","4","5","6","7","8","9",",","0","⌫"};
@@ -463,10 +465,6 @@ final class Ui {
         Button cancel=button(a,"Annulla",TEXT_ONLY);
         box.addView(cancel,wide(a,4));
         cancel.setOnClickListener(new View.OnClickListener(){public void onClick(View view){dialog.dismiss();}});
-        android.widget.ScrollView scroll=new android.widget.ScrollView(a);
-        // Keep the dialog compact and usable even in landscape.
-        dialog.setView(scroll);
-        scroll.addView(box);
         dialog.show();
     }
 

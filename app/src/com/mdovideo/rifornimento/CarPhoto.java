@@ -14,15 +14,16 @@ final class CarPhoto {
  private static final Set<String> pending=Collections.synchronizedSet(new HashSet<String>());
  private static final Map<String,Long> misses=Collections.synchronizedMap(new HashMap<String,Long>());
  static void load(final Activity a, final LinearLayout row, final String car, final String details) {
+  if(!(row.getChildAt(0) instanceof ImageView))return;
   final ImageView view=(ImageView)row.getChildAt(0);
-  final LinearLayout mid=(LinearLayout)row.getChildAt(1);
-  final int color=Prefs.carColor(a);
+  final int color=Math.max(0,Math.min(10,Prefs.carColor(a)));
   final String[] colors={"","white","black","grey","silver","red","blue","green","yellow","brown","orange"};
   final String[] names={"Qualsiasi","Bianco","Nero","Grigio","Argento","Rosso","Blu","Verde","Giallo","Marrone","Arancione"};
   view.setContentDescription("Scegli colore auto");
-  view.setOnClickListener(w->new android.app.AlertDialog.Builder(a).setTitle("Colore automobile").setSingleChoiceItems(names,color,(d,n)->{Prefs.setCarColor(a,n);d.dismiss();a.recreate();}).setNegativeButton("Annulla",null).show());
+  view.setOnClickListener(w->new android.app.AlertDialog.Builder(a).setTitle("Colore automobile").setSingleChoiceItems(names,color,(d,n)->{Prefs.setCarColor(a,n);d.dismiss();view.setImageResource(R.drawable.i_car);load(a,row,car,details);}).setNegativeButton("Annulla",null).show());
   final String key=UUID.nameUUIDFromBytes(("v4 "+color+" "+car+" "+details).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
   final File image=new File(a.getCacheDir(),key+".jpg"), credit=new File(a.getCacheDir(),key+".txt");
+  if(!pending.add(key))return;
   pool.execute(new Runnable(){public void run(){
    try {
     if(!image.exists() || !credit.exists()){
@@ -72,16 +73,16 @@ final class CarPhoto {
     final Bitmap bmp=BitmapFactory.decodeFile(image.getPath());if(bmp==null)throw new IOException();
     final String[] lines=new String(read(new FileInputStream(credit),20000),"UTF-8").split("\n",3);
     a.runOnUiThread(new Runnable(){public void run(){
-     if(a.isFinishing()||!car.equals(Prefs.carModel(a).trim())||!details.equals(Prefs.carDetails(a).trim()))return;
-     view.clearColorFilter();view.setImageBitmap(bmp);view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+     if(a.isFinishing()||a.isDestroyed()||!view.isAttachedToWindow()||color!=Prefs.carColor(a)||!car.equals(Prefs.carModel(a).trim())||!details.equals(Prefs.carDetails(a).trim()))return;
+     try { view.clearColorFilter();view.setImageBitmap(bmp);view.setScaleType(ImageView.ScaleType.FIT_CENTER);
      view.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(a,64),Ui.dp(a,44)));
      view.setBackground(null); view.setClipToOutline(false);
-     view.setOnLongClickListener(w->{new android.app.AlertDialog.Builder(a).setTitle("Crediti fotografia").setMessage(lines[0]+"\n"+(lines.length>2?lines[2]:"")).setPositiveButton("Fonte",(d,n)->{if(lines.length>1)try{a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(lines[1])));}catch(Exception ignored){}}).setNegativeButton("Chiudi",null).show();return true;});
+     view.setOnLongClickListener(w->{new android.app.AlertDialog.Builder(a).setTitle("Crediti fotografia").setMessage(lines[0]+"\n"+(lines.length>2?lines[2]:"")).setPositiveButton("Fonte",(d,n)->{if(lines.length>1)try{a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(lines[1])));}catch(Exception ignored){}}).setNegativeButton("Chiudi",null).show();return true;}); } catch(RuntimeException e){android.util.Log.w("Rifornimento","Photo display",e);}
     }});
-   }catch(Exception e){misses.put(key,System.currentTimeMillis());}
+   }catch(Exception e){misses.put(key,System.currentTimeMillis());}finally{pending.remove(key);}
   }});
  }
  private static String val(JSONObject o,String k){JSONObject v=o.optJSONObject(k);return v==null?"":Html.fromHtml(v.optString("value")).toString().trim();}
- private static byte[] get(String u,int limit)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent","Rifornimento/1.18 (https://github.com/mdo-video/Rifornimento)");try{return read(c.getInputStream(),limit);}finally{c.disconnect();}}
+ private static byte[] get(String u,int limit)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent","Rifornimento/1.19 (https://github.com/mdo-video/Rifornimento)");try{return read(c.getInputStream(),limit);}finally{c.disconnect();}}
  private static byte[] read(InputStream in,int limit)throws IOException{try(InputStream s=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=s.read(b))!=-1){if(out.size()+n>limit)throw new IOException();out.write(b,0,n);}return out.toByteArray();}}
 }

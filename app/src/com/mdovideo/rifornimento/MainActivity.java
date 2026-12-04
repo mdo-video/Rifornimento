@@ -285,7 +285,7 @@ public class MainActivity extends Activity {
             }
         });
         LinearLayout col = page.content;
-        final int fuel = Prefs.fuel(this);
+        final int fuel = Math.max(0, Math.min(Fuel.NAMES.length-1, Prefs.fuel(this)));
         final int mode = Prefs.mode(this);
 
         String car = Prefs.carModel(this).trim();
@@ -306,10 +306,13 @@ public class MainActivity extends Activity {
                 });
         vehicle.setMinimumHeight(Ui.dp(this,56));
         vehicle.setPadding(Ui.dp(this,8),Ui.dp(this,5),Ui.dp(this,8),Ui.dp(this,5));
-        LinearLayout vm=(LinearLayout)vehicle.getChildAt(1);
-        vm.setPadding(Ui.dp(this,8),0,Ui.dp(this,4),0);
-        for(int i=0;i<vm.getChildCount();i++){TextView tv=(TextView)vm.getChildAt(i);tv.setSingleLine(true);tv.setEllipsize(android.text.TextUtils.TruncateAt.END);tv.setTextSize(i==0?14:11);}
-        if (!car.isEmpty()) CarPhoto.load(this, vehicle, car, details);
+        View middle=vehicle.getChildAt(1);
+        if(middle instanceof LinearLayout){
+            LinearLayout vm=(LinearLayout)middle;
+            vm.setPadding(Ui.dp(this,8),0,Ui.dp(this,4),0);
+            for(int i=0;i<vm.getChildCount();i++)if(vm.getChildAt(i) instanceof TextView){TextView tv=(TextView)vm.getChildAt(i);tv.setSingleLine(true);tv.setEllipsize(android.text.TextUtils.TruncateAt.END);tv.setTextSize(i==0?14:11);}
+        }
+        if (!car.isEmpty()) try { CarPhoto.load(this, vehicle, car, details); } catch(RuntimeException e) { android.util.Log.w("Rifornimento","Vehicle photo unavailable",e); }
         Ui.clickable(vehicle);
         vehicle.setFocusable(true);
         LinearLayout.LayoutParams vehicleLp = Ui.wide(this, 0);
