@@ -10,14 +10,19 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Trova la cartella del progetto
+        run: |
+          B=$(find . -name build.sh -not -path './.git/*' | head -1)
+          [ -n "$B" ] || { echo "build.sh non trovato nel repository"; exit 1; }
+          echo "PROJ=$(dirname "$B")" >> "$GITHUB_ENV"
       - name: Strumenti Android
         run: sudo apt-get update && sudo apt-get install -y openjdk-21-jdk-headless aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
       - name: Compila
-        run: ./build.sh
+        run: bash "$PROJ/build.sh"
       - name: Legge la versione dal manifest
         id: ver
         run: |
-          V=$(grep -o 'versionName="[^"]*"' AndroidManifest.xml | head -1 | cut -d'"' -f2)
+          V=$(grep -o 'versionName="[^"]*"' "$PROJ/AndroidManifest.xml" | head -1 | cut -d'"' -f2)
           echo "tag=v$V" >> "$GITHUB_OUTPUT"
       - name: Pubblica la release
         env:
@@ -25,7 +30,7 @@ jobs:
           TAG: ${{ steps.ver.outputs.tag }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" build/Rifornimento.apk --clobber
+            gh release upload "$TAG" "$PROJ/build/Rifornimento.apk" --clobber
           else
-            gh release create "$TAG" build/Rifornimento.apk --target "$GITHUB_SHA" --title "Rifornimento $TAG" --generate-notes
+            gh release create "$TAG" "$PROJ/build/Rifornimento.apk" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --generate-notes
           fi
