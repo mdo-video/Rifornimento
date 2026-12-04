@@ -63,6 +63,11 @@ public class MainActivity extends Activity {
     private Location lastPosition, loadedCenter, pendingPosition;
     private android.widget.ScrollView dashboardScroll;
     private long lastAreaAttempt;
+    private long lastPriceAttempt;
+    private boolean pricesRefreshing;
+    private String priceStatus="";
+    private Location latestFix;
+    private final Runnable priceTick=new Runnable(){public void run(){if(!foreground||isDestroyed())return;checkPriceCache();ui.postDelayed(this,60000L);}};
     private static final long LIVE_INTERVAL = 15000L;
     private static final float MOVE_METRES = 200f;
     private static final float AREA_METRES = 5000f;
@@ -95,6 +100,7 @@ public class MainActivity extends Activity {
         super.onResume();
         foreground = true;
         UpdateJob.schedule(this);
+        PriceJob.schedule(this);
         if (!Prefs.setupDone(this)) return;
         if (android.os.Build.VERSION.SDK_INT>=33 && !UpdateJob.allowed(this) && !UpdateJob.prefs(this).getBoolean("asked",false) && hasPermission()) {
             UpdateJob.prefs(this).edit().putBoolean("asked",true).apply();
@@ -102,8 +108,8 @@ public class MainActivity extends Activity {
         }
         handleUpdateIntent();
         beginTracking();
-        if (data == null || System.currentTimeMillis() - lastLoad > REFRESH_AFTER) start(false);
-        else render();
+        if(latestFix==null||System.currentTimeMillis()-latestFix.getTime()>REFRESH_AFTER)start(false);else render();
+        checkPriceCache();ui.removeCallbacks(priceTick);ui.postDelayed(priceTick,60000L);
         if (System.currentTimeMillis() - Prefs.lastCheck(this) > 60L * 60 * 1000) checkUpdate(false);
     }
 
@@ -111,13 +117,11 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         foreground = false;
+        ui.removeCallbacks(priceTick);
         stopTracking();
         pendingPosition = null;
         stopLocation();
-        if (locating) {
-            locating = false;
-            loading = false;
-        }
+        locating=false;
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -174,7 +178,7 @@ public class MainActivity extends Activity {
     }
 
     private void start(boolean force) {
-        if (loading) return;
+        if (locating) return;
         if(lm==null){fail("Servizio di localizzazione non disponibile.");return;}
         if (!hasPermission()) {
             status = "Serve il permesso di posizione per trovare i distributori vicini.";
@@ -183,7 +187,6 @@ public class MainActivity extends Activity {
             return;
         }
         beginTracking();
-        loading = true;
         locating = true;
         status = "Cerco la tua posizione…";
         render();
@@ -268,11 +271,7 @@ public class MainActivity extends Activity {
                 if (age > 60000L || age < -5000L) return;
                 boolean precise = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
                 if (l.hasAccuracy() && l.getAccuracy() > (precise ? 200f : 1000f)) return;
-                if (loading) {
-                    if (pendingPosition == null || l.getTime() >= pendingPosition.getTime()) pendingPosition = new Location(l);
-                    return;
-                }
-                applyMovement(l);
+                if(!locating)applyMovement(l);
             }
             public void onStatusChanged(String p, int s, Bundle e) { }
             public void onProviderEnabled(String p) { }
@@ -299,21 +298,54 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void applyMovement(Location l) {
-        if (!foreground || loading || data == null || l == null) return;
-        if (lastPosition != null && (l.getTime() < lastPosition.getTime() || lastPosition.distanceTo(l) < MOVE_METRES)) return;
-        if (loadedCenter == null || loadedCenter.distanceTo(l) >= AREA_METRES) {
-            if (System.currentTimeMillis() - lastAreaAttempt < 60000L) return;
-            lastAreaAttempt = System.currentTimeMillis();
-            loading = true;
-            gotLocation(l, false);
-            return;
+    private void applyMovement(Location l){
+        if(!foreground||l==null)return;
+        if(latestFix!=null&&l.getTime()<latestFix.getTime())return;
+        latestFix=new Location(l);
+        if(loading){pendingPosition=new Location(l);return;}
+        if(data==null){if(Fuel.hasCache(getFilesDir()))loadLocal(l);return;}
+        if(lastPosition!=null&&lastPosition.distanceTo(l)<MOVE_METRES)return;
+        if(loadedCenter==null||loadedCenter.distanceTo(l)>=AREA_METRES){
+            if(System.currentTimeMillis()-lastAreaAttempt<60000L)return;
+            lastAreaAttempt=System.currentTimeMillis();loadLocal(l);return;
         }
-        for (Fuel.Station station : data.stations) {
-            station.air = Fuel.haversine(l.getLatitude(), l.getLongitude(), station.lat, station.lng);
-        }
-        lastPosition = new Location(l);
-        render();
+        recalculate(l);
+    }
+
+    private void recalculate(Location l){
+        if(data==null)return;
+        for(Fuel.Station station:data.stations)
+            station.air=Fuel.haversine(l.getLatitude(),l.getLongitude(),station.lat,station.lng);
+        lastPosition=new Location(l);status="";render();
+    }
+
+    private boolean cacheChanged(File dir){
+        return data==null||data.priceStamp!=Fuel.priceStamp(dir)||data.registryStamp!=Fuel.registryStamp(dir);
+    }
+
+    private void checkPriceCache(){
+        File dir=getFilesDir();
+        if(latestFix!=null&&!loading&&Fuel.hasCache(dir)&&cacheChanged(dir))loadLocal(latestFix);
+        if(Fuel.cacheDue(dir,System.currentTimeMillis())&&System.currentTimeMillis()-lastPriceAttempt>=600000L)refreshPrices(false);
+    }
+
+    private void refreshPrices(final boolean force){
+        if(pricesRefreshing)return;
+        pricesRefreshing=true;lastPriceAttempt=System.currentTimeMillis();priceStatus="";
+        render();final File dir=getFilesDir();
+        new Thread(new Runnable(){public void run(){
+            boolean success=false;
+            try{success=Fuel.refreshCache(dir,force);}catch(Exception e){android.util.Log.w("Rifornimento","Aggiornamento prezzi",e);}
+            final boolean ok=success;
+            ui.post(new Runnable(){public void run(){
+                if(isDestroyed())return;
+                pricesRefreshing=false;priceStatus=ok?"":"Aggiornamento non riuscito; "+(Fuel.hasCache(dir)?"uso i prezzi salvati":"prezzi non disponibili");
+                if(foreground){
+                    if(latestFix!=null&&Fuel.hasCache(dir)&&!loading&&cacheChanged(dir))loadLocal(latestFix);
+                    else render();
+                }
+            }});
+        }}).start();
     }
 
     private void stopLocation() {
@@ -330,57 +362,40 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void fail(String message) {
-        locating = false;
-        loading = false;
-        status = message;
-        render();
+    private void fail(String message){locating=false;status=message;render();}
+
+    private void gotLocation(Location l,boolean force){
+        locating=false;status="";latestFix=new Location(l);
+        if(loading){pendingPosition=new Location(l);render();return;}
+        if(!Fuel.hasCache(getFilesDir())){render();return;}
+        if(data==null||loadedCenter==null||loadedCenter.distanceTo(l)>=AREA_METRES||cacheChanged(getFilesDir()))loadLocal(l);
+        else recalculate(l);
     }
 
-    private void gotLocation(Location l, final boolean force) {
-        final Location fix = new Location(l);
-        locating = false;
-        status = "Scarico i prezzi…";
-        render();
-        final double lat = l.getLatitude();
-        final double lng = l.getLongitude();
-        final File dir = getFilesDir();
-        new Thread(new Runnable() {
-            public void run() {
-                Fuel.Dataset d = null;
-                String error = null;
-                try {
-                    d = Fuel.load(dir, lat, lng, force);
-                } catch (Exception e) {
-                    error = e.getMessage() == null ? e.toString() : e.getMessage();
-                }
-                final Fuel.Dataset result = d;
-                final String err = error;
-                ui.post(new Runnable() {
-                    public void run() {
-                        if (isDestroyed()) return;
-                        loading = false;
-                        if (result != null) {
-                            data = result;
-                            loadedCenter = new Location(fix);
-                            lastPosition = new Location(fix);
-                            lastLoad = System.currentTimeMillis();
-                            status = "";
-                        } else if (data == null) {
-                            status = "Non riesco a scaricare i prezzi: " + err;
-                        } else {
-                            status = "Aggiornamento non riuscito, mostro i dati precedenti.";
-                        }
-                        Location next = pendingPosition;
-                        pendingPosition = null;
-                        if (foreground) {
-                            render();
-                            if (next != null) applyMovement(next);
-                        }
+    private void loadLocal(Location l){
+        if(loading||l==null||!Fuel.hasCache(getFilesDir()))return;
+        loading=true;final Location fix=new Location(l);final File dir=getFilesDir();render();
+        new Thread(new Runnable(){public void run(){
+            Fuel.Dataset d=null;
+            try{d=Fuel.loadCached(dir,fix.getLatitude(),fix.getLongitude());}
+            catch(Exception e){android.util.Log.w("Rifornimento","Lettura prezzi locali",e);}
+            final Fuel.Dataset result=d;
+            ui.post(new Runnable(){public void run(){
+                if(isDestroyed())return;
+                loading=false;
+                if(result!=null){data=result;loadedCenter=new Location(fix);lastPosition=new Location(fix);lastLoad=System.currentTimeMillis();}
+                else priceStatus="Impossibile leggere i prezzi salvati. Riprova.";
+                Location next=pendingPosition;pendingPosition=null;
+                if(foreground){
+                    if(result!=null&&cacheChanged(dir)){loadLocal(latestFix!=null?latestFix:fix);return;}
+                    render();
+                    if(next!=null&&result!=null){
+                        if(loadedCenter.distanceTo(next)>=AREA_METRES)loadLocal(next);
+                        else if(lastPosition.distanceTo(next)>=MOVE_METRES)recalculate(next);
                     }
-                });
-            }
-        }).start();
+                }
+            }});
+        }}).start();
     }
 
     // ---------- Schermata ----------
@@ -395,12 +410,12 @@ public class MainActivity extends Activity {
         final android.widget.ScrollView scroll = (android.widget.ScrollView) page.content.getParent();
         dashboardScroll = scroll;
         if (oldScroll > 0) scroll.post(new Runnable(){public void run(){if(dashboardScroll == scroll) scroll.scrollTo(0,oldScroll);}});
-        page.action(R.drawable.i_refresh, "Aggiorna", new View.OnClickListener() {
-            public void onClick(View v) {
-                denied = false;
-                start(true);
-            }
-        });
+        page.action(R.drawable.i_refresh,"Aggiorna",new View.OnClickListener(){public void onClick(View v){
+            new AlertDialog.Builder(MainActivity.this).setTitle("Aggiorna")
+                .setItems(new String[]{"Solo posizione","Solo prezzi"},new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){
+                    if(w==0){denied=false;start(true);}else refreshPrices(true);
+                }}).show();
+        }});
         page.action(R.drawable.i_settings, "Impostazioni", new View.OnClickListener() {
             public void onClick(View v) {
                 startActivity(new Intent(MainActivity.this, SettingsActivity.class));
@@ -441,9 +456,7 @@ public class MainActivity extends Activity {
         vehicleLp.bottomMargin = Ui.dp(this, 4);
         col.addView(vehicle, vehicleLp);
 
-        TextView st = Ui.text(this, statusLine(), 11, Ui.MUTED);
-        st.setPadding(Ui.dp(this, 4), 0, 0, Ui.dp(this, 4));
-        col.addView(st);
+        addRefreshStatus(col);
 
         if (update != null) {
             LinearLayout.LayoutParams ulp = Ui.wide(this, 0);
@@ -452,16 +465,15 @@ public class MainActivity extends Activity {
         }
 
         if (data == null) {
-            if (!loading) {
-                Button retry = Ui.button(this, denied ? "Apri impostazioni app" : "Riprova", Ui.FILLED);
+            if (!loading&&!locating&&!pricesRefreshing) {
+                Button retry = Ui.button(this, denied ? "Apri impostazioni app" : latestFix==null?"Riprova posizione":"Riprova prezzi", Ui.FILLED);
                 retry.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
                         if (denied) {
                             startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                     Uri.parse("package:" + getPackageName())));
-                        } else {
-                            start(true);
-                        }
+                        }else if(latestFix==null)start(true);
+                        else refreshPrices(true);
                     }
                 });
                 col.addView(retry, Ui.wide(this, 16));
@@ -614,14 +626,35 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private String statusLine() {
-        if (data == null || (loading && status.length() > 0)) return status.length() > 0 ? status : " ";
-        String s = "Prezzi" + (data.date.length() > 0 ? " del " + data.date : "") + ", ore 8 · "
-                + Fuel.stationsInZone(data) + " distributori entro " + (int) Fuel.ZONE_KM + " km";
-        if (data.offline) s += " · offline";
-        if (lastPosition != null) s += "\nPosizione: " + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ITALY).format(new java.util.Date(lastPosition.getTime()));
-        if (status.length() > 0) s += "\n" + status;
-        return s;
+    private String timeLabel(long stamp,String pattern){
+        return new java.text.SimpleDateFormat(pattern,java.util.Locale.ITALY).format(new java.util.Date(stamp));
+    }
+
+    private void addRefreshStatus(LinearLayout col){
+        String gps=locating?"Ricerca in corso…":latestFix==null?"Non disponibile":timeLabel(latestFix.getTime(),"HH:mm:ss");
+        if(status.length()>0&&!locating)gps=status+(latestFix!=null?" · ultima "+timeLabel(latestFix.getTime(),"HH:mm"):"");
+        else if(latestFix!=null&&System.currentTimeMillis()-latestFix.getTime()>REFRESH_AFTER)gps+=" · non recente";
+        col.addView(refreshRow("Posizione",gps,new View.OnClickListener(){public void onClick(View v){denied=false;start(true);}}),Ui.wide(this,0));
+        long stamp=Fuel.priceStamp(getFilesDir());
+        String prices=pricesRefreshing?"Aggiornamento in corso…":data!=null&&data.date.length()>0?"Dati del "+data.date:stamp>0?"Dati salvati":"Non ancora scaricati";
+        if(!pricesRefreshing&&stamp>0)prices+=" · scaricati "+timeLabel(stamp,"dd/MM HH:mm");
+        if(!pricesRefreshing&&priceStatus.length()>0)prices+=" · "+priceStatus;
+        else if(!pricesRefreshing&&stamp>0&&Fuel.cacheDue(getFilesDir(),System.currentTimeMillis()))prices+=" · da aggiornare";
+        col.addView(refreshRow("Prezzi MIMIT",prices,new View.OnClickListener(){public void onClick(View v){refreshPrices(true);}}),Ui.wide(this,0));
+        if(data!=null)col.addView(Ui.text(this,Fuel.stationsInZone(data)+" distributori entro "+(int)Fuel.ZONE_KM+" km",11,Ui.MUTED),Ui.wide(this,2));
+    }
+
+    private View refreshRow(String name,String value,View.OnClickListener click){
+        LinearLayout row=Ui.row(this);row.setMinimumHeight(Ui.dp(this,40));
+        row.setPadding(Ui.dp(this,4),0,0,0);
+        LinearLayout text=Ui.column(this);
+        TextView label=Ui.text(this,name,12,Ui.TEXT);label.setTypeface(Ui.medium());text.addView(label);
+        text.addView(Ui.text(this,value,11,Ui.MUTED));
+        row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
+        row.addView(Ui.iconButton(this,R.drawable.i_refresh,"Aggiorna "+name,Ui.ACCENT));
+        row.getChildAt(1).setOnClickListener(click);row.setOnClickListener(click);
+        row.setContentDescription(name+" "+value+". Aggiorna");
+        return row;
     }
 
     private View fuelCard(final int f, boolean selected, double[] stats) {
@@ -1175,6 +1208,7 @@ public class MainActivity extends Activity {
                 Prefs.setManualEuros(MainActivity.this, e);
                 Prefs.setSetupDone(MainActivity.this, true);
                 start(false);
+                checkPriceCache();ui.removeCallbacks(priceTick);ui.postDelayed(priceTick,60000L);
                 render();
             }
         });

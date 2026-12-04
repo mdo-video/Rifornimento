@@ -79,6 +79,7 @@ final class Fuel {
         final List<Station> stations = new ArrayList<Station>();
         String date = "";
         boolean offline;
+        long priceStamp, registryStamp;
     }
 
     static final class Option {
@@ -91,25 +92,35 @@ final class Fuel {
 
     // ---------- Caricamento ----------
 
-    static Dataset load(File dir, double lat, double lng, boolean force) throws IOException {
-        File anag = new File(dir, "anagrafica.csv");
-        File prezzi = new File(dir, "prezzi.csv");
-        boolean offline = false;
-        try {
-            refresh(anag, URL_ANAG, REGISTRY_MAX_AGE, false);
-        } catch (IOException e) {
-            if (!anag.exists()) throw e;
-            offline = true;
-        }
-        try {
-            refresh(prezzi, URL_PREZZI, PRICES_MAX_AGE, force);
-        } catch (IOException e) {
-            if (!prezzi.exists()) throw e;
-            offline = true;
-        }
-        Dataset d = parse(anag, prezzi, lat, lng);
-        d.offline = offline;
+    static long priceStamp(File dir){return new File(dir,"prezzi.csv").lastModified();}
+    static long registryStamp(File dir){return new File(dir,"anagrafica.csv").lastModified();}
+    static boolean hasCache(File dir){return priceStamp(dir)>0&&registryStamp(dir)>0;}
+    static boolean cacheDue(File dir,long now){
+        long p=priceStamp(dir),a=registryStamp(dir);
+        return p<=0||a<=0||now-p>=PRICES_MAX_AGE||now-a>=REGISTRY_MAX_AGE;
+    }
+
+    static synchronized boolean refreshCache(File dir,boolean force) throws IOException {
+        File anag=new File(dir,"anagrafica.csv"),prezzi=new File(dir,"prezzi.csv");
+        boolean ok=true;
+        try{refresh(anag,URL_ANAG,REGISTRY_MAX_AGE,false);}
+        catch(IOException e){if(!anag.isFile())throw e;ok=false;}
+        try{refresh(prezzi,URL_PREZZI,PRICES_MAX_AGE,force);}
+        catch(IOException e){if(!prezzi.isFile())throw e;ok=false;}
+        return ok;
+    }
+
+    static Dataset loadCached(File dir,double lat,double lng) throws IOException {
+        long p=priceStamp(dir),a=registryStamp(dir);
+        if(p<=0||a<=0)throw new IOException("Prezzi non ancora scaricati");
+        Dataset d=parse(new File(dir,"anagrafica.csv"),new File(dir,"prezzi.csv"),lat,lng);
+        d.priceStamp=p;d.registryStamp=a;d.offline=cacheDue(dir,System.currentTimeMillis());
         return d;
+    }
+
+    static Dataset load(File dir,double lat,double lng,boolean force) throws IOException {
+        boolean ok=refreshCache(dir,force);
+        Dataset d=loadCached(dir,lat,lng);d.offline=d.offline||!ok;return d;
     }
 
     private static void refresh(File f, String url, long maxAge, boolean force) throws IOException {
@@ -127,7 +138,10 @@ final class Fuel {
             try {
                 byte[] buf = new byte[65536];
                 int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                while ((n = in.read(buf)) > 0) {
+                    if(Thread.currentThread().isInterrupted())throw new IOException("Download sospeso");
+                    out.write(buf,0,n);
+                }
             } finally {
                 out.close();
                 in.close();
@@ -139,8 +153,8 @@ final class Fuel {
             tmp.delete();
             throw new IOException("Risposta non valida dal server MIMIT");
         }
-        if (f.exists()) f.delete();
-        if (!tmp.renameTo(f)) throw new IOException("Impossibile salvare i dati");
+        // Non eliminare la cache precedente prima della sostituzione.
+        if (!tmp.renameTo(f)) {tmp.delete();throw new IOException("Impossibile salvare i dati");}
     }
 
     private static boolean looksLikeHtml(File f) throws IOException {

@@ -29,6 +29,9 @@ public class LogicTest {
         check(Fuel.options(d,0,Fuel.AUTO,20,6).get(1).mode==Fuel.SELF,"equal price self preference");
         second.air=26;
         check(Fuel.options(d,0,Fuel.AUTO,20,6).size()==1,"radius after movement");
-        System.out.println("OK history, migration, fuel and automatic mode comparisons");
+        java.io.File empty=new java.io.File(System.getProperty("java.io.tmpdir"),"rifornimento-empty-"+System.nanoTime());
+        check(!Fuel.hasCache(empty)&&Fuel.cacheDue(empty,System.currentTimeMillis()),"empty cache");
+        try{Fuel.loadCached(empty,42,14);throw new AssertionError("cache only should fail without files");}catch(java.io.IOException expected){}
+        System.out.println("OK history, migration, fuel, automatic comparisons and independent cache");
     }
 }
