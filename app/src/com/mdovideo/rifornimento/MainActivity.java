@@ -410,11 +410,17 @@ public class MainActivity extends Activity {
         final android.widget.ScrollView scroll = (android.widget.ScrollView) page.content.getParent();
         dashboardScroll = scroll;
         if (oldScroll > 0) scroll.post(new Runnable(){public void run(){if(dashboardScroll == scroll) scroll.scrollTo(0,oldScroll);}});
-        page.action(R.drawable.i_refresh,"Aggiorna",new View.OnClickListener(){public void onClick(View v){
-            new AlertDialog.Builder(MainActivity.this).setTitle("Aggiorna")
-                .setItems(new String[]{"Solo posizione","Solo prezzi"},new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){
-                    if(w==0){denied=false;start(true);}else refreshPrices(true);
-                }}).show();
+        page.action(R.drawable.i_refresh,"Aggiorna dati",new View.OnClickListener(){public void onClick(View v){
+            android.widget.PopupMenu menu=new android.widget.PopupMenu(MainActivity.this,v);
+            menu.getMenu().add(0,1,0,"Aggiorna tutto");
+            menu.getMenu().add(0,2,1,"Solo posizione");
+            menu.getMenu().add(0,3,2,"Solo prezzi MIMIT");
+            menu.setOnMenuItemClickListener(new android.widget.PopupMenu.OnMenuItemClickListener(){public boolean onMenuItemClick(android.view.MenuItem item){
+                int id=item.getItemId();
+                if(id==1||id==2){denied=false;start(true);}
+                if(id==1||id==3)refreshPrices(true);
+                return true;
+            }});menu.show();
         }});
         page.action(R.drawable.i_settings, "Impostazioni", new View.OnClickListener() {
             public void onClick(View v) {
@@ -613,30 +619,29 @@ public class MainActivity extends Activity {
     }
 
     private void addRefreshStatus(LinearLayout col){
+        LinearLayout info=Ui.column(this);
+        info.setPadding(Ui.dp(this,6),Ui.dp(this,6),Ui.dp(this,6),Ui.dp(this,4));
         String gps=locating?"Ricerca in corso…":latestFix==null?"Non disponibile":timeLabel(latestFix.getTime(),"HH:mm:ss");
-        if(status.length()>0&&!locating)gps=status+(latestFix!=null?" · ultima "+timeLabel(latestFix.getTime(),"HH:mm"):"");
-        else if(latestFix!=null&&System.currentTimeMillis()-latestFix.getTime()>REFRESH_AFTER)gps+=" · non recente";
-        col.addView(refreshRow("Posizione",gps,new View.OnClickListener(){public void onClick(View v){denied=false;start(true);}}),Ui.wide(this,0));
+        boolean stale=latestFix!=null&&System.currentTimeMillis()-latestFix.getTime()>REFRESH_AFTER;
+        if(!locating&&status.length()>0)gps=status+(latestFix!=null?" · ultima "+timeLabel(latestFix.getTime(),"HH:mm"):"");
+        else if(stale&&!locating)gps+=" · non recente";
+        info.addView(statusText("Posizione",gps),new LinearLayout.LayoutParams(-1,-2));
         long stamp=Fuel.priceStamp(getFilesDir());
         String prices=pricesRefreshing?"Aggiornamento in corso…":data!=null&&data.date.length()>0?"Dati del "+data.date:stamp>0?"Dati salvati":"Non ancora scaricati";
-        if(!pricesRefreshing&&stamp>0)prices+=" · scaricati "+timeLabel(stamp,"dd/MM HH:mm");
+        if(!pricesRefreshing&&stamp>0)prices+=" · download "+timeLabel(stamp,"dd/MM HH:mm");
         if(!pricesRefreshing&&priceStatus.length()>0)prices+=" · "+priceStatus;
         else if(!pricesRefreshing&&stamp>0&&Fuel.cacheDue(getFilesDir(),System.currentTimeMillis()))prices+=" · da aggiornare";
-        col.addView(refreshRow("Prezzi MIMIT",prices,new View.OnClickListener(){public void onClick(View v){refreshPrices(true);}}),Ui.wide(this,0));
-        if(data!=null)col.addView(Ui.text(this,Fuel.stationsInZone(data)+" distributori entro "+(int)Fuel.ZONE_KM+" km",11,Ui.MUTED),Ui.wide(this,2));
+        info.addView(statusText("Prezzi MIMIT",prices),Ui.wide(this,3));
+        if(data!=null)info.addView(Ui.text(this,Fuel.stationsInZone(data)+" distributori entro "+(int)Fuel.ZONE_KM+" km",11,Ui.MUTED),Ui.wide(this,3));
+        col.addView(info,Ui.wide(this,0));
     }
 
-    private View refreshRow(String name,String value,View.OnClickListener click){
-        LinearLayout row=Ui.row(this);row.setMinimumHeight(Ui.dp(this,40));
-        row.setPadding(Ui.dp(this,4),0,0,0);
-        LinearLayout text=Ui.column(this);
-        TextView label=Ui.text(this,name,12,Ui.TEXT);label.setTypeface(Ui.medium());text.addView(label);
-        text.addView(Ui.text(this,value,11,Ui.MUTED));
-        row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
-        row.addView(Ui.iconButton(this,R.drawable.i_refresh,"Aggiorna "+name,Ui.ACCENT));
-        row.getChildAt(1).setOnClickListener(click);row.setOnClickListener(click);
-        row.setContentDescription(name+" "+value+". Aggiorna");
-        return row;
+    private TextView statusText(String label,String value){
+        SpannableString line=new SpannableString(label+" · "+value);
+        line.setSpan(new StyleSpan(Typeface.BOLD),0,label.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        line.setSpan(new ForegroundColorSpan(Ui.TEXT),0,label.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        TextView text=Ui.text(this,"",11,Ui.MUTED);
+        text.setText(line);text.setLineSpacing(Ui.dp(this,2),1f);return text;
     }
 
     private View fuelCard(final int f, boolean selected, double[] stats){
