@@ -25,7 +25,14 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 4. Esegui build.sh per compilare l'APK
+      - name: 4. Collega Android Build-Tools (aapt, dx, apksigner)
+        run: |
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+          echo "Uso build-tools in: $BUILD_TOOLS_DIR"
+          echo "$BUILD_TOOLS_DIR" >> $GITHUB_PATH
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+
+      - name: 5. Esegui build.sh per compilare l'APK
         run: |
           BUILD_SCRIPT=$(find progetto_estratto -name "build.sh" | head -n 1)
           BUILD_DIR=$(dirname "$BUILD_SCRIPT")
@@ -33,7 +40,7 @@ jobs:
           chmod +x build.sh
           ./build.sh
 
-      - name: 5. Carica l'APK per il download
+      - name: 6. Carica l'APK per il download
         uses: actions/upload-artifact@v4
         with:
           name: APK-Compilato
