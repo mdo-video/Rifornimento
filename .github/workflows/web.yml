@@ -31,6 +31,11 @@ jobs:
           python3 -m pip install Pillow
           python3 web/build_icons.py
           touch web/.nojekyll
+      - name: Test browser Chromium e WebKit
+        run: |
+          npm install --prefix /tmp/rifornimento-test playwright
+          /tmp/rifornimento-test/node_modules/.bin/playwright install --with-deps chromium webkit
+          NODE_PATH=/tmp/rifornimento-test/node_modules node web/browser-test.cjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
