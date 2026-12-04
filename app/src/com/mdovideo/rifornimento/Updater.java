@@ -114,6 +114,20 @@ final class Updater {
 
     private static File cached(Context c) { return new File(c.getFilesDir(), "ready-update.apk"); }
 
+    static String cachedVersion(Context c){
+        try{
+            File file=cached(c);
+            if(!file.isFile())return "";
+            validate(c,file,null);
+            PackageInfo p=c.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),0);
+            return p==null||p.versionName==null?"":p.versionName;
+        }catch(Exception e){return "";}
+    }
+
+    static volatile long downloadedBytes=0, expectedBytes=0;
+    static volatile boolean downloading=false;
+
+
     private static void validate(Context c, File file, String expected) throws IOException {
         PackageManager pm = c.getPackageManager();
         try {
@@ -141,13 +155,14 @@ final class Updater {
         File tmp = new File(c.getFilesDir(),"update-download.tmp");
         HttpURLConnection conn = open(info.url);
         long total=0;
+        downloadedBytes=0;expectedBytes=info.size;downloading=true;
         try {
             if (conn.getResponseCode()!=200) throw new IOException("Download: errore "+conn.getResponseCode());
             try(InputStream in=conn.getInputStream();FileOutputStream out=new FileOutputStream(tmp)){
                 byte[] buf=new byte[65536];int n;
                 while((n=in.read(buf))!=-1){
                     if(Thread.currentThread().isInterrupted())throw new IOException("Download sospeso");
-                    total+=n;
+                    total+=n;downloadedBytes=total;
                     if(total>150L*1024*1024)throw new IOException("APK troppo grande");
                     out.write(buf,0,n);
                 }
@@ -156,7 +171,7 @@ final class Updater {
             if(info.size>0 && total!=info.size)throw new IOException("Download incompleto");
             validate(c,tmp,info.version);
             if(!tmp.renameTo(cached(c)))throw new IOException("Salvataggio APK non riuscito");
-        } finally {conn.disconnect();tmp.delete();}
+        } finally {downloading=false;conn.disconnect();tmp.delete();}
     }
 
     static void install(Context c, Info info) throws IOException {

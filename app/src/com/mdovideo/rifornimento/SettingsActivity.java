@@ -124,7 +124,7 @@ public class SettingsActivity extends Activity {
         col.addView(Ui.settingRow(this, R.drawable.i_update, "Cerca aggiornamenti",
                 "Versione " + Updater.installed(this), 0, null, new View.OnClickListener() {
                     public void onClick(View v) {
-                        checkUpdate();
+                        startActivity(new Intent(SettingsActivity.this,UpdatesActivity.class));
                     }
                 }), Ui.wide(this, 4));
         col.addView(Ui.settingRow(this,R.drawable.i_history,"Diagnostica locale",CrashLog.hasReport(this)?"Ultimo errore disponibile":"Nessun errore registrato",0,null,new View.OnClickListener(){public void onClick(View v){CrashLog.show(SettingsActivity.this);}}),Ui.wide(this,4));
@@ -222,68 +222,4 @@ public class SettingsActivity extends Activity {
         }}); dialog.show();
     }
 
-    private void checkUpdate() {
-        Toast.makeText(this, "Controllo…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
-            public void run() {
-                Updater.Info found = null;
-                String error = null;
-                try {
-                    found = UpdateJob.check(getApplicationContext());
-                } catch (Exception e) {
-                    error = e.getMessage() == null ? e.toString() : e.getMessage();
-                }
-                final Updater.Info info = found;
-                final String err = error;
-                ui.post(new Runnable() {
-                    public void run() {
-                        if (isDestroyed()) return;
-                        if (err != null) {
-                            Toast.makeText(SettingsActivity.this, "Controllo non riuscito: " + err,
-                                    Toast.LENGTH_LONG).show();
-                            return;
-                        }
-                        Prefs.setLastCheck(SettingsActivity.this, System.currentTimeMillis());
-                        if (info != null && Updater.newer(info.version, Updater.installed(SettingsActivity.this))) {
-                            offer(info);
-                        } else {
-                            Toast.makeText(SettingsActivity.this, "Hai già la versione più recente",
-                                    Toast.LENGTH_LONG).show();
-                        }
-                    }
-                });
-            }
-        }).start();
-    }
-
-    private void offer(final Updater.Info info) {
-        new AlertDialog.Builder(this)
-                .setTitle("Versione " + info.version + " pronta")
-                .setNegativeButton("Più tardi", null)
-                .setPositiveButton("Installa", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
-                        Toast.makeText(SettingsActivity.this, "Apro l’installazione…", Toast.LENGTH_SHORT).show();
-                        new Thread(new Runnable() {
-                            public void run() {
-                                String error = null;
-                                try {
-                                    Updater.installReady(SettingsActivity.this);
-                                } catch (Exception e) {
-                                    error = e.getMessage() == null ? e.toString() : e.getMessage();
-                                }
-                                final String err = error;
-                                ui.post(new Runnable() {
-                                    public void run() {
-                                        if (err != null && !isDestroyed()) {
-                                            Toast.makeText(SettingsActivity.this, "Aggiornamento non riuscito: " + err,
-                                                    Toast.LENGTH_LONG).show();
-                                        }
-                                    }
-                                });
-                            }
-                        }).start();
-                    }
-                })
-                .show();
-    }
 }

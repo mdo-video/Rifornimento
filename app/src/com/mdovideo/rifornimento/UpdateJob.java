@@ -68,6 +68,7 @@ public class UpdateJob extends JobService {
         Updater.Info info=Updater.latest();
         if(info==null || !Updater.newer(info.version,Updater.installed(c)))return null;
         Updater.prepare(c,info);
+        prefs(c).edit().putString("ready_version",info.version).putString("ready_notes",info.notes).apply();
         if(!Thread.currentThread().isInterrupted())notifyReady(c,info);
         return info;
     }

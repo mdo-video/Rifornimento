@@ -482,7 +482,7 @@ public class MainActivity extends Activity {
             return;
         }
 
-        col.addView(Ui.label(this, "Prezzi medi in zona"));
+        col.addView(Ui.label(this,"Prezzi medi in zona · €/L (metano €/kg)"));
         // Quattro carburanti: prezzo medio nella zona.
         for (int r = 0; r < 1; r++) {
             LinearLayout row = new LinearLayout(this);
@@ -531,33 +531,15 @@ public class MainActivity extends Activity {
         addRefuelButton(page);
     }
 
-    private View updateCard() {
-        LinearLayout c = Ui.column(this);
-        int p = Ui.dp(this, 12);
-        c.setPadding(p, p, p, p);
-        c.setBackground(Ui.shape(this, Ui.PRIMARY_CONTAINER, 20));
-        TextView t = Ui.text(this, "Aggiornamento " + update.version + " pronto", 17, Ui.ON_PRIMARY_CONTAINER);
-        t.setTypeface(Ui.medium());
-        c.addView(t);
-        String notes = update.notes.trim();
-        int nl = notes.indexOf('\n');
-        if (nl > 0) notes = notes.substring(0, nl).trim();
-        if (notes.length() > 140) notes = notes.substring(0, 140) + "…";
-        if (notes.length() > 0) c.addView(Ui.text(this, notes, 13, Ui.ON_PRIMARY_CONTAINER));
-        if (updating) {
-            TextView st = Ui.text(this, updateStatus, 14, Ui.ON_PRIMARY_CONTAINER);
-            st.setPadding(0, Ui.dp(this, 12), 0, 0);
-            c.addView(st);
-        } else {
-            Button b = Ui.button(this, "Installa aggiornamento", Ui.FILLED);
-            b.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    installUpdate();
-                }
-            });
-            c.addView(b, Ui.wide(this, 12));
-        }
-        return c;
+    private View updateCard(){
+        LinearLayout c=Ui.column(this);c.setPadding(Ui.dp(this,12),Ui.dp(this,10),Ui.dp(this,12),Ui.dp(this,10));
+        c.setBackground(Ui.shape(this,Ui.PRIMARY_CONTAINER,16));
+        TextView title=Ui.text(this,"Aggiornamento pronto · "+update.version.replaceFirst("^v",""),15,Ui.ON_PRIMARY_CONTAINER);title.setTypeface(Ui.medium());c.addView(title);
+        c.addView(Ui.text(this,"Già scaricato. Android ti chiederà conferma.",12,Ui.ON_PRIMARY_CONTAINER),Ui.wide(this,3));
+        Button b=Ui.button(this,"Visualizza aggiornamento",Ui.TONAL);
+        b.setEnabled(!updating);
+        b.setOnClickListener(new View.OnClickListener(){public void onClick(View v){startActivity(new Intent(MainActivity.this,UpdatesActivity.class));}});
+        c.addView(b,Ui.wide(this,6));return c;
     }
 
     private void checkUpdate(final boolean manual) {
@@ -657,33 +639,23 @@ public class MainActivity extends Activity {
         return row;
     }
 
-    private View fuelCard(final int f, boolean selected, double[] stats) {
-        LinearLayout c = Ui.column(this);
-        int p = Ui.dp(this, 6);
-        c.setPadding(p, p, p, p);
-        GradientDrawable bg = Ui.shape(this, selected ? Ui.PRIMARY_CONTAINER : Ui.CONTAINER, 16);
-        c.setBackground(Ui.ripple(bg, Ui.shape(this, Color.WHITE, 16)));
-        c.setClickable(true);
-        int main = selected ? Ui.ON_PRIMARY_CONTAINER : Ui.TEXT;
-        int soft = selected ? Ui.ON_PRIMARY_CONTAINER : Ui.MUTED;
-        c.setGravity(Gravity.CENTER_HORIZONTAL);
-        c.setMinimumHeight(Ui.dp(this,76));
-        c.setContentDescription(Fuel.NAMES[f]+(selected?", selezionato":"")+", prezzo medio");
-        TextView name = Ui.text(this, Fuel.NAMES[f], 12, soft);
-        name.setTypeface(Ui.medium());
-        c.addView(name);
-        boolean has = stats[2] > 0;
-        TextView price = Ui.text(this, has ? Fuel.p3(stats[0]) : "—", 19, main);
-        price.setTypeface(Ui.medium());
-        price.setPadding(0, Ui.dp(this, 4), 0, 0);
-        c.addView(price);
-        c.addView(Ui.text(this, Fuel.UNITS[f], 10, soft));
-        c.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                Prefs.setFuel(MainActivity.this, f);
-                render();
-            }
-        });
+    private View fuelCard(final int f, boolean selected, double[] stats){
+        LinearLayout c=Ui.column(this);
+        c.setPadding(Ui.dp(this,3),Ui.dp(this,7),Ui.dp(this,3),Ui.dp(this,7));
+        c.setGravity(Gravity.CENTER);
+        c.setMinimumHeight(Ui.dp(this,52));
+        c.setBackground(Ui.ripple(Ui.shape(this,selected?Ui.PRIMARY_CONTAINER:Ui.CONTAINER,12),Ui.shape(this,Color.WHITE,12)));
+        int main=selected?Ui.ON_PRIMARY_CONTAINER:Ui.TEXT,soft=selected?Ui.ON_PRIMARY_CONTAINER:Ui.MUTED;
+        TextView name=Ui.text(this,Fuel.NAMES[f],11,soft);
+        name.setGravity(Gravity.CENTER);name.setSingleLine(true);
+        c.addView(name,new LinearLayout.LayoutParams(-1,-2));
+        String number=stats[2]>0?Fuel.p3(stats[0]):"—";
+        TextView price=Ui.text(this,number,17,main);price.setTypeface(Ui.medium());price.setGravity(Gravity.CENTER);
+        price.setSingleLine(true);price.setPadding(0,Ui.dp(this,3),0,0);
+        c.addView(price,new LinearLayout.LayoutParams(-1,-2));
+        c.setContentDescription(Fuel.NAMES[f]+", "+number+" "+Fuel.UNITS[f]+(selected?", selezionato":""));
+        c.setFocusable(true);
+        c.setOnClickListener(new View.OnClickListener(){public void onClick(View v){Prefs.setFuel(MainActivity.this,f);visibleOthers=20;visibleMissing=10;render();}});
         return c;
     }
 
