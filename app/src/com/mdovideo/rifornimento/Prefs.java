@@ -1,0 +1,155 @@
+package com.mdovideo.rifornimento;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Impostazioni e registro dei rifornimenti. */
+final class Prefs {
+
+    static final int AUTO_AFTER = 10;
+    private static final int KEEP = 50;
+
+    private Prefs() { }
+
+    private static SharedPreferences sp(Context c) {
+        return c.getSharedPreferences("rifornimento", Context.MODE_PRIVATE);
+    }
+
+    static int fuel(Context c) {
+        return sp(c).getInt("fuel", 0);
+    }
+
+    static void setFuel(Context c, int v) {
+        sp(c).edit().putInt("fuel", v).apply();
+    }
+
+    static int mode(Context c) {
+        return sp(c).getInt("mode", Fuel.SELF);
+    }
+
+    static void setMode(Context c, int v) {
+        sp(c).edit().putInt("mode", v).apply();
+    }
+
+    static boolean setupDone(Context c) {
+        return sp(c).getBoolean("setup", false);
+    }
+
+    static void setSetupDone(Context c, boolean v) {
+        sp(c).edit().putBoolean("setup", v).apply();
+    }
+
+    /** Spesa media per un pieno, in euro, scritta a mano. */
+    static double manualEuros(Context c) {
+        return sp(c).getFloat("euros", 40f);
+    }
+
+    static void setManualEuros(Context c, double v) {
+        sp(c).edit().putFloat("euros", (float) v).apply();
+    }
+
+    static String carModel(Context c) {
+        return sp(c).getString("car", "");
+    }
+
+    static void setCarModel(Context c, String v) {
+        sp(c).edit().putString("car", v).apply();
+    }
+
+    static String carDetails(Context c) { return sp(c).getString("carDetails", ""); }
+    static void setCarDetails(Context c, String v) { sp(c).edit().putString("carDetails", v).apply(); }
+    static String carSource(Context c) { return sp(c).getString("carSource", "Manuale"); }
+    static void setCarSource(Context c, String v) { sp(c).edit().putString("carSource", v).apply(); }
+    static boolean auto(Context c) {
+        return sp(c).getBoolean("auto", true);
+    }
+
+    static void setAuto(Context c, boolean v) {
+        sp(c).edit().putBoolean("auto", v).apply();
+    }
+
+    static double consumption(Context c) {
+        return sp(c).getFloat("cons", 5.5f);
+    }
+
+    static void setConsumption(Context c, double v) {
+        sp(c).edit().putFloat("cons", (float) v).apply();
+    }
+
+    static double minSaving(Context c) {
+        return sp(c).getFloat("minsave", 1.0f);
+    }
+
+    static void setMinSaving(Context c, double v) {
+        sp(c).edit().putFloat("minsave", (float) v).apply();
+    }
+
+    static long lastCheck(Context c) {
+        return sp(c).getLong("lastcheck", 0L);
+    }
+
+    static void setLastCheck(Context c, long v) {
+        sp(c).edit().putLong("lastcheck", v).apply();
+    }
+
+    // ---------- Registro rifornimenti ----------
+
+    static List<Double> log(Context c) {
+        List<Double> out = new ArrayList<Double>();
+        String s = sp(c).getString("elog", "");
+        if (s.length() == 0) return out;
+        for (String part : s.split(",")) {
+            try {
+                out.add(Double.parseDouble(part));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return out;
+    }
+
+    static void addLog(Context c, double euros) {
+        List<Double> l = log(c);
+        l.add(euros);
+        while (l.size() > KEEP) l.remove(0);
+        save(c, l);
+    }
+
+    static void clearLog(Context c) {
+        sp(c).edit().remove("elog").apply();
+    }
+
+    private static void save(Context c, List<Double> l) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < l.size(); i++) {
+            if (i > 0) b.append(',');
+            b.append(l.get(i).doubleValue());
+        }
+        sp(c).edit().putString("elog", b.toString()).apply();
+    }
+
+    /** True se la media viene dagli ultimi rifornimenti registrati. */
+    static boolean usingAuto(Context c) {
+        return auto(c) && log(c).size() >= AUTO_AFTER;
+    }
+
+    /** Euro usati nei calcoli: manuale, poi dopo 10 rifornimenti la media degli ultimi 10. */
+    static double budget(Context c) {
+        if (usingAuto(c)) {
+            List<Double> l = log(c);
+            double sum = 0;
+            for (int i = l.size() - AUTO_AFTER; i < l.size(); i++) sum += l.get(i);
+            return sum / AUTO_AFTER;
+        }
+        return manualEuros(c);
+    }
+
+    static String budgetSource(Context c) {
+        int n = log(c).size();
+        if (usingAuto(c)) return "media degli ultimi " + AUTO_AFTER + " pieni";
+        if (!auto(c)) return "impostata da te";
+        return "impostata da te · registrati " + n + "/" + AUTO_AFTER;
+    }
+}

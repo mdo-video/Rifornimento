@@ -1,0 +1,414 @@
+package com.mdovideo.rifornimento;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Dati e calcoli, senza nulla di Android. Fonte: open data MIMIT (Osservaprezzi carburanti, IODL 2.0).
+ * I prezzi sono quelli in vigore alle 8 del giorno prima.
+ */
+final class Fuel {
+
+    static final String[] NAMES = {"Benzina", "Gasolio", "GPL", "Metano"};
+    static final String[] UNITS = {"€/L", "€/L", "€/L", "€/kg"};
+    static final int SELF = 0;
+    static final int FULL = 1;
+
+    /** Km su strada stimati = distanza in linea d'aria x questo fattore. */
+    static final double ROAD_FACTOR = 1.3;
+    static final double ZONE_KM = 15;
+    static final double LOAD_KM = 25;
+
+    static final String URL_ANAG = "https://www.mimit.gov.it/images/exportCSV/anagrafica_impianti_attivi.csv";
+    static final String URL_PREZZI = "https://www.mimit.gov.it/images/exportCSV/prezzo_alle_8.csv";
+
+    private static final long PRICES_MAX_AGE = 6L * 3600 * 1000;
+    private static final long REGISTRY_MAX_AGE = 7L * 24 * 3600 * 1000;
+
+    private Fuel() { }
+
+    static final class Station {
+        String id;
+        String title;
+        String address;
+        double lat;
+        double lng;
+        /** Distanza in linea d'aria dalla posizione, in km. */
+        double air;
+        final double[][] price = new double[4][2];
+
+        Station() {
+            for (int f = 0; f < 4; f++) {
+                price[f][0] = Double.NaN;
+                price[f][1] = Double.NaN;
+            }
+        }
+
+        /** Per GPL e metano il self non conta: vale il prezzo più basso. */
+        double priceFor(int fuel, int mode) {
+            if (fuel >= 2) {
+                double a = price[fuel][0];
+                double b = price[fuel][1];
+                if (Double.isNaN(a)) return b;
+                if (Double.isNaN(b)) return a;
+                return Math.min(a, b);
+            }
+            return price[fuel][mode];
+        }
+    }
+
+    static final class Dataset {
+        final List<Station> stations = new ArrayList<Station>();
+        String date = "";
+        boolean offline;
+    }
+
+    static final class Option {
+        Station s;
+        double price;
+        double km;
+        double total;
+    }
+
+    // ---------- Caricamento ----------
+
+    static Dataset load(File dir, double lat, double lng, boolean force) throws IOException {
+        File anag = new File(dir, "anagrafica.csv");
+        File prezzi = new File(dir, "prezzi.csv");
+        boolean offline = false;
+        try {
+            refresh(anag, URL_ANAG, REGISTRY_MAX_AGE, false);
+        } catch (IOException e) {
+            if (!anag.exists()) throw e;
+            offline = true;
+        }
+        try {
+            refresh(prezzi, URL_PREZZI, PRICES_MAX_AGE, force);
+        } catch (IOException e) {
+            if (!prezzi.exists()) throw e;
+            offline = true;
+        }
+        Dataset d = parse(anag, prezzi, lat, lng);
+        d.offline = offline;
+        return d;
+    }
+
+    private static void refresh(File f, String url, long maxAge, boolean force) throws IOException {
+        if (!force && f.exists() && System.currentTimeMillis() - f.lastModified() < maxAge) return;
+        File tmp = new File(f.getPath() + ".tmp");
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(60000);
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) Rifornimento/1.0");
+            int code = c.getResponseCode();
+            if (code != 200) throw new IOException("Server MIMIT: errore " + code);
+            InputStream in = c.getInputStream();
+            OutputStream out = new FileOutputStream(tmp);
+            try {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            } finally {
+                out.close();
+                in.close();
+            }
+        } finally {
+            c.disconnect();
+        }
+        if (tmp.length() < 1000 || looksLikeHtml(tmp)) {
+            tmp.delete();
+            throw new IOException("Risposta non valida dal server MIMIT");
+        }
+        if (f.exists()) f.delete();
+        if (!tmp.renameTo(f)) throw new IOException("Impossibile salvare i dati");
+    }
+
+    private static boolean looksLikeHtml(File f) throws IOException {
+        InputStream in = new FileInputStream(f);
+        try {
+            byte[] b = new byte[64];
+            int n = in.read(b);
+            for (int i = 0; i < n; i++) {
+                if (b[i] == '<') return true;
+                if (b[i] > ' ' && b[i] != (byte) 0xEF && b[i] != (byte) 0xBB && b[i] != (byte) 0xBF) return false;
+            }
+            return false;
+        } finally {
+            in.close();
+        }
+    }
+
+    // ---------- Lettura dei CSV ----------
+
+    private static final class Csv {
+        final BufferedReader reader;
+        char delim = '|';
+        String[] header;
+        String firstLine = "";
+
+        Csv(File f) throws IOException {
+            reader = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"), 65536);
+            String line = reader.readLine();
+            while (line != null && line.trim().length() == 0) line = reader.readLine();
+            if (line != null && line.length() > 0 && line.charAt(0) == '\uFEFF') line = line.substring(1);
+            if (line != null && line.toLowerCase(Locale.ITALY).startsWith("estrazione")) {
+                firstLine = line;
+                line = reader.readLine();
+            }
+            if (line == null) throw new IOException("File vuoto");
+            delim = line.indexOf('|') >= 0 ? '|' : line.indexOf(';') >= 0 ? ';' : ',';
+            header = split(line, delim);
+            for (int i = 0; i < header.length; i++) header[i] = header[i].trim().toLowerCase(Locale.ITALY);
+        }
+
+        int col(String key) throws IOException {
+            for (int i = 0; i < header.length; i++) if (header[i].equals(key)) return i;
+            for (int i = 0; i < header.length; i++) if (header[i].contains(key)) return i;
+            throw new IOException("Colonna mancante: " + key);
+        }
+
+        String next() throws IOException {
+            return reader.readLine();
+        }
+
+        void close() {
+            try {
+                reader.close();
+            } catch (IOException ignored) {
+            }
+        }
+    }
+
+    static String[] split(String line, char d) {
+        List<String> out = new ArrayList<String>();
+        int start = 0;
+        for (int i = 0; i <= line.length(); i++) {
+            if (i == line.length() || line.charAt(i) == d) {
+                out.add(line.substring(start, i));
+                start = i + 1;
+            }
+        }
+        return out.toArray(new String[out.size()]);
+    }
+
+    static Dataset parse(File anag, File prezzi, double lat, double lng) throws IOException {
+        Dataset d = new Dataset();
+        Map<String, Station> byId = new HashMap<String, Station>();
+
+        Csv a = new Csv(anag);
+        try {
+            int cId = a.col("idimpianto");
+            int cBrand = a.col("bandiera");
+            int cName = a.col("nome impianto");
+            int cAddr = a.col("indirizzo");
+            int cTown = a.col("comune");
+            int cLat = a.col("latitudine");
+            int cLng = a.col("longitudine");
+            int max = Math.max(Math.max(cId, cBrand), Math.max(Math.max(cName, cAddr), Math.max(cTown, Math.max(cLat, cLng))));
+            String line;
+            while ((line = a.next()) != null) {
+                String[] f = split(line, a.delim);
+                if (f.length <= max) continue;
+                double la = num(f[cLat]);
+                double lo = num(f[cLng]);
+                if (Double.isNaN(la) || Double.isNaN(lo)) continue;
+                if (la < 35 || la > 48 || lo < 6 || lo > 19) continue;
+                if (Math.abs(la - lat) > 0.3 || Math.abs(lo - lng) > 0.45) continue;
+                double km = haversine(lat, lng, la, lo);
+                if (km > LOAD_KM) continue;
+                Station s = new Station();
+                s.id = f[cId].trim();
+                String brand = tidy(f[cBrand]);
+                String name = tidy(f[cName]);
+                boolean noBrand = brand.length() == 0 || brand.toLowerCase(Locale.ITALY).startsWith("pompe bianche");
+                s.title = noBrand ? (name.length() > 0 ? name : "Distributore") : brand;
+                String addr = tidy(f[cAddr]);
+                String town = tidy(f[cTown]);
+                s.address = addr.length() > 0 && town.length() > 0 ? addr + ", " + town : addr + town;
+                s.lat = la;
+                s.lng = lo;
+                s.air = km;
+                byId.put(s.id, s);
+            }
+        } finally {
+            a.close();
+        }
+
+        Csv p = new Csv(prezzi);
+        try {
+            d.date = niceDate(p.firstLine);
+            int cId = p.col("idimpianto");
+            int cDesc = p.col("desccarburante");
+            int cPrice = p.col("prezzo");
+            int cSelf = p.col("isself");
+            int max = Math.max(Math.max(cId, cDesc), Math.max(cPrice, cSelf));
+            String line;
+            while ((line = p.next()) != null) {
+                String[] f = split(line, p.delim);
+                if (f.length <= max) continue;
+                Station s = byId.get(f[cId].trim());
+                if (s == null) continue;
+                int fuel = fuelIndex(f[cDesc]);
+                if (fuel < 0) continue;
+                double price = num(f[cPrice]);
+                if (Double.isNaN(price) || price < 0.3 || price > 5) continue;
+                String self = f[cSelf].trim();
+                int mode = self.equals("1") || self.equalsIgnoreCase("true") ? SELF : FULL;
+                double old = s.price[fuel][mode];
+                if (Double.isNaN(old) || price < old) s.price[fuel][mode] = price;
+            }
+        } finally {
+            p.close();
+        }
+
+        for (Station s : byId.values()) {
+            boolean any = false;
+            for (int f = 0; f < 4; f++) {
+                if (!Double.isNaN(s.price[f][0]) || !Double.isNaN(s.price[f][1])) any = true;
+            }
+            if (any) d.stations.add(s);
+        }
+        return d;
+    }
+
+    private static int fuelIndex(String desc) {
+        String s = desc.trim().toLowerCase(Locale.ITALY);
+        if (s.equals("benzina")) return 0;
+        if (s.equals("gasolio")) return 1;
+        if (s.equals("gpl")) return 2;
+        if (s.equals("metano")) return 3;
+        return -1;
+    }
+
+    private static double num(String s) {
+        try {
+            return Double.parseDouble(s.trim().replace(',', '.'));
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
+    private static String niceDate(String firstLine) {
+        Matcher m = Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2})").matcher(firstLine);
+        if (m.find()) return m.group(3) + "/" + m.group(2);
+        return "";
+    }
+
+    static double haversine(double la1, double lo1, double la2, double lo2) {
+        double r = 6371.0;
+        double dLa = Math.toRadians(la2 - la1);
+        double dLo = Math.toRadians(lo2 - lo1);
+        double h = Math.sin(dLa / 2) * Math.sin(dLa / 2)
+                + Math.cos(Math.toRadians(la1)) * Math.cos(Math.toRadians(la2)) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
+        return 2 * r * Math.asin(Math.min(1, Math.sqrt(h)));
+    }
+
+    /** I nomi sono quasi sempre TUTTI MAIUSCOLI: li porto a Iniziali Maiuscole. */
+    static String tidy(String raw) {
+        String s = raw.trim();
+        if (s.length() == 0) return s;
+        for (int i = 0; i < s.length(); i++) if (Character.isLowerCase(s.charAt(i))) return s;
+        StringBuilder b = new StringBuilder();
+        boolean start = true;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            b.append(start ? Character.toUpperCase(c) : Character.toLowerCase(c));
+            start = c == ' ' || c == '-' || c == '.' || c == '\'' || c == '/';
+        }
+        return b.toString();
+    }
+
+    // ---------- Calcoli ----------
+
+    /** Media e minimo nella zona (ZONE_KM): {media, minimo, quanti}. */
+    static double[] zoneStats(Dataset d, int fuel, int mode) {
+        double sum = 0;
+        double min = Double.MAX_VALUE;
+        int n = 0;
+        for (Station s : d.stations) {
+            if (s.air > ZONE_KM) continue;
+            double p = s.priceFor(fuel, mode);
+            if (Double.isNaN(p)) continue;
+            sum += p;
+            n++;
+            if (p < min) min = p;
+        }
+        return n == 0 ? new double[]{0, 0, 0} : new double[]{sum / n, min, n};
+    }
+
+    static int stationsInZone(Dataset d) {
+        int n = 0;
+        for (Station s : d.stations) if (s.air <= ZONE_KM) n++;
+        return n;
+    }
+
+    /**
+     * Costo per fare il pieno da ogni distributore: litri x prezzo + carburante per andare e tornare.
+     * Ordinato dal più vicino.
+     */
+    static List<Option> options(Dataset d, int fuel, int mode, double litres, double consumption) {
+        List<Option> list = new ArrayList<Option>();
+        for (Station s : d.stations) {
+            double p = s.priceFor(fuel, mode);
+            if (Double.isNaN(p)) continue;
+            Option o = new Option();
+            o.s = s;
+            o.price = p;
+            o.km = s.air * ROAD_FACTOR;
+            o.total = litres * p + 2 * o.km * consumption / 100.0 * p;
+            list.add(o);
+        }
+        Collections.sort(list, new Comparator<Option>() {
+            public int compare(Option a, Option b) {
+                return Double.compare(a.km, b.km);
+            }
+        });
+        return list;
+    }
+
+    private static final String[] SHORT = {"Benzina", "Gasolio", "GPL", "Metano"};
+
+    /** Tutti i prezzi del distributore su una riga, per la modalità scelta. */
+    static String pricesLine(Station s, int mode) {
+        StringBuilder b = new StringBuilder();
+        for (int f = 0; f < 4; f++) {
+            double p = s.priceFor(f, mode);
+            if (Double.isNaN(p)) continue;
+            if (b.length() > 0) b.append("  ·  ");
+            b.append(SHORT[f]).append(' ').append(p3(p));
+        }
+        return b.length() == 0 ? "Nessun prezzo" : b.toString();
+    }
+
+    // ---------- Formati ----------
+
+    static String p3(double v) {
+        return String.format(Locale.ITALY, "%.3f", v);
+    }
+
+    static String e2(double v) {
+        return String.format(Locale.ITALY, "%.2f", v);
+    }
+
+    static String n1(double v) {
+        return String.format(Locale.ITALY, "%.1f", v);
+    }
+}
