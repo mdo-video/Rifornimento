@@ -10,10 +10,17 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Trova la cartella del progetto
+      - name: Prepara i sorgenti
         run: |
           B=$(find . -name build.sh -not -path './.git/*' | head -1)
-          [ -n "$B" ] || { echo "build.sh non trovato nel repository"; exit 1; }
+          if [ -z "$B" ]; then
+            Z=$(ls -1 Rifornimento-*.zip 2>/dev/null | sort -V | tail -1)
+            [ -n "$Z" ] || { echo "Nessuno zip dei sorgenti trovato"; exit 1; }
+            echo "Uso $Z"
+            mkdir -p _src && unzip -q -o "$Z" -d _src
+            B=$(find _src -name build.sh | head -1)
+          fi
+          [ -n "$B" ] || { echo "build.sh non trovato"; exit 1; }
           echo "PROJ=$(dirname "$B")" >> "$GITHUB_ENV"
       - name: Strumenti Android
         run: sudo apt-get update && sudo apt-get install -y openjdk-21-jdk-headless aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
