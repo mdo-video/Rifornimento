@@ -553,27 +553,48 @@ public class MainActivity extends Activity {
             ui.post(new Runnable(){public void run(){if(isFinishing()||isDestroyed())return;if(photo==null)gaugeFailure(full,"Non riesco ad aprire la fotografia.");else gaugeSelect(full,photo);}});
         }}).start();
     }
-    private void gaugeSelect(final boolean full,final android.graphics.Bitmap photo){
-        final AlertDialog[] holder=new AlertDialog[1];
-        LinearLayout form=Ui.column(this);form.setPadding(Ui.dp(this,12),Ui.dp(this,8),Ui.dp(this,12),0);
-        form.addView(Ui.text(this,"A veicolo fermo: scegli la barra del carburante corretto. Tocca il centro del bordo interno sinistro (vuoto), poi quello destro (pieno).",14,Ui.MUTED));
-        GaugeSelection view=new GaugeSelection(this,photo,new GaugeSelection.Listener(){public void onEstimate(int percent){
-            holder[0].dismiss();
-            if(percent<0)gaugeFailure(full,"Indicatore non riconosciuto con sufficiente affidabilità.");else gaugeConfirm(full,percent);
+    private void gaugeSelect(final boolean full,final android.graphics.Bitmap original){
+        final float ratio=Math.min(1f,1200f/Math.max(original.getWidth(),original.getHeight()));
+        final android.graphics.Bitmap photo=ratio<1?android.graphics.Bitmap.createScaledBitmap(original,Math.max(1,Math.round(original.getWidth()*ratio)),Math.max(1,Math.round(original.getHeight()*ratio)),true):original;
+        final android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar);
+        LinearLayout form=Ui.column(this);form.setBackgroundColor(Ui.SURFACE);form.setPadding(Ui.dp(this,16),Ui.dp(this,12),Ui.dp(this,16),Ui.dp(this,12));
+        LinearLayout top=Ui.row(this);
+        TextView heading=Ui.text(this,"Indicatore carburante",21,Ui.TEXT);heading.setTypeface(Ui.medium());heading.setGravity(Gravity.CENTER_VERTICAL);top.addView(heading,new LinearLayout.LayoutParams(0,-1,1));
+        Button close=Ui.button(this,"Chiudi",Ui.TEXT_ONLY);close.setOnClickListener(new View.OnClickListener(){public void onClick(View w){dialog.dismiss();}});top.addView(close);form.addView(top);
+        final TextView message=Ui.text(this,"Analisi della foto…",14,Ui.MUTED);form.addView(message,Ui.wide(this,4));
+        final GaugeSelection.Listener chosen=new GaugeSelection.Listener(){public void onEstimate(int percent){dialog.dismiss();gaugeConfirm(full,percent,original);}};
+        final GaugeSelection preview=new GaugeSelection(this,photo,chosen);
+        form.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
+        final LinearLayout choices=Ui.column(this);form.addView(choices);
+        LinearLayout buttons=Ui.row(this);
+        Button rotate=Ui.button(this,"Ruota",Ui.OUTLINED),again=Ui.button(this,"Riprova",Ui.OUTLINED),manual=Ui.button(this,"Manuale",Ui.TEXT_ONLY);
+        buttons.addView(rotate,new LinearLayout.LayoutParams(0,-2,1));buttons.addView(again,new LinearLayout.LayoutParams(0,-2,1));buttons.addView(manual,new LinearLayout.LayoutParams(0,-2,1));form.addView(buttons,Ui.wide(this,6));
+        rotate.setOnClickListener(new View.OnClickListener(){public void onClick(View w){
+            android.graphics.Matrix matrix=new android.graphics.Matrix();matrix.postRotate(90);dialog.dismiss();gaugeSelect(full,android.graphics.Bitmap.createBitmap(original,0,0,original.getWidth(),original.getHeight(),matrix,true));
         }});
-        form.addView(view,new LinearLayout.LayoutParams(-1,Ui.dp(this,280)));
-        holder[0]=new AlertDialog.Builder(this).setTitle("Seleziona indicatore").setView(form)
-            .setPositiveButton("Ruota foto",null)
-            .setNeutralButton("Manuale",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){manualLevel(full);}})
-            .setNegativeButton("Annulla",null).create();
-        holder[0].show();
-        holder[0].getButton(-1).setOnClickListener(new View.OnClickListener(){public void onClick(View w){
-            android.graphics.Matrix matrix=new android.graphics.Matrix();matrix.postRotate(90);
-            android.graphics.Bitmap rotated=android.graphics.Bitmap.createBitmap(photo,0,0,photo.getWidth(),photo.getHeight(),matrix,true);
-            holder[0].dismiss();gaugeSelect(full,rotated);
+        again.setOnClickListener(new View.OnClickListener(){public void onClick(View w){dialog.dismiss();askLevel(full);}});
+        manual.setOnClickListener(new View.OnClickListener(){public void onClick(View w){dialog.dismiss();manualLevel(full);}});
+        dialog.setContentView(form);dialog.show();dialog.getWindow().setLayout(-1,-1);
+        final Thread scan=new Thread(new Runnable(){public void run(){
+            java.util.List<GaugeReader.Hit> found;
+            try{int width=photo.getWidth(),height=photo.getHeight();int[] rgb=new int[width*height];photo.getPixels(rgb,0,width,0,0,width,height);found=GaugeReader.detect(rgb,width,height);}
+            catch(RuntimeException e){found=new java.util.ArrayList<GaugeReader.Hit>();}
+            final java.util.List<GaugeReader.Hit> hits=found;
+            ui.post(new Runnable(){public void run(){
+                if(!dialog.isShowing()||isDestroyed())return;
+                preview.setHits(hits);
+                if(hits.isEmpty()){message.setText("Lettura non riuscita. Riprova con una foto nitida oppure inserisci il livello manualmente.");return;}
+                message.setText(hits.size()==1?"Tocca la barra evidenziata per confermare.":"Scegli l'indicatore corretto. Puoi ingrandire la foto con due dita.");
+                for(int n=0;n<hits.size();n++){final GaugeReader.Hit hit=hits.get(n);
+                    Button option=Ui.button(MainActivity.this,"Indicatore "+(n+1)+" · "+hit.percent+"%",Ui.OUTLINED);
+                    option.setOnClickListener(new View.OnClickListener(){public void onClick(View w){chosen.onEstimate(hit.percent);}});
+                    choices.addView(option,Ui.wide(MainActivity.this,2));
+                }
+            }});
         }});
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener(){public void onDismiss(DialogInterface d){scan.interrupt();}});scan.start();
     }
-    private void gaugeConfirm(final boolean full,final int estimate){
+    private void gaugeConfirm(final boolean full,final int estimate,final android.graphics.Bitmap photo){
         LinearLayout form=Ui.column(this);form.setPadding(Ui.dp(this,24),Ui.dp(this,8),Ui.dp(this,24),Ui.dp(this,8));
         final TextView label=Ui.text(this,estimate+"%",26,Ui.TEXT);label.setGravity(Gravity.CENTER);form.addView(label);
         final android.widget.SeekBar bar=new android.widget.SeekBar(this);bar.setMax(100);bar.setProgress(estimate);form.addView(bar);
@@ -585,7 +606,7 @@ public class MainActivity extends Activity {
         });
         new AlertDialog.Builder(this).setTitle("Livello stimato").setView(form)
             .setPositiveButton("Conferma",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(fillProfile().equals(gaugeProfile))applyLevel(full,bar.getProgress());}})
-            .setNeutralButton("Riprova",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){askLevel(full);}})
+            .setNeutralButton("Cambia indicatore",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){gaugeSelect(full,photo);}})
             .setNegativeButton("Annulla",null).show();
     }
     private void gaugeFailure(final boolean full,String reason){
