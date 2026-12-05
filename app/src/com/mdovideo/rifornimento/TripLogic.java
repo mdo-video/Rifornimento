@@ -68,6 +68,16 @@ final class TripLogic {
     }
     private static void add(List<Candidate> list,Fuel.Station s,int g,int l,double rank){Candidate c=new Candidate();c.station=s;c.group=g;c.leg=l;c.rank=rank;list.add(c);}
     static Result evaluate(Candidate c,Route out,Route back,Route via,int fuel,int mode,double target,double reference,double consumption,double capacity,int level,boolean full){
+        return evaluate(c,out,back,via,fuel,mode,target,reference,consumption,capacity,level,full,-1);
+    }
+    static boolean canTravel(double km,double consumption,double capacity,int level,int manualRange){
+        if(!(km>=0))return false;
+        if(manualRange>=0&&km>Math.max(0,manualRange*.9))return false;
+        if(!(capacity>0)||level<0||level>100||!(consumption>0))return manualRange>=0;
+        double reserve=Math.min(capacity*.1,Math.max(capacity*.05,1));
+        return capacity*level/100.0-km*consumption/100>=reserve;
+    }
+    static Result evaluate(Candidate c,Route out,Route back,Route via,int fuel,int mode,double target,double reference,double consumption,double capacity,int level,boolean full,int manualRange){
         if(via.legKm.length!=2||consumption<=0||reference<=0)return null;
         double base=out.km+(back==null?0:back.km),baseMin=out.minutes+(back==null?0:back.minutes);
         double total=via.km+(c.leg==0?(back==null?0:back.km):out.km);
@@ -79,11 +89,13 @@ final class TripLogic {
         double remaining=known?capacity*level/100.0-before*burn:Double.NaN;
         double reserve=known?Math.min(capacity*.1,Math.max(capacity*.05,1)):0;
         if(known&&remaining<reserve)return null;
+        if(manualRange>=0&&before>Math.max(0,manualRange*.9))return null;
         if(full&&!known)return null;
         double quantity=full?capacity-remaining:target;
         if(known&&quantity>capacity-remaining+.001)return null;
         if(quantity<=.001||!Double.isFinite(quantity)||capacity>0&&quantity>capacity+.001)return null;
         if(known&&remaining+quantity-after*burn<reserve)return null;
+        if(manualRange>=0){double kmPerUnit=100/consumption;if(known&&level>0)kmPerUnit=Math.min(kmPerUnit,manualRange/(capacity*level/100.0));if(total>Math.max(0,manualRange*.9)+quantity*kmPerUnit*.9)return null;}
         double price=c.station.priceFor(fuel,mode);if(!(price>0))return null;
         Result r=new Result();r.candidate=c;r.price=price;r.quantity=quantity;r.pump=quantity*price;r.extraKm=extra;r.extraMin=Math.max(0,totalMin-baseMin);r.extraCost=extra*burn*reference;r.beforeKm=before;r.afterKm=after;r.verifiedRange=known;
         // Compare equal final fuel: additional fuel bought is credited at reference price.

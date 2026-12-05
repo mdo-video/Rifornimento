@@ -537,7 +537,8 @@ public class MainActivity extends Activity {
         final String profile=fillProfile();
         final LinearLayout body,photoPanel,modeRow;
         final android.widget.ScrollView scroll;
-        final EditText amount,capacity;
+        final EditText amount,capacity,range;
+        final TextView rangeHint,limitHint;
         final TextView levelLabel,summary,photoMessage;
         final android.widget.SeekBar slider;
         final Button confirm,eurosMode,fullMode,rotate;
@@ -575,22 +576,27 @@ public class MainActivity extends Activity {
             photoPanel=Ui.column(MainActivity.this);photoPanel.setVisibility(View.GONE);body.addView(photoPanel,Ui.wide(MainActivity.this,4));
             photoMessage=Ui.text(MainActivity.this,"",13,Ui.MUTED);body.addView(photoMessage,Ui.wide(MainActivity.this,4));photoMessage.setVisibility(View.GONE);
             rotate=Ui.button(MainActivity.this,"Ruota foto",Ui.TEXT_ONLY);body.addView(rotate);rotate.setVisibility(View.GONE);
+            range=numberField(draft!=null?draft.getString("range",""):Prefs.manualRange(MainActivity.this)>=0?String.valueOf(Prefs.manualRange(MainActivity.this)):"");
+            range.setInputType(InputType.TYPE_CLASS_NUMBER);range.setHint("Automatico");
+            body.addView(Ui.field(MainActivity.this,"Autonomia cruscotto (km)",range,null),Ui.wide(MainActivity.this,6));
+            rangeHint=Ui.text(MainActivity.this,"",12,Ui.MUTED);body.addView(rangeHint,Ui.wide(MainActivity.this,2));
+            limitHint=Ui.text(MainActivity.this,"",13,AMBER);body.addView(limitHint,Ui.wide(MainActivity.this,8));
             summary=Ui.text(MainActivity.this,"",15,Ui.TEXT);summary.setTypeface(Ui.medium());body.addView(summary,Ui.wide(MainActivity.this,8));
             confirm=Ui.button(MainActivity.this,"Conferma",Ui.FILLED);root.addView(confirm,Ui.wide(MainActivity.this,8));
             eurosMode.setOnClickListener(new View.OnClickListener(){public void onClick(View w){full=false;amountField.setVisibility(View.VISIBLE);update();}});
             fullMode.setOnClickListener(new View.OnClickListener(){public void onClick(View w){full=true;amountField.setVisibility(View.GONE);update();}});
             amountField.setVisibility(full?View.GONE:View.VISIBLE);
             slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
-                public void onProgressChanged(android.widget.SeekBar b,int n,boolean user){if(user&&!changing){level=n;update();}}
-                public void onStartTrackingTouch(android.widget.SeekBar b){if(level<0){level=b.getProgress();update();}}
+                public void onProgressChanged(android.widget.SeekBar b,int n,boolean user){if(user&&!changing){if(level!=n){level=n;range.setText("");}update();}}
+                public void onStartTrackingTouch(android.widget.SeekBar b){if(level<0){level=b.getProgress();range.setText("");update();}}
                 public void onStopTrackingTouch(android.widget.SeekBar b){}
             });
             android.text.TextWatcher watch=new android.text.TextWatcher(){
                 public void beforeTextChanged(CharSequence s,int st,int c,int a){}
                 public void onTextChanged(CharSequence s,int st,int before,int count){update();}
                 public void afterTextChanged(android.text.Editable e){}
-            };amount.addTextChangedListener(watch);capacity.addTextChangedListener(watch);
-            unknown.setOnClickListener(new View.OnClickListener(){public void onClick(View w){level=-1;update();}});
+            };amount.addTextChangedListener(watch);capacity.addTextChangedListener(watch);range.addTextChangedListener(watch);
+            unknown.setOnClickListener(new View.OnClickListener(){public void onClick(View w){level=-1;range.setText("");update();}});
             camera.setOnClickListener(new View.OnClickListener(){public void onClick(View w){photoPending=true;openGaugePhoto(full,false);}});
             gallery.setOnClickListener(new View.OnClickListener(){public void onClick(View w){photoPending=true;openGaugePhoto(full,true);}});
             rotate.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(picture==null)return;android.graphics.Matrix matrix=new android.graphics.Matrix();matrix.postRotate(90);showPhoto(android.graphics.Bitmap.createBitmap(picture,0,0,picture.getWidth(),picture.getHeight(),matrix,true));}});
@@ -605,13 +611,21 @@ public class MainActivity extends Activity {
         double number(EditText e){try{return Double.parseDouble(e.getText().toString().trim().replace(',','.'));}catch(Exception ex){return 0;}}
         void show(){dialog.show();dialog.getWindow().setLayout(-1,-1);body.requestFocus();}
         Bundle draft(){
-            Bundle b=new Bundle();b.putBoolean("full",full);b.putInt("level",level);b.putString("amount",amount.getText().toString());b.putString("capacity",capacity.getText().toString());return b;
+            Bundle b=new Bundle();b.putBoolean("full",full);b.putInt("level",level);b.putString("amount",amount.getText().toString());b.putString("capacity",capacity.getText().toString());b.putString("range",range.getText().toString());return b;
         }
         void update(){
             levelLabel.setText(level<0?"—":level+"%");
             eurosMode.setText(full?"Importo €":"✓ Importo €");fullMode.setText(full?"✓ Pieno":"Pieno");
             double c=number(capacity),a=number(amount);
             String unit=fuelUnit();double ref=data==null?0:Fuel.referencePrice(data,Prefs.fuel(MainActivity.this));
+            int automatic=Fuel.rangeKm(c,level,Prefs.consumption(MainActivity.this));
+            rangeHint.setText(range.getText().toString().trim().isEmpty()?(automatic>=0?"Stima automatica: "+automatic+" km. Inserisci il valore del cruscotto per correggerla.":"Inserisci i km del cruscotto, oppure indica capacità e livello."):"Valore manuale. Aggiornalo quando cambia il livello del carburante.");
+            double max=Fuel.maxPumpBudget(c,level,ref);
+            if(c>0&&level>=0){
+                String msg="Spazio disponibile: "+Fuel.n1(Fuel.spaceRemaining(c,level))+" "+unit+(max>=0?" · ≈ "+Fuel.e2(max)+" € alla pompa":"");
+                if(!full&&max>=0&&a>max+.005)msg="Budget oltre il pieno stimato. "+msg+". La quantità sarà limitata.";
+                limitHint.setText(msg);limitHint.setTextColor(!full&&max>=0&&a>max+.005?AMBER:Ui.MUTED);limitHint.setVisibility(View.VISIBLE);
+            }else limitHint.setVisibility(View.GONE);
             if(full){
                 if(c>0&&level>=0){double q=Fuel.spaceRemaining(c,level);summary.setText("Per il pieno: "+Fuel.n1(q)+" "+unit+(ref>0?" · ≈ "+Fuel.e2(q*ref)+" €":""));}
                 else summary.setText("Indica capacità e livello per calcolare il pieno.");
@@ -626,14 +640,16 @@ public class MainActivity extends Activity {
             if(capacity.getText().toString().trim().length()>0&&!(c>0&&c<=250)){capacity.setError("Capacità non valida");return;}
             if(full&&(!(c>0)||level<0)){Toast.makeText(MainActivity.this,"Indica capacità e livello residuo.",Toast.LENGTH_SHORT).show();return;}
             if(!full&&!(a>0&&a<=500)){amount.setError("Importo non valido");return;}
+            int km=-1;String rawRange=range.getText().toString().trim();
+            if(!rawRange.isEmpty()){try{km=Integer.parseInt(rawRange);}catch(Exception e){km=-1;}if(km<0||km>3000){range.setError("Inserisci da 0 a 3000 km");return;}}
             if(c>0)Prefs.setTankCapacity(MainActivity.this,c);
-            Prefs.setFillLevel(MainActivity.this,level);
+            Prefs.setFillLevel(MainActivity.this,level);Prefs.setManualRange(MainActivity.this,km);
             if(!full&&Math.abs(a-Prefs.budget(MainActivity.this))>.005){Prefs.setManualEuros(MainActivity.this,a);Prefs.setAuto(MainActivity.this,false);}
             fullTank=full;fullTankProfile=full?profile:"";
             dialog.dismiss();render();
         }
         void failure(String reason){photoPending=false;reading=false;photoMessage.setVisibility(View.VISIBLE);photoMessage.setText(reason+" Riprova con Fotocamera o Galleria, oppure usa il cursore.");update();}
-        void choose(int percent){level=percent;changing=true;slider.setProgress(percent);changing=false;photoMessage.setText("Stima "+percent+"% · verifica e correggi se necessario.");update();}
+        void choose(int percent){if(level!=percent){level=percent;range.setText("");}changing=true;slider.setProgress(percent);changing=false;photoMessage.setText("Stima "+percent+"% · verifica e correggi se necessario.");update();}
         void showPhoto(android.graphics.Bitmap original){
             photoPending=false;if(scan!=null)scan.interrupt();final int generation=++scanGeneration;
             float ratio=Math.min(1f,1200f/Math.max(original.getWidth(),original.getHeight()));
@@ -733,6 +749,8 @@ public class MainActivity extends Activity {
         fuelHeader.addView(pump,new LinearLayout.LayoutParams(Ui.dp(this,20),Ui.dp(this,20)));
         LinearLayout fuelValue=Ui.column(this);fuelValue.setPadding(Ui.dp(this,6),0,0,0);
         TextView percent=Ui.text(this,currentLevel<0?"— %":currentLevel+"%",16,Ui.ON_SECONDARY_CONTAINER);percent.setTypeface(Ui.medium());fuelValue.addView(percent);
+        int autonomy=Prefs.rangeKm(this);
+        if(autonomy>=0)fuelValue.addView(Ui.text(this,(Prefs.manualRange(this)>=0?"":"≈ ")+autonomy+" km",11,Ui.ON_SECONDARY_CONTAINER));
         android.widget.ProgressBar fill=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);fill.setMax(100);fill.setProgress(Math.max(0,currentLevel));fuelValue.addView(fill,new LinearLayout.LayoutParams(Ui.dp(this,42),Ui.dp(this,4)));
         fuelHeader.addView(fuelValue);fuelHeader.setContentDescription(currentLevel<0?"Livello carburante non impostato, tocca per aggiornare":"Livello carburante stimato "+currentLevel+" percento, tocca per aggiornare");
         fuelHeader.setOnClickListener(new View.OnClickListener(){public void onClick(View w){budgetDialog();}});
@@ -857,6 +875,11 @@ public class MainActivity extends Activity {
         quantityLabel.setGravity(Gravity.CENTER);quantity.addView(quantityLabel,new LinearLayout.LayoutParams(-1,-2));
         controls.addView(quantity,new LinearLayout.LayoutParams(0,-2,1));
         col.addView(controls,Ui.wide(this,4));
+        double maxBudget=Fuel.maxPumpBudget(Prefs.tankCapacity(this),Prefs.fillLevel(this),reference);
+        if(!isFullTank()&&maxBudget>=0&&budget>maxBudget+.005){
+            TextView limit=Ui.text(this,"Budget oltre il pieno · max stimato "+Fuel.e2(maxBudget)+" € ("+litresText(litres)+(fuel==3?" kg":" L")+") ▾",12,AMBER);
+            limit.setMinHeight(Ui.dp(this,32));limit.setGravity(Gravity.CENTER_VERTICAL);limit.setOnClickListener(new View.OnClickListener(){public void onClick(View w){budgetDialog();}});col.addView(limit,Ui.wide(this,2));
+        }
         if(litres>.001)addResults(col,fuel,mode,litres,cons);
         else col.addView(Ui.text(this,"Serbatoio pieno secondo il livello indicato. Modifica il livello per confrontare i distributori.",14,Ui.MUTED),Ui.wide(this,8));
         addRefuelButton(page);
@@ -1496,10 +1519,11 @@ public class MainActivity extends Activity {
                         new Ui.NumberCallback() {
                             public void onNumber(double value) {
                                 Prefs.addLog(MainActivity.this, value);
+                                Prefs.setFillLevel(MainActivity.this,-1);fullTank=false;
                                 int n = Prefs.log(MainActivity.this).size();
                                 String extra = n < Prefs.AUTO_AFTER && Prefs.auto(MainActivity.this)
                                         ? " (" + n + "/" + Prefs.AUTO_AFTER + " per la media automatica)" : "";
-                                Toast.makeText(MainActivity.this, "Registrati " + Fuel.e2(value) + " €" + extra,
+                                Toast.makeText(MainActivity.this, "Registrati " + Fuel.e2(value) + " €" + extra + ". Aggiorna il livello carburante.",
                                         Toast.LENGTH_LONG).show();
                                 render();
                             }

@@ -457,6 +457,14 @@ final class Fuel {
         return best;
     }
 
+    static int rangeKm(double capacity,int level,double consumption){
+        if(!(capacity>0)||level<0||level>100||!(consumption>0))return -1;
+        return (int)Math.floor(capacity*level/consumption+1e-8);
+    }
+    static double maxPumpBudget(double capacity,int level,double price){
+        if(!(capacity>0)||level<0||level>100||!(price>0))return -1;
+        return spaceRemaining(capacity,level)*price;
+    }
     static double spaceRemaining(double capacity,int percent){
         return capacity>0&&percent>=0&&percent<=100?capacity*(100-percent)/100.0:0;
     }

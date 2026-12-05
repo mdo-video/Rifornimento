@@ -65,7 +65,10 @@ final class Prefs {
     static void setTankCapacity(Context c,double n){sp(c).edit().putFloat(tankKey(c),(float)n).apply();}
     static String fillKey(Context c){return "fill:"+tankKey(c);}
     static int fillLevel(Context c){return sp(c).getInt(fillKey(c),-1);}
-    static void setFillLevel(Context c,int level){sp(c).edit().putInt(fillKey(c),level).apply();}
+    static void setFillLevel(Context c,int level){sp(c).edit().putInt(fillKey(c),level).remove("range:"+tankKey(c)).apply();}
+    static int manualRange(Context c){return sp(c).getInt("range:"+tankKey(c),-1);}
+    static void setManualRange(Context c,int km){if(km<0)sp(c).edit().remove("range:"+tankKey(c)).apply();else sp(c).edit().putInt("range:"+tankKey(c),km).apply();}
+    static int rangeKm(Context c){int manual=manualRange(c);return manual>=0?manual:Fuel.rangeKm(tankCapacity(c),fillLevel(c),consumption(c));}
     static String carModel(Context c) {
         return sp(c).getString("car", "");
     }

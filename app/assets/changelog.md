@@ -1,8 +1,7 @@
-# Rifornimento 1.46
+# Rifornimento 1.47
 
-- Viaggio senza chiavi API o registrazioni: percorsi automobilistici OSRM / OpenStreetMap nella beta online.
-- Ricerca indirizzi tramite Android, oppure coordinate manuali.
-- Rimossa la configurazione obbligatoria di OpenRouteService.
-- Una scelta informata al primo uso, nessun invio in background, cache temporanea e limiti di richiesta per rispettare il servizio pubblico.
-- Un candidato per categoria, sola andata o ritorno, costo della deviazione e autonomia stimata. Google Maps per la navigazione finale.
-- Servizio pubblico best effort: non è il motore offline BRouter, non garantisce disponibilità; da verificare su dispositivo.
+- Autonomia in km accanto al livello carburante, modificabile con il dato del cruscotto; campo vuoto per tornare alla stima automatica.
+- Avviso sul budget superiore allo spazio disponibile, con limite di spesa stimato alla pompa.
+- Viaggio: usa anche l'autonomia manuale come limite prudenziale, indica se il tragitto è fattibile senza sosta e mostra la spesa massima stimata alla sosta.
+- Dopo un rifornimento registrato, livello e autonomia precedenti vengono azzerati come dati non noti, da aggiornare manualmente.
+- Nessun collegamento alla centralina; tutte le autonomie e capacità sono stime.

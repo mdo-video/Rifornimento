@@ -15,6 +15,12 @@ public class TripTest{
         TripLogic.Corridor cor=new TripLogic.Corridor(route(11,11));
         check(cor.project(42.05,14).distance<.01,"on route");
         check(cor.project(42.05,14.2).distance>3,"outside corridor");
+        check(Math.abs(Fuel.maxPumpBudget(37.1,80,1.879)-13.94218)<1e-7,"tank budget");
+        check(Fuel.rangeKm(37.1,55,4.2)==485,"range estimate");
+        check(Fuel.maxPumpBudget(37.1,-1,1.879)<0,"unknown level");
+        check(TripLogic.canTravel(45,4.2,37.1,55,100),"no refill needed");
+        check(!TripLogic.canTravel(100,4.2,37.1,55,50),"manual range overrides optimistic estimate");
+        c.leg=0;check(TripLogic.evaluate(c,route(10,10),null,route(11,5,6),0,0,10,2,5,40,50,false,4)==null,"manual range limits station");
         System.out.println("Trip logic tests OK");
     }
 }
