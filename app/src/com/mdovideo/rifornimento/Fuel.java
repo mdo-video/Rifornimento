@@ -54,6 +54,9 @@ final class Fuel {
         /** Distanza in linea d'aria dalla posizione, in km. */
         double air;
         final double[][] price = new double[4][2];
+        final long[][] communicated=new long[4][2];
+        final boolean[][] live=new boolean[4][2];
+        final boolean[][] stationDate=new boolean[4][2];
 
         Station() {
             for (int f = 0; f < 4; f++) {
@@ -79,7 +82,8 @@ final class Fuel {
         final List<Station> stations = new ArrayList<Station>();
         String date = "";
         boolean offline;
-        long priceStamp, registryStamp;
+        long priceStamp, registryStamp, liveStamp;
+        int livePrices;
     }
 
     static final class Option {
@@ -130,7 +134,8 @@ final class Fuel {
         try {
             c.setConnectTimeout(15000);
             c.setReadTimeout(60000);
-            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) Rifornimento/1.0");
+            c.setRequestProperty("User-Agent", "Rifornimento/1.44");
+            c.setUseCaches(false);c.setRequestProperty("Cache-Control","no-cache");c.setRequestProperty("Pragma","no-cache");
             int code = c.getResponseCode();
             if (code != 200) throw new IOException("Server MIMIT: errore " + code);
             InputStream in = c.getInputStream();
@@ -275,6 +280,7 @@ final class Fuel {
             int cDesc = p.col("desccarburante");
             int cPrice = p.col("prezzo");
             int cSelf = p.col("isself");
+            int cDate=-1;try{cDate=p.col("dtcomu");}catch(IOException ignored){}
             int max = Math.max(Math.max(cId, cDesc), Math.max(cPrice, cSelf));
             String line;
             while ((line = p.next()) != null) {
@@ -289,7 +295,8 @@ final class Fuel {
                 String self = f[cSelf].trim();
                 int mode = self.equals("1") || self.equalsIgnoreCase("true") ? SELF : FULL;
                 double old = s.price[fuel][mode];
-                if (Double.isNaN(old) || price < old) s.price[fuel][mode] = price;
+                long stamp=cDate>=0&&cDate<f.length?communicationTime(f[cDate]):0;
+                if(Double.isNaN(old)||stamp>s.communicated[fuel][mode]||(stamp==s.communicated[fuel][mode]&&price<old)){s.price[fuel][mode]=price;s.communicated[fuel][mode]=stamp;}
             }
         } finally {
             p.close();
@@ -322,6 +329,30 @@ final class Fuel {
         }
     }
 
+    static long communicationTime(String value){
+        if(value==null)return 0;
+        String s=value.trim();
+        if(s.isEmpty())return 0;
+        try{return java.time.Instant.parse(s).toEpochMilli();}catch(Exception ignored){}
+        try{return java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli();}catch(Exception ignored){}
+        java.time.ZoneId zone=java.time.ZoneId.of("Europe/Rome");
+        for(String pattern:new String[]{"dd/MM/uuuu HH:mm:ss","dd/MM/uuuu HH:mm","uuuu-MM-dd HH:mm:ss","uuuu-MM-dd'T'HH:mm:ss","uuuu-MM-dd'T'HH:mm:ss.SSS"}){
+            try{return java.time.LocalDateTime.parse(s,java.time.format.DateTimeFormatter.ofPattern(pattern,Locale.ITALY).withResolverStyle(java.time.format.ResolverStyle.STRICT)).atZone(zone).toInstant().toEpochMilli();}catch(Exception ignored){}
+        }
+        try{return java.time.LocalDate.parse(s).atStartOfDay(zone).toInstant().toEpochMilli();}catch(Exception ignored){}
+        return 0;
+    }
+    static boolean mergeLivePrice(Station s,int fuel,int mode,double price,long stamp,boolean stationDate){
+        if(fuel<0||fuel>=4||mode<0||mode>=2||!(price>=.3&&price<=5)||stamp<=0)return false;
+        long old=s.communicated[fuel][mode];
+        if(old>stamp||(!Double.isNaN(s.price[fuel][mode])&&old==stamp&&stationDate&&!s.stationDate[fuel][mode]))return false;
+        s.price[fuel][mode]=price;s.communicated[fuel][mode]=stamp;s.live[fuel][mode]=true;s.stationDate[fuel][mode]=stationDate;
+        return true;
+    }
+    static int priceMode(Station s,int fuel,int mode){
+        if(fuel<2&&mode!=AUTO&&mode>=0)return mode;
+        return Double.isNaN(s.price[fuel][SELF])||(!Double.isNaN(s.price[fuel][FULL])&&s.price[fuel][FULL]<s.price[fuel][SELF])?FULL:SELF;
+    }
     private static String niceDate(String firstLine) {
         Matcher m = Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2})").matcher(firstLine);
         if (m.find()) return m.group(3) + "/" + m.group(2);

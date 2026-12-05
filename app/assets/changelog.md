@@ -1,7 +1,8 @@
-# Rifornimento 1.43
+# Rifornimento 1.44
 
-- Pull-to-refresh animato: indicatore segue il gesto, icona ruota, feedback aptico e rilascio per scegliere.
-- Pannello di aggiornamento dal basso con animazione, icone e descrizioni; indicatore di attività reale durante i download e la ricerca posizione.
-- Selettori carburante e modalità con lo stesso pannello, senza finestre di sistema.
-- Palette Material You, superfici e componenti condivisi armonizzati in stile Material 3.
-- Home e funzioni di rifornimento mantenute.
+- Fonte Osservaprezzi opzionale per i prezzi comunicati dagli esercenti nella zona, con CSV nazionale di riserva.
+- Attivazione al primo aggiornamento prezzi oppure nelle Impostazioni; invio al portale delle sole coordinate arrotondate.
+- Ricerca in primo piano, cache locale, frequenza limitata e gestione delle risposte non valide.
+- Fonte e data della comunicazione sulla scheda consigliata e sulle alternative; distinzione fra data del prezzo e dell'impianto.
+- Nessuna sostituzione con comunicazioni più vecchie; download CSV senza cache HTTP.
+- Endpoint del portale non garantito: se non disponibile, rimangono i prezzi CSV e quelli salvati.

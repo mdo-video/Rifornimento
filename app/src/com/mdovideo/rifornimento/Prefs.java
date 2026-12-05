@@ -18,6 +18,10 @@ final class Prefs {
         return c.getSharedPreferences("rifornimento", Context.MODE_PRIVATE);
     }
 
+    static boolean livePrices(Context c){return sp(c).getBoolean("live_prices",false);}
+    static boolean liveChoiceMade(Context c){return sp(c).contains("live_prices");}
+    static void setLivePrices(Context c,boolean enabled){sp(c).edit().putBoolean("live_prices",enabled).apply();if(!enabled)LivePrices.clear(c.getFilesDir());}
+
     static int fuel(Context c) {
         return Math.max(0,Math.min(3,sp(c).getInt("fuel", 0)));
     }

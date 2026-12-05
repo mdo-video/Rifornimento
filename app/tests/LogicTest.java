@@ -38,6 +38,12 @@ public class LogicTest {
         check(Fuel.comparisonQuantity(20,2,0,-1,false)==10,"no capacity");
         check(Math.abs(Fuel.dynamicThreshold(20)-.20)<1e-9,"dynamic threshold 20");
         check(Math.abs(Fuel.dynamicThreshold(80)-.80)<1e-9,"dynamic threshold 80");
-        System.out.println("OK history, migration, fuel, automatic comparisons, independent cache and dynamic threshold");
+        Fuel.Station liveStation=new Fuel.Station();long sampleTime=Fuel.communicationTime("04/12/2026 17:55:00");
+        check(sampleTime>0,"CSV communication date");
+        check(sampleTime==Fuel.communicationTime("2026-12-04T16:55:00Z"),"Rome date and UTC");
+        check(Fuel.mergeLivePrice(liveStation,0,Fuel.SELF,1.847,sampleTime,false),"live price applied");
+        check(!Fuel.mergeLivePrice(liveStation,0,Fuel.SELF,1.999,sampleTime-1000,false),"reject older live price");
+        check(Math.abs(liveStation.price[0][Fuel.SELF]-1.847)<1e-9,"keep newest price");
+        System.out.println("OK history, fuel, cache, tank quantities and live price dates");
     }
 }
