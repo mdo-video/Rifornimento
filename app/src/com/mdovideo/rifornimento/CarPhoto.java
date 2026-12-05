@@ -55,8 +55,10 @@ final class CarPhoto {
     if(!image.exists() || !credit.exists()){
      Long miss=misses.get(key); if(miss!=null && System.currentTimeMillis()-miss<3600000) return;
      String year=""; java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:19|20)[0-9]{2}").matcher(details); if(m.find())year=m.group();
-     String model=car.replaceFirst("(?i)\\s+(?:[0-9]+(?:[.,][0-9]+)?\\s*(?:L\\b|[0-9]{2,}\\b)|[0-9]+(?:[.,][0-9]+)?\\s+|Turbo\\b|Hybrid\\b|Electric\\b).*","").trim();
+     String model=Ui.shortVehicle(car).replaceFirst("(?i)\\s+\\d[.,]\\d+\\s*(?:L\\b|\\s|$).*","").trim();
      if(model.isEmpty())model=car;
+     // Preserve numeric model names (208, 500, A3 etc.), never search a brand alone.
+     if(model.split("\\s+").length<2)throw new IOException("Modello non identificabile");
      String generation="";
      if(model.equalsIgnoreCase("Fiat Panda") && !year.isEmpty()){
       int y=Integer.parseInt(year);

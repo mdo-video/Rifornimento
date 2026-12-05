@@ -94,9 +94,21 @@ final class VehicleParameters{
         if(model.isEmpty()||Prefs.consumptionFor(a,fuel)>0){
             Prefs.setFuel(a,fuel);fillMissing(a);FuelWidgets.redraw(a);done.run();return;
         }
-        Ui.askNumber(a,"Consumo "+Fuel.NAMES[fuel],"Stai cambiando l'alimentazione usata per i calcoli dell'auto. Inserisci il consumo specifico; il valore dell'altra alimentazione resta salvato.",unit(fuel)+"/100 km","",50,n->{
-            if(n>0&&n<=50&&same(a,id,model,details,old)){Prefs.setFuel(a,fuel);Prefs.setConsumption(a,n);fillMissing(a);FuelWidgets.redraw(a);done.run();}
-        });
+        final android.app.ProgressDialog progress=new android.app.ProgressDialog(a);
+        progress.setMessage("Verifico il consumo della variante…");progress.setIndeterminate(true);progress.setCancelable(true);
+        final Thread lookup=new Thread(()->{
+            recoverCatalogConsumption(a.getApplicationContext(),id,model,details);
+            boolean cancelled=Thread.currentThread().isInterrupted();
+            a.runOnUiThread(()->{
+                if(a.isFinishing()||a.isDestroyed())return;progress.dismiss();
+                if(cancelled||!same(a,id,model,details,old))return;
+                if(Prefs.consumptionFor(a,fuel)>0){Prefs.setFuel(a,fuel);fillMissing(a);FuelWidgets.redraw(a);done.run();return;}
+                Ui.askNumber(a,"Consumo "+Fuel.NAMES[fuel],"Nessun consumo trovato per la variante e il carburante esatti. Inserisci il valore dichiarato o misurato; l'altro serbatoio resta invariato.",unit(fuel)+"/100 km","",50,n->{
+                    if(n>0&&n<=50&&same(a,id,model,details,old)){Prefs.setFuel(a,fuel);Prefs.setConsumption(a,n);fillMissing(a);FuelWidgets.redraw(a);done.run();}
+                });
+            });
+        },"fuel-consumption-match");
+        progress.setOnCancelListener(d->lookup.interrupt());progress.show();lookup.start();
     }
     private static TankCatalog.Candidate official(Context c){
         TankCatalog.Candidate m=TankCatalog.manufacturerCandidate(Prefs.carModel(c),Prefs.carDetails(c),Prefs.fuel(c));

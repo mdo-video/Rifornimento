@@ -3,6 +3,16 @@ import java.io.*;
 public class TankTest{
     public static void main(String[] args)throws Exception{
         String name="Fiat Panda 0.9L Turbo TwinAir 5MT FWD (85 HP)";
+        String consumptionRows="Fiat\tPanda 1.2\t2012\t2018\t1242\t69\tBenzina\t5.2\t-\t-\n"
+            +"Fiat\tPanda 1.2\t2012\t2018\t1242\t69\tGPL\t7.1\t-\t-\n";
+        String spec="1242 / 2014 · 69 CV";
+        if(VehicleCatalog.exactConsumption(new ByteArrayInputStream(consumptionRows.getBytes("UTF-8")),"Fiat Panda 1.2",spec,0)!=5.2)throw new AssertionError("exact petrol consumption");
+        if(VehicleCatalog.exactConsumption(new ByteArrayInputStream(consumptionRows.getBytes("UTF-8")),"Fiat Panda 1.2",spec,2)!=7.1)throw new AssertionError("exact LPG consumption");
+        if(VehicleCatalog.exactConsumption(new ByteArrayInputStream(consumptionRows.getBytes("UTF-8")),"Fiat Panda 1.2",spec,3)!=0)throw new AssertionError("wrong fuel consumption");
+        if(VehicleCatalog.exactConsumption(new ByteArrayInputStream(consumptionRows.getBytes("UTF-8")),"Fiat Panda 1.2","1242 / 2019 · 69 CV",0)!=0)throw new AssertionError("wrong year");
+        String conflicting=consumptionRows+"Fiat\tPanda 1.2\t2012\t2018\t1242\t69\tBenzina\t6.2\t-\t-\n";
+        if(VehicleCatalog.exactConsumption(new ByteArrayInputStream(conflicting.getBytes("UTF-8")),"Fiat Panda 1.2",spec,0)!=0)throw new AssertionError("ambiguous consumption");
+
         double n=TankCatalog.lookup(new FileInputStream(args[0]),name,2014,2014,875,86,0);
         if(Math.abs(n-37.1)>.01)throw new AssertionError("Panda "+n);
         if(TankCatalog.lookup(new FileInputStream(args[0]),name,2014,2014,875,86,3)!=0)throw new AssertionError("wrong fuel");
