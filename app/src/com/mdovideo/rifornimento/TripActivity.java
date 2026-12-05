@@ -92,7 +92,8 @@ public class TripActivity extends ThemedActivity {
     private void build(){
         Ui.Page page=Ui.page(this,"Viaggio",false);
         page.title.setTextSize(28);page.title.setTypeface(android.graphics.Typeface.create("sans-serif",0));
-        LinearLayout c=page.content;
+        LinearLayout[] panes=Ui.split(page.content,.43f);
+        LinearLayout c=panes[0],plan=panes[1];
         tripForm=Ui.column(this);c.addView(tripForm);
         origin=new EditText(this);origin.setSingleLine(true);origin.setHint("Posizione attuale");
         if(getIntent().getBooleanExtra("widget_trip",false)){origin.setText(FuelWidgets.lastTripOrigin(this));round=FuelWidgets.lastTripRound(this);}
@@ -117,19 +118,19 @@ public class TripActivity extends ThemedActivity {
         mapStatus=Ui.text(this,"",12,Ui.MUTED);mapStatus.setGravity(Gravity.CENTER);mapStatus.setMinHeight(Ui.dp(this,44));mapStatus.setOnClickListener(new View.OnClickListener(){public void onClick(View v){if(!busy)openMaps();}});tripForm.addView(mapStatus);
         editTrip=Ui.button(this,"Modifica viaggio",Ui.TEXT_ONLY);editTrip.setVisibility(View.GONE);c.addView(editTrip);
         editTrip.setOnClickListener(new View.OnClickListener(){public void onClick(View w){tripForm.setVisibility(View.VISIBLE);editTrip.setVisibility(View.GONE);}});
-        status=Ui.text(this,"",13,Ui.MUTED);c.addView(status,Ui.wide(this,12));
-        results=Ui.column(this);c.addView(results,Ui.wide(this,4));
+        status=Ui.text(this,"",13,Ui.MUTED);plan.addView(status,Ui.wide(this,12));
+        results=Ui.column(this);plan.addView(results,Ui.wide(this,4));
         final LinearLayout about=Ui.column(this);about.setVisibility(View.GONE);
-        TextView info=Ui.text(this,"Informazioni e impostazioni avanzate ▾",12,Ui.MUTED);info.setGravity(Gravity.CENTER_VERTICAL);info.setMinHeight(Ui.dp(this,48));info.setOnClickListener(new View.OnClickListener(){public void onClick(View w){about.setVisibility(about.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}});c.addView(info,Ui.wide(this,8));
+        TextView info=Ui.text(this,"Informazioni e impostazioni avanzate ▾",12,Ui.MUTED);info.setGravity(Gravity.CENTER_VERTICAL);info.setMinHeight(Ui.dp(this,48));info.setOnClickListener(new View.OnClickListener(){public void onClick(View w){about.setVisibility(about.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}});plan.addView(info,Ui.wide(this,8));
         routingDetails=Ui.text(this,"",11,Ui.MUTED);about.addView(routingDetails);
         TextView mapsSetup=Ui.text(this,"Gestione mappe integrate",13,Ui.ACCENT);mapsSetup.setMinHeight(Ui.dp(this,44));mapsSetup.setGravity(Gravity.CENTER_VERTICAL);mapsSetup.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)openMaps();}});about.addView(mapsSetup);
         TextView localSetup=Ui.text(this,"BRouter esterno (avanzate)",13,Ui.ACCENT);localSetup.setMinHeight(Ui.dp(this,44));localSetup.setGravity(Gravity.CENTER_VERTICAL);localSetup.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)openBRouter();}});about.addView(localSetup);
         TextView provider=Ui.text(this,"Configura server percorsi",13,Ui.ACCENT);provider.setMinHeight(Ui.dp(this,44));provider.setGravity(Gravity.CENTER_VERTICAL);provider.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)configureRouting();}});about.addView(provider);
-        TextView fix=Ui.text(this,"Correggi la mappa",12,Ui.ACCENT);fix.setMinHeight(Ui.dp(this,44));fix.setGravity(Gravity.CENTER_VERTICAL);fix.setOnClickListener(new View.OnClickListener(){public void onClick(View w){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.openstreetmap.org/")));}catch(Exception ignored){}}});about.addView(fix);c.addView(about);
+        TextView fix=Ui.text(this,"Correggi la mappa",12,Ui.ACCENT);fix.setMinHeight(Ui.dp(this,44));fix.setGravity(Gravity.CENTER_VERTICAL);fix.setOnClickListener(new View.OnClickListener(){public void onClick(View w){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.openstreetmap.org/")));}catch(Exception ignored){}}});about.addView(fix);plan.addView(about);
         // Attribution stays visible even when technical details are collapsed.
-        routingAttribution=Ui.text(this,"",10,Ui.MUTED);c.addView(routingAttribution,Ui.wide(this,2));refreshRoutingLabels();
+        routingAttribution=Ui.text(this,"",10,Ui.MUTED);plan.addView(routingAttribution,Ui.wide(this,2));refreshRoutingLabels();
         calculate.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(busy){cancel();return;}begin();}});
-        LinearLayout nav=Ui.column(this);Ui.navigation(this,nav,3);page.bottom.setVisibility(View.VISIBLE);page.bottom.addView(nav,new LinearLayout.LayoutParams(-1,-2));
+        page.setNavigation(3);
         android.text.TextWatcher invalidate=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){if(!busy){results.removeAllViews();status.setText("");}}public void afterTextChanged(android.text.Editable e){}};origin.addTextChangedListener(invalidate);destination.addTextChangedListener(invalidate);
         c.setFocusableInTouchMode(true);c.requestFocus();
     }
@@ -274,7 +275,7 @@ public class TripActivity extends ThemedActivity {
         sheet.setOnDismissListener(d->{if(token==generation&&!busy&&chosenDestination!=alternative)status.setText("Destinazione originale mantenuta.");});
         ScrollView scroll=new ScrollView(this);scroll.addView(content);sheet.setContentView(scroll);
         Window win=sheet.getWindow();if(win!=null){win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));win.setGravity(Gravity.BOTTOM);win.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams wp=win.getAttributes();wp.dimAmount=.45f;win.setAttributes(wp);win.setWindowAnimations(R.style.SheetMotion);}
-        sheet.show();if(win!=null)win.setLayout(-1,-2);
+        sheet.show();if(win!=null)win.setLayout(Ui.dialogWidth(this),-2);
     }
     private void refreshVehicleLabel(){if(vehicleLabel==null)return;if(tripFuelLabel!=null)tripFuelLabel.setText("Carburante: "+dualLabel()+" ▾");
         int fuel=Prefs.fuel(this),level=Prefs.fillLevel(this),rangeKm=Prefs.rangeKm(this);
@@ -798,7 +799,7 @@ public class TripActivity extends ThemedActivity {
         LinearLayout aciDetails=details(card,"Dettagli rimborso");if(rate>0)aciDetails.addView(Ui.text(this,Fuel.n1(km)+" km × "+TripOptions.format(rate)+" €/km",13,Ui.MUTED));aciDetails.addView(Ui.text(this,"Stima sul percorso base, esclusi pedaggi e parcheggi. Verifica tariffa e km effettivi.",12,Ui.MUTED),Ui.wide(this,4));
         Button button=Ui.button(this,rate>0?"Verifica tariffa":"Trova tariffa ACI",Ui.TEXT_ONLY);button.setOnClickListener(new View.OnClickListener(){public void onClick(View w){TripOptions.aci(TripActivity.this,new Runnable(){public void run(){renderAci(card,km);}});}});aciDetails.addView(button);
     }
-    private void collapseForm(){tripForm.setVisibility(View.GONE);editTrip.setVisibility(View.VISIBLE);((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(destination.getWindowToken(),0);}
+    private void collapseForm(){boolean wide=Ui.wideTablet(this);tripForm.setVisibility(wide?View.VISIBLE:View.GONE);editTrip.setVisibility(wide?View.GONE:View.VISIBLE);((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(destination.getWindowToken(),0);}
     private LinearLayout balance(double initial,double after,double arrival,double km,double cap,int fuel){
         LinearLayout card=Ui.card(this);TextView title=Ui.text(this,"Bilancio carburante",16,Ui.TEXT);title.setTypeface(Ui.medium());card.addView(title);
         String unit=fuel==3?" kg":" L";
@@ -830,6 +831,10 @@ public class TripActivity extends ThemedActivity {
         String way=r==null?(round?end:""):round?(r.candidate.leg==0?stop+"|"+end:end+"|"+stop):stop;
         Uri.Builder builder=Uri.parse("https://www.google.com/maps/dir/").buildUpon().appendQueryParameter("api","1").appendQueryParameter("origin",start).appendQueryParameter("destination",round?start:end).appendQueryParameter("travelmode","driving");if(!way.isEmpty())builder.appendQueryParameter("waypoints",way);Uri uri=builder.build();
         try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception e){Toast.makeText(this,"Mappe non disponibili",Toast.LENGTH_SHORT).show();}
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration configuration){
+        super.onConfigurationChanged(configuration);
+        if(Ui.wideTablet(this)&&tripForm!=null&&editTrip!=null&&editTrip.getVisibility()==View.VISIBLE){tripForm.setVisibility(View.VISIBLE);editTrip.setVisibility(View.GONE);}
     }
     @Override protected void onDestroy(){generation++;if(worker!=null)worker.interrupt();stopLocation();super.onDestroy();}
 }

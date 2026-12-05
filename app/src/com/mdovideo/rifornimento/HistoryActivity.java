@@ -34,7 +34,8 @@ public class HistoryActivity extends ThemedActivity {
     }
     private void build(){
         Ui.Page page=Ui.page(this,"Storico",false);
-        LinearLayout c=page.content;
+        LinearLayout[] panes=Ui.split(page.content,.43f);
+        LinearLayout c=panes[0],records=panes[1];
         c.addView(Ui.text(this,Ui.shortVehicle(Prefs.carModel(this)),13,Ui.MUTED),Ui.wide(this,6));
         List<History.Entry> entries=Prefs.history(this);
         long now=System.currentTimeMillis();
@@ -66,9 +67,9 @@ public class HistoryActivity extends ThemedActivity {
             stats.addView(chart);
         }
         if(known<entries.size())c.addView(Ui.text(this,"I rifornimenti delle versioni precedenti non hanno una data: sono inclusi nel totale, non nelle statistiche mensili.",13,Ui.MUTED),Ui.wide(this,12));
-        c.addView(Ui.label(this,"Rifornimenti registrati"),Ui.wide(this,8));
-        android.widget.Button add=Ui.button(this,"Registra rifornimento",Ui.FILLED);Ui.icon(add,R.drawable.i_add);add.setOnClickListener(v->{String car=Garage.active(this);RefuelEditor.show(this,null,e->{boolean ok=Prefs.recordRefuel(this,car,e);if(ok)build();return ok;});});c.addView(add,Ui.wide(this,6));
-        if(entries.isEmpty())c.addView(Ui.text(this,"Non hai ancora registrato rifornimenti. Usa il pulsante in Home.",14,Ui.MUTED),Ui.wide(this,8));
+        records.addView(Ui.label(this,"Rifornimenti registrati"),Ui.wide(this,8));
+        android.widget.Button add=Ui.button(this,"Registra rifornimento",Ui.FILLED);Ui.icon(add,R.drawable.i_add);add.setOnClickListener(v->{String car=Garage.active(this);RefuelEditor.show(this,null,e->{boolean ok=Prefs.recordRefuel(this,car,e);if(ok)build();return ok;});});records.addView(add,Ui.wide(this,6));
+        if(entries.isEmpty())records.addView(Ui.text(this,"Non hai ancora registrato rifornimenti. Usa il pulsante in Home.",14,Ui.MUTED),Ui.wide(this,8));
         SimpleDateFormat fmt=new SimpleDateFormat("dd MMM yyyy · HH:mm",Locale.ITALY);
         for(int i=entries.size()-1;i>=Math.max(0,entries.size()-shown);i--){
             final int index=i;History.Entry e=entries.get(i);LinearLayout row=Ui.row(this);row.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));row.setBackgroundColor(Ui.SURFACE);
@@ -79,9 +80,9 @@ public class HistoryActivity extends ThemedActivity {
             row.addView(left,new LinearLayout.LayoutParams(0,-2,1));
             TextView price=Ui.text(this,Fuel.e2(e.euros)+" €",18,Ui.TEXT);price.setTypeface(Ui.medium());row.addView(price);
             row.setFocusable(true);Ui.clickable(row);row.setOnClickListener(v->showEntry(index,e));
-            Ui.rule(c,0);c.addView(row,Ui.wide(this,0));
+            Ui.rule(records,0);records.addView(row,Ui.wide(this,0));
         }
-        if(entries.size()>shown){android.widget.Button more=Ui.button(this,"Mostra altri",Ui.OUTLINED);more.setOnClickListener(new View.OnClickListener(){public void onClick(View v){shown+=30;build();}});c.addView(more,Ui.wide(this,8));}
-        LinearLayout bottom=Ui.column(this);Ui.navigation(this,bottom,1);page.bottom.setVisibility(View.VISIBLE);page.bottom.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
+        if(entries.size()>shown){android.widget.Button more=Ui.button(this,"Mostra altri",Ui.OUTLINED);more.setOnClickListener(new View.OnClickListener(){public void onClick(View v){shown+=30;build();}});records.addView(more,Ui.wide(this,8));}
+        page.setNavigation(1);
     }
 }

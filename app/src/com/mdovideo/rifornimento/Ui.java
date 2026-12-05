@@ -94,12 +94,71 @@ final class Ui {
 
     // ---------- Struttura di pagina ----------
 
+    static boolean wideTablet(Context c){
+        android.content.res.Configuration cfg=c.getResources().getConfiguration();
+        return ActionGeometry.tabletLandscape(cfg.smallestScreenWidthDp,cfg.screenWidthDp,cfg.screenHeightDp,cfg.fontScale);
+    }
+    static int dialogWidth(Context c){
+        int width=c.getResources().getConfiguration().screenWidthDp;
+        return width>=600?dp(c,Math.min(560,width-32)):-1;
+    }
+    // Both panes are present in compact and expanded modes, so reflow never
+    // reparents interactive form controls or discards entered data.
+    static LinearLayout[] split(LinearLayout parent,float leftWeight){
+        AdaptiveSplit split=new AdaptiveSplit(parent.getContext(),leftWeight);
+        parent.addView(split,wide(parent.getContext(),0));
+        return new LinearLayout[]{split.first,split.second};
+    }
+    private static final class AdaptiveSplit extends LinearLayout{
+        final LinearLayout first,second;
+        final float leftWeight;
+        private boolean horizontal;
+        AdaptiveSplit(Context c,float leftWeight){
+            super(c);this.leftWeight=leftWeight;first=column(c);second=column(c);
+            setGravity(Gravity.TOP);addView(first);addView(second);arrange(false);
+        }
+        private void arrange(boolean side){
+            horizontal=side;setOrientation(side?HORIZONTAL:VERTICAL);
+            first.setLayoutParams(new LayoutParams(side?0:-1,-2,side?leftWeight:0));
+            LayoutParams right=new LayoutParams(side?0:-1,-2,side?1-leftWeight:0);
+            if(side)right.setMarginStart(dp(getContext(),20));
+            second.setLayoutParams(right);
+        }
+        @Override protected void onMeasure(int widthSpec,int heightSpec){
+            boolean side=wideTablet(getContext())&&View.MeasureSpec.getSize(widthSpec)>=dp(getContext(),620);
+            if(side!=horizontal)arrange(side);
+            super.onMeasure(widthSpec,heightSpec);
+        }
+    }
+    private static final class AdaptiveScroll extends ScrollView{
+        AdaptiveScroll(Context c){super(c);}
+        @Override protected void onMeasure(int widthSpec,int heightSpec){
+            int width=View.MeasureSpec.getSize(widthSpec);
+            int cap=dp(getContext(),ActionGeometry.contentWidth(2000,wideTablet(getContext())));
+            int inset=Math.max(0,(width-cap)/2);
+            if(getPaddingLeft()!=inset||getPaddingRight()!=inset)setPadding(inset,0,inset,0);
+            super.onMeasure(widthSpec,heightSpec);
+        }
+    }
+
     static final class Page {
         FrameLayout root;
         LinearLayout bar;
         TextView title;
         LinearLayout content;
-        LinearLayout bottom;
+        LinearLayout bottom,railHost;
+        Activity activity;
+        int selected=-1;
+        boolean rail;
+
+        void setNavigation(int tab){selected=tab;reflowNavigation();}
+        void reflow(){if(selected>=0&&rail!=wideTablet(activity))reflowNavigation();root.requestLayout();}
+        private void reflowNavigation(){
+            rail=wideTablet(activity);railHost.removeAllViews();bottom.removeAllViews();
+            railHost.setVisibility(rail?View.VISIBLE:View.GONE);bottom.setVisibility(rail?View.GONE:View.VISIBLE);
+            LinearLayout holder=column(activity);navigation(activity,holder,selected,rail);
+            (rail?railHost:bottom).addView(holder,new LinearLayout.LayoutParams(-1,-2));
+        }
 
         ImageButton action(int icon, String description, View.OnClickListener l) {
             ImageButton b = iconButton(bar.getContext(), icon, description, MUTED);
@@ -117,10 +176,16 @@ final class Ui {
         View decor=a.getWindow().getDecorView();int flags=decor.getSystemUiVisibility();int bars=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(android.os.Build.VERSION.SDK_INT>=26?0x10:0);decor.setSystemUiVisibility(light?flags|bars:flags&~bars);
         if(light&&android.os.Build.VERSION.SDK_INT<26)a.getWindow().setNavigationBarColor(Color.BLACK);
         Page p = new Page();
+        p.activity=a;
         p.root = new FrameLayout(a);
         p.root.setBackgroundColor(SURFACE);
+        LinearLayout shell=row(a);shell.setGravity(Gravity.TOP);
+        p.root.addView(shell,new FrameLayout.LayoutParams(-1,-1));
+        p.railHost=column(a);p.railHost.setVisibility(View.GONE);
+        p.railHost.setPadding(dp(a,8),dp(a,12),dp(a,8),dp(a,12));
+        shell.addView(p.railHost,new LinearLayout.LayoutParams(dp(a,a.getResources().getConfiguration().fontScale>1.3f?136:112),-1));
         LinearLayout column = column(a);
-        p.root.addView(column, new FrameLayout.LayoutParams(-1, -1));
+        shell.addView(column,new LinearLayout.LayoutParams(0,-1,1));
 
         p.bar = row(a);
         p.bar.setPadding(dp(a, 4), dp(a, 2), dp(a, 4), dp(a, 2));
@@ -142,7 +207,7 @@ final class Ui {
         p.bar.addView(p.title, new LinearLayout.LayoutParams(0, -2, 1));
         column.addView(p.bar, new LinearLayout.LayoutParams(-1, -2));
 
-        ScrollView scroll = new ScrollView(a);
+        ScrollView scroll = new AdaptiveScroll(a);
         p.content = column(a);
         p.content.setPadding(dp(a, 16), dp(a, 8), dp(a, 16), dp(a, 20));
         scroll.setClipToPadding(false);
@@ -157,14 +222,16 @@ final class Ui {
         column.addView(p.bottom, new LinearLayout.LayoutParams(-1, -2));
 
         a.setContentView(p.root);
+        if(a instanceof ThemedActivity)((ThemedActivity)a).layoutPage=p;
         return p;
     }
 
-    static void navigation(final Activity a, LinearLayout parent, int selected) {
+    static void navigation(final Activity a, LinearLayout parent, int selected) {navigation(a,parent,selected,false);}
+    private static void navigation(final Activity a, LinearLayout parent, int selected,boolean rail) {
         LinearLayout panel=column(a);
         GradientDrawable shell=shape(a,SURFACE,20);shell.setStroke(dp(a,1),OUTLINE_VARIANT);panel.setBackground(shell);
-        panel.setPadding(dp(a,10),dp(a,6),dp(a,10),dp(a,8));
-        LinearLayout nav=row(a);nav.setGravity(Gravity.CENTER);
+        panel.setPadding(dp(a,rail?4:10),dp(a,rail?12:6),dp(a,rail?4:10),dp(a,rail?12:8));
+        LinearLayout nav=rail?column(a):row(a);nav.setGravity(Gravity.CENTER);
         panel.addView(nav,new LinearLayout.LayoutParams(-1,-2));
         a.getWindow().setNavigationBarColor(light&&android.os.Build.VERSION.SDK_INT<26?Color.BLACK:SURFACE);
         String[] names={"Home","Viaggio","Storico","Impostazioni"};
@@ -174,7 +241,7 @@ final class Ui {
             final int dest=i;
             LinearLayout item=column(a);
             item.setGravity(Gravity.CENTER);
-            item.setMinimumHeight(dp(a,68));
+            item.setMinimumHeight(dp(a,rail?76:68));
             item.setPadding(0,dp(a,3),0,dp(a,3));
             ImageView image=new ImageView(a);
             image.setImageResource(icons[i]);
@@ -182,7 +249,7 @@ final class Ui {
             image.setScaleType(ImageView.ScaleType.CENTER);
             if(i==tab)image.setBackground(shape(a,NAV_ACTIVE,22));
             item.addView(image,new LinearLayout.LayoutParams(dp(a,44),dp(a,44)));
-            TextView label=text(a,names[i],13,MUTED);label.setPadding(0,dp(a,4),0,0);
+            TextView label=text(a,names[i],13,rail&&i==tab?ACCENT:MUTED);label.setPadding(0,dp(a,4),0,0);
             label.setMaxLines(2);label.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
             label.setGravity(Gravity.CENTER);
             item.addView(label,new LinearLayout.LayoutParams(-1,-2));
@@ -198,7 +265,7 @@ final class Ui {
                 a.startActivity(intent);
                 if(!(a instanceof MainActivity))a.finish();
             }});
-            nav.addView(item,new LinearLayout.LayoutParams(0,-2,1));
+            LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(rail?-1:0,-2,rail?0:1);if(rail&&i>0)navLp.topMargin=dp(a,8);nav.addView(item,navLp);
         }
         parent.addView(panel,new LinearLayout.LayoutParams(-1,-2));
     }
@@ -520,7 +587,7 @@ final class Ui {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout outer=column(a);
         GradientDrawable surface=shape(a,CONTAINER_HIGH,0);
-        float r=dp(a,28);surface.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});
+        float r=dp(a,28);float lower=wideTablet(a)?r:0;surface.setCornerRadii(new float[]{r,r,r,r,lower,lower,lower,lower});
         outer.setBackground(surface);
         outer.setPadding(dp(a,16),dp(a,12),dp(a,16),dp(a,16));
         View handle=new View(a);handle.setBackground(shape(a,OUTLINE,4));
@@ -554,8 +621,8 @@ final class Ui {
         Button cancel=button(a,"Annulla",TEXT_ONLY);cancel.setOnClickListener(new View.OnClickListener(){public void onClick(View v){d.dismiss();}});outer.addView(cancel,wide(a,8));
         d.setContentView(outer);d.setCanceledOnTouchOutside(true);
         Window win=d.getWindow();
-        if(win!=null){win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));win.setGravity(Gravity.BOTTOM);win.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams p=win.getAttributes();p.dimAmount=.45f;win.setAttributes(p);win.setWindowAnimations(R.style.SheetMotion);}
-        d.show();if(win!=null)win.setLayout(-1,-2);return d;
+        if(win!=null){win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));win.setGravity(wideTablet(a)?Gravity.CENTER:Gravity.BOTTOM);win.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams p=win.getAttributes();p.dimAmount=.45f;win.setAttributes(p);win.setWindowAnimations(R.style.SheetMotion);}
+        d.show();if(win!=null)win.setLayout(dialogWidth(a),-2);return d;
     }
 
     static void askNumber(final Activity a, String title, String message, String label, String current,

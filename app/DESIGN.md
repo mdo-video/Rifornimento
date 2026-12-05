@@ -22,3 +22,6 @@ Ui.button: testo centrato 14 sp, altezza minima 48 dp, padding orizzontale 12 dp
 
 ## Revisione trasversale 1.71.5
 Margini pagina 16 dp, testo pulsanti 15 sp, stato disabilitato con superficie/contorno neutri. Mappe offline e backup adottano hero riepilogativa, CTA principale e informazioni tecniche separate; azioni secondarie in coppia adattiva quando opportuno. Garage e aggiornamenti raggruppano le informazioni correlate in superfici neutre. Il footer e le palette semantiche restano invariati. Nuovi vettori download/import, conformi allo standard 24 dp/2 dp. Verifica visiva su Android ancora richiesta.
+
+## Tablet adattivo 1.72
+Usare dp della finestra, non risoluzione fisica. Modalità espansa se smallestScreenWidthDp >=600, larghezza >=840 e superiore all'altezza; con font oltre 1.3 serve almeno 1000 dp. Ui.Page sposta la navigazione a sinistra e limita il contenuto a 1200 dp; Ui.split dispone i pannelli in verticale nelle finestre compatte (max 720 dp), in orizzontale quando il contenuto misura almeno 620 dp. I controlli restano nelle stesse viste durante il ridimensionamento. Il viaggio mantiene il form accanto ai risultati in modalità espansa. Non forzare l'orientamento del dispositivo; rispetto di multi-window e preferenza utente. Test host dei breakpoint, verifica UI su tablet, telefoni e font grandi ancora necessaria.

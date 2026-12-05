@@ -31,7 +31,8 @@ public class GarageActivity extends ThemedActivity {
             button(c,"Configura auto",Ui.FILLED,()->manage());return;
         }
         VehicleParameters.fillMissing(this);
-        c.addView(Ui.text(this,Garage.ids(this).size()+" auto · "+Garage.slots(this)+" posti",13,Ui.MUTED));
+        LinearLayout[] panes=Ui.split(c,.47f);LinearLayout left=panes[0],right=panes[1];
+        left.addView(Ui.text(this,Garage.ids(this).size()+" auto · "+Garage.slots(this)+" posti",13,Ui.MUTED));
         LinearLayout active=Ui.hero(this);active.addView(Ui.text(this,"Auto attiva",13,Ui.MUTED));
         active.addView(Ui.heading(this,Ui.shortVehicle(Prefs.carModel(this)),24),Ui.wide(this,4));
         active.addView(Ui.text(this,Prefs.carDetails(this)+" · "+Prefs.factoryFuelLabel(this),13,Ui.MUTED));
@@ -51,24 +52,24 @@ public class GarageActivity extends ThemedActivity {
         }
         double aci=TripOptions.rate(this);
         active.addView(Ui.text(this,aci>0?"ACI veicolo · "+TripOptions.format(aci)+" €/km · "+TripOptions.source(this):"ACI veicolo · da configurare",13,Ui.MUTED),Ui.wide(this,6));
-        button(active,"Dati automobile",Ui.TEXT_ONLY,()->VehicleParameters.review(this,()->build(),()->build()));c.addView(active,Ui.wide(this,8));
-        Ui.section(c,"Chilometraggio");LinearLayout odo=Ui.card(this);
+        button(active,"Dati automobile",Ui.TEXT_ONLY,()->VehicleParameters.review(this,()->build(),()->build()));left.addView(active,Ui.wide(this,8));
+        Ui.section(right,"Chilometraggio");LinearLayout odo=Ui.card(this);
         int km=VehicleCare.odometer(this,id);odo.addView(Ui.text(this,km>=0?String.format(Locale.ITALY,"%,d km",km):"Non registrato",25,Ui.ACCENT),Ui.wide(this,5));
-        button(odo,"Aggiorna chilometraggio",Ui.OUTLINED,()->record(id));if(km>=0)button(odo,"Registro chilometraggio",Ui.TEXT_ONLY,()->readings(id));c.addView(odo,Ui.wide(this,8));
+        button(odo,"Aggiorna chilometraggio",Ui.OUTLINED,()->record(id));if(km>=0)button(odo,"Registro chilometraggio",Ui.TEXT_ONLY,()->readings(id));right.addView(odo,Ui.wide(this,8));
         List<History.Entry> entries=Prefs.history(this);double month=History.month(entries,System.currentTimeMillis(),0);
-        Ui.section(c,"Spese carburante");LinearLayout expenses=Ui.card(this);expenses.addView(Ui.text(this,"Questo mese",13,Ui.MUTED));expenses.addView(Ui.text(this,Fuel.e2(month)+" €",23,Ui.TEXT),Ui.wide(this,4));
+        Ui.section(right,"Spese carburante");LinearLayout expenses=Ui.card(this);expenses.addView(Ui.text(this,"Questo mese",13,Ui.MUTED));expenses.addView(Ui.text(this,Fuel.e2(month)+" €",23,Ui.TEXT),Ui.wide(this,4));
         expenses.addView(Ui.text(this,entries.size()+" rifornimenti registrati · solo importi con data nel mese",12,Ui.MUTED));
-        button(expenses,"Apri storico",Ui.TEXT_ONLY,()->startActivity(new Intent(this,HistoryActivity.class)));c.addView(expenses,Ui.wide(this,8));
-        Ui.section(c,"Scadenze");LinearLayout due=Ui.card(this);due.addView(Ui.text(this,"Date inserite da te · nessuna notifica automatica",12,Ui.MUTED));
+        button(expenses,"Apri storico",Ui.TEXT_ONLY,()->startActivity(new Intent(this,HistoryActivity.class)));right.addView(expenses,Ui.wide(this,8));
+        Ui.section(right,"Scadenze");LinearLayout due=Ui.card(this);due.addView(Ui.text(this,"Date inserite da te · nessuna notifica automatica",12,Ui.MUTED));
         for(int j=0;j<VehicleCare.DUE.length;j++){final int index=j;String d=VehicleCare.due(this,id,VehicleCare.DUE[j]);row(due,R.drawable.i_history,VehicleCare.LABELS[j],dueText(d),()->date(id,index));}
-        c.addView(due,Ui.wide(this,8));
-        Ui.section(c,"Le tue automobili");
+        right.addView(due,Ui.wide(this,8));
+        Ui.section(right,"Le tue automobili");
         for(final String vehicle:Garage.ids(this)){
-            row(c,R.drawable.i_car,Garage.title(this,vehicle)+(vehicle.equals(id)?" · Attiva":""),Garage.detail(this,vehicle),vehicle.equals(id)?null:()->{
+            row(right,R.drawable.i_car,Garage.title(this,vehicle)+(vehicle.equals(id)?" · Attiva":""),Garage.detail(this,vehicle),vehicle.equals(id)?null:()->{
                 if(Garage.select(this,vehicle)){VehicleParameters.fillMissing(this);build();}else error("Cambio auto non riuscito");
             });
         }
-        button(c,"Gestisci garage",Ui.OUTLINED,()->manage());
+        button(right,"Gestisci garage",Ui.OUTLINED,()->manage());
     }
     private String dueText(String raw){
         if(raw.isEmpty())return "Imposta la data";

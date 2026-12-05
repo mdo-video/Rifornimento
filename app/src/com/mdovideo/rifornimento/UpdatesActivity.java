@@ -34,7 +34,7 @@ public class UpdatesActivity extends ThemedActivity {
     @Override protected void onPause(){active=false;ui.removeCallbacks(tick);super.onPause();}
     private void build(){
         Ui.Page page=Ui.page(this,"Aggiornamenti",true);
-        LinearLayout col=page.content;
+        LinearLayout[] panes=Ui.split(page.content,.45f);LinearLayout col=panes[0],notesPane=panes[1];
         LinearLayout card=Ui.hero(this);
         
         ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.i_update);icon.setColorFilter(Ui.ACCENT);
@@ -60,30 +60,30 @@ public class UpdatesActivity extends ThemedActivity {
             String notes=UpdateJob.prefs(this).getString("ready_notes","");
             String tag=UpdateJob.prefs(this).getString("ready_version","");
             if(!notes.trim().isEmpty()&&!Updater.newer(tag,version)&&!Updater.newer(version,tag)){
-                col.addView(Ui.label(this,"Note della versione"),Ui.wide(this,8));
-                addNotes(col,notes);
+                notesPane.addView(Ui.label(this,"Note della versione"),Ui.wide(this,8));
+                addNotes(notesPane,notes);
             }
         }
-        if(pending&&!available.notes.trim().isEmpty()){col.addView(Ui.label(this,"Note della nuova versione"),Ui.wide(this,8));addNotes(col,available.notes);}
+        if(pending&&!available.notes.trim().isEmpty()){notesPane.addView(Ui.label(this,"Note della nuova versione"),Ui.wide(this,8));addNotes(notesPane,available.notes);}
         if(!ready&&!pending){
-            col.addView(Ui.label(this,"Novità della versione installata"),Ui.wide(this,8));
+            notesPane.addView(Ui.label(this,"Novità della versione installata"),Ui.wide(this,8));
             try{
                 java.io.InputStream in=getAssets().open("changelog.md");
                 java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
                 try{byte[] buf=new byte[2048];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}finally{in.close();}
-                addNotes(col,out.toString("UTF-8"));
-            }catch(java.io.IOException e){col.addView(Ui.text(this,"Consulta le note su GitHub.",13,Ui.MUTED));}
+                addNotes(notesPane,out.toString("UTF-8"));
+            }catch(java.io.IOException e){notesPane.addView(Ui.text(this,"Consulta le note su GitHub.",13,Ui.MUTED));}
         }
-        Ui.section(col,"Aggiornamenti automatici");LinearLayout autoCard=Ui.card(this);
+        Ui.section(notesPane,"Aggiornamenti automatici");LinearLayout autoCard=Ui.card(this);
         autoCard.addView(Ui.text(this,"L’app cerca nuove versioni anche in background e avvisa appena ne rileva una, prima del download. Android può ritardare il controllo periodico. L’installazione resta una tua scelta.",14,Ui.MUTED),Ui.wide(this,4));
         UpdateJob.ensureChannel(this);UpdateJob.schedule(this);
         long last=UpdateJob.prefs(this).getLong("last_success",0);
         autoCard.addView(Ui.text(this,"Notifiche: "+(UpdateJob.allowed(this)?"attive":"disattivate")+" · ultimo controllo riuscito: "+(last>0?new java.text.SimpleDateFormat("dd/MM HH:mm",java.util.Locale.ITALY).format(new java.util.Date(last)):"non ancora registrato"),12,Ui.MUTED),Ui.wide(this,6));
         Button notification=Ui.button(this,"Impostazioni notifiche",Ui.OUTLINED);
-        notification.setOnClickListener(new View.OnClickListener(){public void onClick(View w){try{Intent intent=new Intent("android.settings.APP_NOTIFICATION_SETTINGS");intent.putExtra("android.provider.extra.APP_PACKAGE",getPackageName());startActivity(intent);}catch(Exception e){startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}}});Ui.icon(notification,R.drawable.i_settings);autoCard.addView(notification,Ui.wide(this,8));col.addView(autoCard);
+        notification.setOnClickListener(new View.OnClickListener(){public void onClick(View w){try{Intent intent=new Intent("android.settings.APP_NOTIFICATION_SETTINGS");intent.putExtra("android.provider.extra.APP_PACKAGE",getPackageName());startActivity(intent);}catch(Exception e){startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}}});Ui.icon(notification,R.drawable.i_settings);autoCard.addView(notification,Ui.wide(this,8));notesPane.addView(autoCard);
         Button details=Ui.button(this,"Tutte le versioni su GitHub",Ui.TEXT_ONLY);
-        details.setOnClickListener(new View.OnClickListener(){public void onClick(View v){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/"+Updater.REPO+"/releases")));}catch(Exception ignored){}}});col.addView(details,Ui.wide(this,6));
-        if(!message.isEmpty()&&ready)col.addView(Ui.text(this,message,13,Ui.MUTED),Ui.wide(this,4));
+        details.setOnClickListener(new View.OnClickListener(){public void onClick(View v){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/"+Updater.REPO+"/releases")));}catch(Exception ignored){}}});notesPane.addView(details,Ui.wide(this,6));
+        if(!message.isEmpty()&&ready)notesPane.addView(Ui.text(this,message,13,Ui.MUTED),Ui.wide(this,4));
     }
     private void addNotes(LinearLayout col,String notes){
         LinearLayout box=Ui.card(this);

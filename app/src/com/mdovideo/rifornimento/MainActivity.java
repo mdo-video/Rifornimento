@@ -747,7 +747,8 @@ public class MainActivity extends ThemedActivity {
         installPullIndicator(page);
         if (oldScroll > 0) scroll.post(new Runnable(){public void run(){if(dashboardScroll == scroll) scroll.scrollTo(0,oldScroll);}});
         if(!comparisonPage){renderDashboard(page);return;}
-        LinearLayout col=page.content;
+        LinearLayout[] panes=Ui.split(page.content,.42f);
+        LinearLayout col=panes[0],resultPane=panes[1];
         final int fuel=Math.max(0,Math.min(Fuel.NAMES.length-1,Prefs.fuel(this))),mode=Prefs.mode(this);
         col.addView(Ui.text(this,Ui.shortVehicle(Prefs.carModel(this)),14,Ui.MUTED),Ui.wide(this,4));
         addRefreshStatus(col);
@@ -839,13 +840,14 @@ public class MainActivity extends ThemedActivity {
             limit.setMinHeight(Ui.dp(this,32));limit.setGravity(Gravity.CENTER_VERTICAL);limit.setOnClickListener(new View.OnClickListener(){public void onClick(View w){budgetDialog();}});col.addView(limit,Ui.wide(this,2));
         }
         if(lastPosition!=null)FuelWidgets.snapshot(this,data,lastPosition,litres,cons,isFullTank());
-        if(litres>.001)addResults(col,fuel,mode,litres,cons);
-        else col.addView(Ui.text(this,"Serbatoio pieno secondo il livello indicato. Modifica il livello per confrontare i distributori.",14,Ui.MUTED),Ui.wide(this,8));
+        if(litres>.001)addResults(resultPane,fuel,mode,litres,cons);
+        else resultPane.addView(Ui.text(this,"Serbatoio pieno secondo il livello indicato. Modifica il livello per confrontare i distributori.",14,Ui.MUTED),Ui.wide(this,8));
         addRefuelButton(page);
     }
 
     private void renderDashboard(Ui.Page page){
-        LinearLayout col=page.content;
+        LinearLayout[] panes=Ui.split(page.content,.46f);
+        LinearLayout col=panes[0],right=panes[1];
         final int fuel=Prefs.fuel(this),mode=Prefs.mode(this);boolean dual=Prefs.supportedFuels(this).length==2;
         String car=Prefs.carModel(this),details=Prefs.carDetails(this);
         LinearLayout hero=Ui.hero(this);
@@ -872,32 +874,32 @@ public class MainActivity extends ThemedActivity {
         col.addView(hero,Ui.wide(this,4));
         Button log=Ui.button(this,"Registra rifornimento",Ui.FILLED);Ui.icon(log,R.drawable.i_fuel);log.setOnClickListener(v->recordRefuel());
         Button trip=Ui.button(this,"Pianifica viaggio",Ui.OUTLINED);Ui.icon(trip,R.drawable.i_route);trip.setOnClickListener(v->{Intent intent=new Intent(this,TripActivity.class);attachTripLocation(intent);startActivity(intent);});col.addView(Ui.actionPair(this,log,trip),Ui.wide(this,12));
-        Ui.section(col,"Dove rifornirti");
+        Ui.section(right,"Dove rifornirti");
         double budget=Prefs.budget(this);String basis=isFullTank()?"Pieno":Fuel.e2(budget)+" € di budget";
-        LinearLayout scope=Ui.row(this);scope.addView(Ui.text(this,Fuel.NAMES[fuel]+" · "+basis,14,Ui.MUTED),new LinearLayout.LayoutParams(0,-2,1));Button edit=Ui.button(this,"Modifica",Ui.TEXT_ONLY);edit.setOnClickListener(v->openComparison());scope.addView(edit,new LinearLayout.LayoutParams(-2,-2));col.addView(scope);
+        LinearLayout scope=Ui.row(this);scope.addView(Ui.text(this,Fuel.NAMES[fuel]+" · "+basis,14,Ui.MUTED),new LinearLayout.LayoutParams(0,-2,1));Button edit=Ui.button(this,"Modifica",Ui.TEXT_ONLY);edit.setOnClickListener(v->openComparison());scope.addView(edit,new LinearLayout.LayoutParams(-2,-2));right.addView(scope);
         if(data==null){
-            col.addView(Ui.text(this,loading||locating||pricesRefreshing?"Ricerca distributori in corso…":"Prezzi o posizione non disponibili.",14,Ui.MUTED),Ui.wide(this,8));
-            Button retry=Ui.button(this,denied?"Apri impostazioni app":"Aggiorna dati",Ui.OUTLINED);retry.setOnClickListener(v->{if(denied)startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));else if(latestFix==null)start(true);else refreshPrices(true);});col.addView(retry,Ui.wide(this,8));
+            right.addView(Ui.text(this,loading||locating||pricesRefreshing?"Ricerca distributori in corso…":"Prezzi o posizione non disponibili.",14,Ui.MUTED),Ui.wide(this,8));
+            Button retry=Ui.button(this,denied?"Apri impostazioni app":"Aggiorna dati",Ui.OUTLINED);retry.setOnClickListener(v->{if(denied)startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));else if(latestFix==null)start(true);else refreshPrices(true);});right.addView(retry,Ui.wide(this,8));
         }else{
             double ref=Fuel.referencePrice(data,fuel),qty=Fuel.comparisonQuantity(budget,ref,Prefs.tankCapacity(this),Prefs.fillLevel(this),isFullTank()),cons=Prefs.consumption(this);
             if(cons>0&&lastPosition!=null)FuelWidgets.snapshot(this,data,lastPosition,qty,cons,isFullTank());
-            if(!(cons>0))col.addView(Ui.text(this,"Completa i consumi dell'auto per confrontare i distributori.",14,Ui.MUTED),Ui.wide(this,8));
-            else if(qty<=.001)col.addView(Ui.text(this,"Il serbatoio risulta pieno. Aggiorna il livello per cercare un rifornimento.",14,Ui.MUTED),Ui.wide(this,8));
+            if(!(cons>0))right.addView(Ui.text(this,"Completa i consumi dell'auto per confrontare i distributori.",14,Ui.MUTED),Ui.wide(this,8));
+            else if(qty<=.001)right.addView(Ui.text(this,"Il serbatoio risulta pieno. Aggiorna il livello per cercare un rifornimento.",14,Ui.MUTED),Ui.wide(this,8));
             else{
                 List<Fuel.Option> opts=Prefs.homeOptions(this,data,fuel,mode,qty,cons);
-                if(opts.isEmpty())col.addView(Ui.text(this,dual?"Nessun distributore raggiungibile con i dati disponibili. Verifica i livelli dei serbatoi.":"Nessun distributore con prezzo disponibile nella zona.",14,Ui.MUTED),Ui.wide(this,8));
+                if(opts.isEmpty())right.addView(Ui.text(this,dual?"Nessun distributore raggiungibile con i dati disponibili. Verifica i livelli dei serbatoi.":"Nessun distributore con prezzo disponibile nella zona.",14,Ui.MUTED),Ui.wide(this,8));
                 else{
                     Fuel.Option near=opts.get(0),best=Fuel.recommended(opts,Prefs.dynamicSaving(this)?Fuel.dynamicThreshold(qty*ref):Prefs.manualSaving(this));
-                    col.addView(dashboardStation(best,near,fuel,qty),Ui.wide(this,4));
+                    right.addView(dashboardStation(best,near,fuel,qty),Ui.wide(this,4));
                 }
             }
         }
-        Button compare=Ui.button(this,"Confronta tutti i distributori",Ui.OUTLINED);compare.setOnClickListener(v->openComparison());col.addView(compare,Ui.wide(this,10));
-        addRefreshStatus(col);
-        Updater.Info available=UpdateJob.available(this);if(available!=null)update=available;if(update!=null&&!Updater.newer(update.version,Updater.installed(this)))update=null;if(update!=null)col.addView(updateCard(),Ui.wide(this,12));
-        Ui.section(col,"Le tue spese");
+        Button compare=Ui.button(this,"Confronta tutti i distributori",Ui.OUTLINED);compare.setOnClickListener(v->openComparison());right.addView(compare,Ui.wide(this,10));
+        addRefreshStatus(right);
+        Updater.Info available=UpdateJob.available(this);if(available!=null)update=available;if(update!=null&&!Updater.newer(update.version,Updater.installed(this)))update=null;if(update!=null)right.addView(updateCard(),Ui.wide(this,12));
+        Ui.section(right,"Le tue spese");
         List<History.Entry> entries=Prefs.history(this);double month=History.month(entries,System.currentTimeMillis(),0);
-        LinearLayout expenses=Ui.row(this);LinearLayout amount=Ui.column(this);amount.addView(Ui.heading(this,Fuel.e2(month)+" €",24));amount.addView(Ui.text(this,"Rifornimenti di questo mese",13,Ui.MUTED),Ui.wide(this,3));expenses.addView(amount,new LinearLayout.LayoutParams(0,-2,1));Button history=Ui.button(this,"Storico",Ui.TEXT_ONLY);history.setOnClickListener(v->startActivity(new Intent(this,HistoryActivity.class)));expenses.addView(history,new LinearLayout.LayoutParams(-2,-2));col.addView(expenses,Ui.wide(this,6));
+        LinearLayout expenses=Ui.row(this);LinearLayout amount=Ui.column(this);amount.addView(Ui.heading(this,Fuel.e2(month)+" €",24));amount.addView(Ui.text(this,"Rifornimenti di questo mese",13,Ui.MUTED),Ui.wide(this,3));expenses.addView(amount,new LinearLayout.LayoutParams(0,-2,1));Button history=Ui.button(this,"Storico",Ui.TEXT_ONLY);history.setOnClickListener(v->startActivity(new Intent(this,HistoryActivity.class)));expenses.addView(history,new LinearLayout.LayoutParams(-2,-2));right.addView(expenses,Ui.wide(this,6));
         addRefuelButton(page);
     }
     private String readableAddress(String address){return address==null||address.trim().isEmpty()||address.trim().equalsIgnoreCase("null")?"":address.trim();}
@@ -1532,10 +1534,7 @@ public class MainActivity extends ThemedActivity {
     }
 
     private void addRefuelButton(Ui.Page page) {
-        page.bottom.setVisibility(View.VISIBLE);
-        LinearLayout bottom=Ui.column(this);
-        Ui.navigation(this,bottom,0);
-        page.bottom.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
+        page.setNavigation(0);
     }
 
     // ---------- Primo avvio ----------

@@ -1,6 +1,6 @@
-# Rifornimento 1.71.5 — coerenza grafica
+# Rifornimento 1.72 — modalità tablet adattiva
 
-- Mappe offline: riepilogo di numero, spazio occupato e spazio libero; download primario, azioni secondarie affiancate, quadranti espandibili con dimensioni, eliminazione separata e informazioni tecniche in fondo.
-- Backup, aggiornamenti, garage, storico, impostazioni e viaggio: superfici, azioni e margini uniformati tramite Ui; pulsanti 15 sp, stati disabilitati visibili, icone condivise.
-- Temi chiaro/scuro/automatico e footer preservati. Nessun cambio al motore di routing o ai dati salvati.
-- Da verificare sul dispositivo: tutti gli stati, font grandi e temi.
+- Tablet in orizzontale: navigazione laterale, pannelli a due colonne, larghezza contenuti limitata, selettori compatti.
+- Home, distributori, viaggio, storico, impostazioni, garage, mappe, backup e aggiornamenti: layout adattivi con ordine verticale su smartphone e finestre strette.
+- Rotazione e cambio dimensione: conservazione delle viste esistenti, anche durante il calcolo del viaggio o download mappe. Nessun blocco dell'orientamento.
+- Test host dei breakpoint; verifica visuale Android ancora necessaria.

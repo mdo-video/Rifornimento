@@ -4,6 +4,11 @@ import android.os.Bundle;
 /** Apply native widget and dialog theme before layout inflation; refresh resumed screens after a theme change. */
 public abstract class ThemedActivity extends Activity {
     private boolean appliedLight;
+    Ui.Page layoutPage;
+    @Override public void onConfigurationChanged(android.content.res.Configuration configuration){
+        super.onConfigurationChanged(configuration);
+        if(layoutPage!=null)layoutPage.reflow();
+    }
     @Override protected void onCreate(Bundle state){
         appliedLight=Appearance.isLight(this);
         setTheme(appliedLight?R.style.AppThemeLight:R.style.AppTheme);
