@@ -58,3 +58,6 @@ Colore richiesto sempre nella query e nei metadati; v7 separa cache specifica da
 
 ## Foto 1.73.5
 Categoria Commons del modello e categorie del file incluse nella ricerca; priorità esatta, poi solo grigio/argento con etichetta tonalità vicina. Cache v8. Nessuna garanzia di verifica visiva.
+
+## Serie foto 1.73.6
+PhotoEra separa regole per carrozzeria e restyling dal colore. Per le serie riconosciute non usare cache non verificata; data scatto può escludere una serie successiva, non provare un restyling. Regole iniziali Ypsilon, da ampliare; fonte Commons MY21 con crediti. Nessuna garanzia di copertura universale.

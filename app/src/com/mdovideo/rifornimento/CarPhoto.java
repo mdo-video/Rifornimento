@@ -18,9 +18,11 @@ final class CarPhoto {
  private static final Map<String,String> failures=Collections.synchronizedMap(new HashMap<String,String>());
  private static String safeError(Exception e){return e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
  private static final String COMMONS="https://commons.wikimedia.org/w/api.php";
- private static final String INFO="&prop=imageinfo%7Ccategories&cllimit=40&iiprop=url%7Cextmetadata&iiurlwidth=330&iiextmetadatafilter=LicenseShortName%7CArtist%7CLicenseUrl%7CImageDescription%7CCategories";
+ private static final String INFO="&prop=imageinfo%7Ccategories&cllimit=40&iiprop=url%7Cextmetadata&iiurlwidth=330&iiextmetadatafilter=LicenseShortName%7CArtist%7CLicenseUrl%7CImageDescription%7CCategories%7CDateTimeOriginal";
  static String colorName(int color){return PhotoColor.label(color);}
- private static String cacheKey(int color,String car,String details){return key((color==0?"v6 ":"v8 ")+color+" "+car+" "+details);}
+ private static String modelFamily(String car){return Ui.shortVehicle(car).replaceFirst("(?i)\\s+\\d[.,]\\d+\\s*(?:L\\b|\\s|$).*","").trim();}
+ private static int era(String car,String details){return PhotoEra.era(modelFamily(car),PhotoEra.firstYear(details));}
+ private static String cacheKey(int color,String car,String details){return key((era(car,details)>0?"v9 ":color==0?"v6 ":"v8 ")+color+" "+car+" "+details);}
  private static String key(String value){return UUID.nameUUIDFromBytes(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();}
  private static File personal(android.content.Context c,String id,String car,String details){return new File(c.getFilesDir(),"car-photo-"+key(id+" "+car+" "+details)+".jpg");}
  static boolean hasPersonal(android.content.Context c,String id,String car,String details){return personal(c,id,car,details).isFile();}
@@ -57,12 +59,12 @@ final class CarPhoto {
   pool.execute(()->{
    try{
     File[] pair=resolve(a.getApplicationContext(),id,car,details,color,false);
-    if(pair==null){photoStatus(a,view,token,status,color==0?"Foto non disponibile":"Colore: "+colorName(color)+" · foto non trovata");return;}
+    if(pair==null){photoStatus(a,view,token,status,era(car,details)>0?"Foto della serie non trovata":color==0?"Foto non disponibile":"Colore: "+colorName(color)+" · foto non trovata");return;}
     Bitmap bmp=BitmapFactory.decodeFile(pair[0].getPath());if(bmp==null)return;
     String[] lines=pair.length==1?new String[]{"Foto personale · salvata sul dispositivo"}:new String(read(new FileInputStream(pair[1]),20000),"UTF-8").split("\n",3);
     boolean own=pair.length==1;
-    boolean verified=color>0&&!own&&pair[0].getName().equals(cacheKey(color,car,details)+".jpg");
-    String message=own?"Foto personale":color==0?"":verified?"Colore: "+colorName(color)+(lines[0].contains("tonalità vicina")?" · tonalità vicina":" · da descrizione foto"):"Colore: "+colorName(color)+" · foto indicativa";
+    boolean verified=color>0&&!own&&pair[0].getName().equals(cacheKey(color,car,details)+".jpg")&&!lines[0].contains("colore non corrispondente");
+    String message=own?"Foto personale":color==0?(era(car,details)>0?"Serie compatibile · foto indicativa":""):lines[0].contains("colore non corrispondente")?"Serie corretta · colore diverso":verified?"Colore: "+colorName(color)+(lines[0].contains("tonalità vicina")?" · tonalità vicina":" · da descrizione foto"):"Colore: "+colorName(color)+" · foto indicativa";
     if(color>0&&!own&&!verified)lines[0]+=" · colore scelto non verificato ("+colorName(color)+")";
     display(a,view,token,bmp,lines);
     photoStatus(a,view,token,status,message);
@@ -95,6 +97,7 @@ final class CarPhoto {
     }
    }
    if(image.isFile()&&credit.isFile())return new File[]{image,credit};
+   if(era(car,details)>0)return null; // No old, unvalidated generation fallback.
    if(oldImage.isFile()&&oldCredit.isFile())return new File[]{oldImage,oldCredit};
    if(color>0){
     for(String version:new String[]{"v6 "+color+" ","v5 "+color+" ","v6 0 ","v5 0 "}){
@@ -109,7 +112,7 @@ final class CarPhoto {
  private static boolean search(String car,String details,int color,File image,File credit)throws Exception{
      Exception networkFailure=null;
      String year=""; java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:19|20)[0-9]{2}").matcher(details); if(m.find())year=m.group();
-     String model=Ui.shortVehicle(car).replaceFirst("(?i)\\s+\\d[.,]\\d+\\s*(?:L\\b|\\s|$).*","").trim();
+     String model=modelFamily(car);
      if(model.isEmpty())model=car;
      // Preserve numeric model names (208, 500, A3 etc.), never search a brand alone.
      if(model.split("\\s+").length<2)throw new IOException("Modello non identificabile");
@@ -118,23 +121,28 @@ final class CarPhoto {
       int y=Integer.parseInt(year);
       generation=y>=2012?"319":y>=2003?"169":"141";
      }
+     int era=PhotoEra.era(model,PhotoEra.firstYear(details));
      boolean saved=false;
      // Prefer the model article's freely licensed lead image; verify its Commons
      // file metadata independently. Known generation and preferred color are
      // attempted with the existing search first, rather than silently ignoring them.
-     if(generation.isEmpty()&&color==0)saved=articlePhoto(model,image,credit);
+     if(era==0&&generation.isEmpty()&&color==0)saved=articlePhoto(model,image,credit);
      String[] queries=generation.isEmpty()?new String[]{model+" "+year+" front",model+" "+year,model+" front",model}:new String[]{model+" "+generation+" front",model+" "+generation,model+" "+year};
      // Exact color first; gray/silver only as an explicitly labelled second pass.
-     for(int wanted:PhotoColor.priorities(color)){
+     for(int wanted:PhotoEra.colorPriorities(color,era)){
       if(saved)break;
       List<String> urls=new ArrayList<String>();
       for(String query:queries){
        urls.add(COMMONS+"?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit="+(color==0?15:35)+INFO+"&gsrsearch="+URLEncoder.encode(PhotoColor.query(query,wanted)+" filetype:bitmap","UTF-8"));
       }
-      if(wanted>0){
+      if(era==2021){
+       urls.add(0,COMMONS+"?action=query&format=json"+INFO+"&titles="+URLEncoder.encode("File:Lancia Ypsilon MY\'21.jpg","UTF-8"));
+       urls.add(1,COMMONS+"?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=35"+INFO+"&gsrsearch="+URLEncoder.encode(PhotoColor.query(model+" 2021 facelift",wanted)+" filetype:bitmap","UTF-8"));
+      }
+      if(wanted>0||era>0){
        // A model's Commons category includes images with color only in categories,
        // not in the file title or full-text search index.
-       urls.add(0,COMMONS+"?action=query&format=json&generator=categorymembers&gcmnamespace=6&gcmtype=file&gcmlimit=50"+INFO+"&gcmtitle="+URLEncoder.encode("Category:"+model,"UTF-8"));
+       urls.add(0,COMMONS+"?action=query&format=json&generator=categorymembers&gcmnamespace=6&gcmtype=file&gcmlimit=50"+INFO+"&gcmtitle="+URLEncoder.encode("Category:"+PhotoEra.category(model,era),"UTF-8"));
       }
       for(String url:urls){
        if(saved)break;
@@ -155,8 +163,10 @@ final class CarPhoto {
           for(String word:model.toLowerCase(Locale.ROOT).split("\\s+"))if(!java.util.regex.Pattern.compile("(?<![a-z0-9])"+java.util.regex.Pattern.quote(word)+"(?![a-z0-9])").matcher(evidence).find()){match=false;break;}
           if(!match)continue;
           if(!generation.isEmpty()&&!java.util.regex.Pattern.compile("\\b"+generation+"\\b").matcher(evidence).find())continue;
+          if(!PhotoEra.compatible(era,title,val(meta,"ImageDescription"),val(meta,"DateTimeOriginal")))continue;
           if(!PhotoColor.matches(wanted,evidence))continue;
-          if(saveLicensed(info,image,credit,wanted!=color?" · tonalità vicina ("+PhotoColor.label(wanted)+")":"")){saved=true;break;}
+          String note=wanted==color?"":wanted==0?" · colore non corrispondente":" · tonalità vicina ("+PhotoColor.label(wanted)+")";
+          if(saveLicensed(info,image,credit,note)){saved=true;break;}
          }catch(Exception ex){if(ex instanceof IOException)networkFailure=ex;}
         }
        }catch(Exception ex){if(ex instanceof IOException)networkFailure=ex;}
@@ -176,6 +186,7 @@ final class CarPhoto {
    a.runOnUiThread(()->{
     if(a.isFinishing()||a.isDestroyed())return;
     boolean matched=result!=null&&(result.length==1||color==0||result[0].getName().equals(cacheKey(color,car,details)+".jpg"));
+    if(matched&&color>0&&result.length>1)try{matched=!new String(read(new FileInputStream(result[1]),20000),"UTF-8").contains("colore non corrispondente");}catch(Exception e){matched=false;}
     Toast.makeText(a,matched?"Immagine disponibile":color>0?"Foto "+colorName(color)+" non verificata"+(result!=null?" · mantenuta foto indicativa":""):failure!=null?"Foto: "+failure:"Nessuna immagine disponibile",Toast.LENGTH_LONG).show();
     done.run();
    });

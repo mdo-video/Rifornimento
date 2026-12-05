@@ -88,6 +88,8 @@ jobs:
           java -cp /tmp/photo-test com.mdovideo.rifornimento.PhotoNetworkTest
           javac -encoding UTF-8 -d /tmp/photo-test "$PROJ/src/com/mdovideo/rifornimento/PhotoColor.java" "$PROJ/tests/PhotoColorTest.java"
           java -cp /tmp/photo-test com.mdovideo.rifornimento.PhotoColorTest
+          javac -encoding UTF-8 -cp /tmp/photo-test -d /tmp/photo-test "$PROJ/src/com/mdovideo/rifornimento/PhotoEra.java" "$PROJ/tests/PhotoEraTest.java"
+          java -cp /tmp/photo-test com.mdovideo.rifornimento.PhotoEraTest
       - name: Test archivio capacità serbatoi
         run: |
           mkdir -p /tmp/tank-test
