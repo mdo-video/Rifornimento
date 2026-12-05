@@ -88,3 +88,6 @@ Risultati a sosta singola, senza soste, multisosta e bifuel condividono riepilog
 
 ### 1.70.11 — separazione azione Home e footer
 Pulsante Ho fatto rifornimento centrato, larghezza adattata al contenuto, area tattile minima 48 dp, spazio di 12 dp prima del footer. Footer e registrazione invariati. Redesign Home completo e registro dettagliato restano alla 1.71. Verifica visiva Android necessaria.
+
+### 1.70.12 — standard icone footer
+Vettori outline dedicati ricostruiti dal riferimento approvato, stroke e dimensioni comuni, cerchio attivo invariato. Specifica permanente in NAVIGATION-DESIGN.md. Nessun divisore, nessun cambio al motore o al pulsante Home. Verifica visiva Android necessaria. Prossima milestone 1.71 invariata.

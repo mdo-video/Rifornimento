@@ -154,7 +154,7 @@ final class Ui {
         panel.addView(nav,new LinearLayout.LayoutParams(-1,-2));
         a.getWindow().setNavigationBarColor(SURFACE);
         String[] names={"Home","Viaggio","Storico","Impostazioni"};
-        int[] icons={R.drawable.i_home,R.drawable.i_route,R.drawable.i_history,R.drawable.i_settings};
+        int[] icons={R.drawable.nav_home,R.drawable.nav_route,R.drawable.nav_history,R.drawable.nav_settings};
         final int tab=selected==0?0:selected==3?1:selected+1;
         for(int i=0;i<names.length;i++){
             final int dest=i;
@@ -166,7 +166,7 @@ final class Ui {
             image.setImageResource(icons[i]);
             image.setColorFilter(i==tab?ACCENT:MUTED);
             image.setScaleType(ImageView.ScaleType.CENTER);
-            if(i==tab)image.setBackground(shape(a,Color.parseColor("#40384E"),24));
+            if(i==tab)image.setBackground(shape(a,Color.parseColor("#40384E"),22));
             item.addView(image,new LinearLayout.LayoutParams(dp(a,44),dp(a,44)));
             TextView label=text(a,names[i],13,MUTED);label.setPadding(0,dp(a,4),0,0);
             label.setMaxLines(2);label.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
