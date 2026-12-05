@@ -11,65 +11,154 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class GarageActivity extends ThemedActivity {
-    private static final String EXTRA_MANAGE="manage_garage";
     @Override protected void onCreate(Bundle b){super.onCreate(b);}
     @Override protected void onResume(){super.onResume();build();}
     private void manage(){
         Intent i=new Intent(this,SettingsActivity.class);i.putExtra(SettingsActivity.EXTRA_VEHICLE,true);startActivity(i);
     }
-    private void button(LinearLayout c,String label,int style,final Runnable action){
-        Button b=Ui.button(this,label,style);b.setOnClickListener(v->action.run());c.addView(b,Ui.wide(this,6));
+    private Button action(String label,int icon,int style,Runnable run){
+        Button b=Ui.button(this,label,style);if(icon!=0)Ui.icon(b,icon);b.setOnClickListener(v->run.run());return b;
     }
-    private void row(LinearLayout c,int icon,String title,String description,final Runnable action){
-        LinearLayout item=Ui.settingRow(this,icon,title,description,0,null,action==null?null:v->action.run());Ui.plainRow(item);c.addView(item,Ui.wide(this,4));
+    private void row(LinearLayout parent,int icon,String title,String description,Runnable run){
+        TextView chevron=Ui.text(this,"›",22,Ui.MUTED);
+        LinearLayout item=Ui.settingRow(this,icon,title,description,0,chevron,v->run.run());
+        Ui.plainRow(item);parent.addView(item,Ui.wide(this,0));
     }
-    private void build(){
+    private String vehicleSubtitle(String id){
+        android.content.SharedPreferences profile=Garage.profile(this,id);
+        String model=profile.getString("car","");
+        int fuel=Math.max(0,Math.min(3,profile.getInt("fuel",0)));
+        int factory=Prefs.declaredFuel(model,profile.getInt("factory_fuel_v1",fuel));
+        String type=factory>=2?"Benzina + "+Fuel.NAMES[factory]:Fuel.NAMES[factory];
+        String details=profile.getString("carDetails","");
+        return model.isEmpty()?"Profilo da configurare":(details.isEmpty()?type:details+" · "+type);
+    }
+    private void switchVehicle(String id){
+        if(id.equals(Garage.active(this)))return;
+        if(Garage.select(this,id)){VehicleParameters.fillMissing(this);build(false);}
+        else error("Cambio auto non riuscito");
+    }
+    private void allVehicles(){
+        final List<String> ids=Garage.ids(this);
+        String[] names=new String[ids.size()],details=new String[ids.size()];
+        int[] icons=new int[ids.size()];
+        for(int i=0;i<ids.size();i++){names[i]=Ui.shortVehicle(Garage.title(this,ids.get(i)));details[i]=vehicleSubtitle(ids.get(i));icons[i]=R.drawable.i_car;}
+        Ui.choiceSheet(this,"Cambia automobile",ids.size()+" auto nel garage",names,details,icons,ids.indexOf(Garage.active(this)),(dialog,choice)->switchVehicle(ids.get(choice)));
+    }
+    private void vehiclePicker(LinearLayout parent,String activeId){
+        LinearLayout card=Ui.card(this);
+        LinearLayout head=Ui.row(this);
+        LinearLayout title=Ui.column(this);
+        title.addView(Ui.heading(this,"Le tue automobili",18));
+        List<String> ids=Garage.ids(this);
+        title.addView(Ui.text(this,ids.size()+" / "+Garage.slots(this)+" posti occupati",13,Ui.MUTED),Ui.wide(this,3));
+        head.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        ImageButton manageButton=Ui.iconButton(this,R.drawable.i_settings,"Gestisci garage",Ui.ACCENT);
+        manageButton.setOnClickListener(v->manage());head.addView(manageButton);
+        card.addView(head);
+        List<String> preview=new ArrayList<String>(ids);
+        // Keep the list stable for small garages; always show the active car for larger garages.
+        if(preview.size()>3){preview.remove(activeId);preview.add(0,activeId);preview=new ArrayList<String>(preview.subList(0,3));}
+        for(String id:preview){
+            final boolean selected=id.equals(activeId);
+            LinearLayout item=Ui.row(this);
+            item.setMinimumHeight(Ui.dp(this,58));item.setPadding(Ui.dp(this,10),Ui.dp(this,8),Ui.dp(this,10),Ui.dp(this,8));
+            android.graphics.drawable.GradientDrawable surface=Ui.shape(this,selected?Ui.HERO:Ui.CONTAINER,14);
+            if(selected)surface.setStroke(Ui.dp(this,1),Ui.ACCENT);
+            item.setBackground(Ui.ripple(surface,Ui.shape(this,android.graphics.Color.WHITE,14)));
+            ImageView image=new ImageView(this);image.setImageResource(R.drawable.i_car);image.setColorFilter(selected?Ui.ACCENT:Ui.MUTED);
+            item.addView(image,new LinearLayout.LayoutParams(Ui.dp(this,24),Ui.dp(this,24)));
+            LinearLayout labels=Ui.column(this);labels.setPadding(Ui.dp(this,12),0,Ui.dp(this,8),0);
+            labels.addView(Ui.heading(this,Ui.shortVehicle(Garage.title(this,id)),15));
+            labels.addView(Ui.text(this,vehicleSubtitle(id),12,Ui.MUTED),Ui.wide(this,3));
+            item.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+            if(selected){ImageView tick=new ImageView(this);tick.setImageResource(R.drawable.i_check);tick.setColorFilter(Ui.ACCENT);item.addView(tick,new LinearLayout.LayoutParams(Ui.dp(this,22),Ui.dp(this,22)));}
+            else item.addView(Ui.text(this,"›",22,Ui.MUTED));
+            item.setSelected(selected);item.setFocusable(true);
+            item.setContentDescription(Garage.title(this,id)+(selected?", automobile attiva":", cambia automobile"));
+            item.setOnClickListener(v->switchVehicle(id));card.addView(item,Ui.wide(this,6));
+        }
+        if(ids.size()>3)card.addView(action("Tutte le auto ("+ids.size()+")",R.drawable.i_car,Ui.TEXT_ONLY,()->allVehicles()),Ui.wide(this,4));
+        card.addView(action("Gestisci garage",0,Ui.OUTLINED,()->manage()),Ui.wide(this,10));
+        parent.addView(card);
+    }
+    private void build(){build(true);}
+    private void build(boolean preserveScroll){
+        int oldScroll=0;
+        if(preserveScroll&&layoutPage!=null&&layoutPage.content.getParent() instanceof ScrollView)oldScroll=((ScrollView)layoutPage.content.getParent()).getScrollY();
         final String id=Garage.active(this);
         Ui.Page p=Ui.page(this,"Garage",true);LinearLayout c=p.content;
+        LinearLayout[] panes=Ui.split(c,.47f);LinearLayout left=panes[0],right=panes[1];
+        vehiclePicker(left,id);
         if(Prefs.carModel(this).isEmpty()){
-            c.addView(Ui.text(this,"Aggiungi la tua automobile",21,Ui.TEXT));
-            button(c,"Configura auto",Ui.FILLED,()->manage());return;
+            left.addView(Ui.text(this,"Configura l'automobile per visualizzare autonomia, consumi e scadenze.",14,Ui.MUTED),Ui.wide(this,12));
+            left.addView(action("Configura auto",R.drawable.i_add,Ui.FILLED,()->manage()),Ui.wide(this,8));return;
         }
         VehicleParameters.fillMissing(this);
-        LinearLayout[] panes=Ui.split(c,.47f);LinearLayout left=panes[0],right=panes[1];
-        left.addView(Ui.text(this,Garage.ids(this).size()+" auto · "+Garage.slots(this)+" posti",13,Ui.MUTED));
-        LinearLayout active=Ui.hero(this);active.addView(Ui.text(this,"Auto attiva",13,Ui.MUTED));
-        active.addView(Ui.heading(this,Ui.shortVehicle(Prefs.carModel(this)),24),Ui.wide(this,4));
-        active.addView(Ui.text(this,Prefs.carDetails(this)+" · "+Prefs.factoryFuelLabel(this),13,Ui.MUTED));
-        Ui.rule(active,14);
-        for(final int fuel:Prefs.supportedFuels(this)){
-            double cap=Prefs.tankCapacityFor(this,fuel),cons=Prefs.consumptionFor(this,fuel);int level=Prefs.fillLevelFor(this,fuel);
-            boolean selected=fuel==Prefs.fuel(this);int range=selected?Prefs.rangeKm(this):Fuel.rangeKm(cap,level,cons);
+        int[] fuels=Prefs.supportedFuels(this);
+        boolean dual=fuels.length>1;
+        Ui.section(left,"Stato del veicolo");
+        LinearLayout state=Ui.hero(this);
+        int combined=dual?Prefs.combinedRange(this):Prefs.rangeKm(this);
+        state.addView(Ui.text(this,dual?"Autonomia complessiva stimata":"Autonomia stimata",14,Ui.MUTED));
+        state.addView(Ui.value(this,combined<0?"— km":(dual&&!Prefs.completeRange(this)?"≥ ":"")+combined+" km",true),Ui.wide(this,4));
+        if(dual&&!Prefs.completeRange(this))state.addView(Ui.text(this,"Autonomia parziale: completa i dati dei serbatoi.",12,Ui.MUTED),Ui.wide(this,4));
+        for(final int fuel:fuels){
+            double cap=Prefs.tankCapacityFor(this,fuel),cons=Prefs.consumptionFor(this,fuel);int level=Prefs.fillLevelFor(this,fuel),range=Prefs.rangeFor(this,fuel);
+            boolean selected=fuel==Prefs.fuel(this);
             String unit=fuel==3?" kg":" L";
-            LinearLayout tank=Ui.column(this);tank.addView(Ui.text(this,Fuel.NAMES[fuel]+(selected?" · In uso":""),16,selected?Ui.ACCENT:Ui.TEXT));
-            tank.addView(Ui.value(this,range>=0?range+" km":"Da configurare",false),Ui.wide(this,4));
-            tank.addView(Ui.text(this,"Autonomia stimata",12,Ui.MUTED));
-            tank.addView(Ui.text(this,(level>=0?"Livello "+level+"%":"Livello non registrato")+(cap>0?" · Serbatoio "+Fuel.n1(cap)+unit:" · Capacità da verificare")+(cons>0?" · "+Fuel.n1(cons)+unit+"/100 km":" · Consumo da configurare"),13,Ui.MUTED),Ui.wide(this,3));
-            if(selected&&(VehicleParameters.tankConflict(this)||VehicleParameters.consumptionConflict(this)))tank.addView(Ui.text(this,"Dati da verificare",13,Ui.DANGER));
-            button(tank,"Livello "+Fuel.NAMES[fuel],Ui.TEXT_ONLY,()->VehicleParameters.pickLevel(this,fuel,()->build()));
-            if(!selected)button(tank,"Usa "+Fuel.NAMES[fuel],Ui.TEXT_ONLY,()->VehicleParameters.changeFuel(this,fuel,()->build()));
-            active.addView(tank,Ui.wide(this,12));Ui.rule(active,8);
+            Ui.rule(state,12);
+            LinearLayout tank=Ui.column(this);
+            LinearLayout label=Ui.row(this);
+            label.addView(Ui.heading(this,Fuel.NAMES[fuel]+(dual&&selected?" · In uso":""),16),new LinearLayout.LayoutParams(0,-2,1));
+            label.addView(Ui.heading(this,level<0?"—":level+"%",16));
+            tank.addView(label,Ui.wide(this,10));
+            if(level>=0){
+                ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+                progress.setMax(100);progress.setProgress(level);
+                progress.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.fuelColor(fuel)));
+                progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ui.OUTLINE_VARIANT));
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.dp(this,6));lp.topMargin=Ui.dp(this,6);tank.addView(progress,lp);
+                progress.setContentDescription("Livello "+Fuel.NAMES[fuel]+" "+level+" percento");
+            }
+            if(dual)tank.addView(Ui.text(this,range>=0?range+" km stimati":"Autonomia da configurare",15,Ui.TEXT),Ui.wide(this,6));
+            tank.addView(Ui.text(this,(cap>0?"Serbatoio "+Fuel.n1(cap)+unit:"Capacità da verificare")+" · "+(cons>0?Fuel.n1(cons)+unit+"/100 km":"Consumo da configurare"),13,Ui.MUTED),Ui.wide(this,4));
+            if(VehicleParameters.tankConflictFor(this,fuel)||VehicleParameters.consumptionConflictFor(this,fuel))tank.addView(Ui.text(this,"Dati da verificare",13,Ui.WARNING),Ui.wide(this,4));
+            Button levelButton=action("Livello "+Fuel.NAMES[fuel],R.drawable.i_fuel,Ui.OUTLINED,()->VehicleParameters.pickLevel(this,fuel,()->build()));
+            if(!selected){
+                Button use=action("Usa "+Fuel.NAMES[fuel],R.drawable.i_check,Ui.TONAL,()->VehicleParameters.changeFuel(this,fuel,()->build()));
+                tank.addView(Ui.actionPair(this,levelButton,use),Ui.wide(this,8));
+            }else tank.addView(levelButton,Ui.wide(this,8));
+            state.addView(tank);
         }
+        left.addView(state);
         double aci=TripOptions.rate(this);
-        active.addView(Ui.text(this,aci>0?"ACI veicolo · "+TripOptions.format(aci)+" €/km · "+TripOptions.source(this):"ACI veicolo · da configurare",13,Ui.MUTED),Ui.wide(this,6));
-        button(active,"Dati automobile",Ui.TEXT_ONLY,()->VehicleParameters.review(this,()->build(),()->build()));left.addView(active,Ui.wide(this,8));
-        Ui.section(right,"Chilometraggio");LinearLayout odo=Ui.card(this);
-        int km=VehicleCare.odometer(this,id);odo.addView(Ui.text(this,km>=0?String.format(Locale.ITALY,"%,d km",km):"Non registrato",25,Ui.ACCENT),Ui.wide(this,5));
-        button(odo,"Aggiorna chilometraggio",Ui.OUTLINED,()->record(id));if(km>=0)button(odo,"Registro chilometraggio",Ui.TEXT_ONLY,()->readings(id));right.addView(odo,Ui.wide(this,8));
+        LinearLayout technical=Ui.card(this);
+        row(technical,R.drawable.i_euro,"Tariffa ACI",aci>0?TripOptions.format(aci)+" €/km · "+TripOptions.source(this):"Da configurare",()->TripOptions.aci(this,()->build()));
+        Ui.rule(technical,0);
+        row(technical,R.drawable.i_settings,"Dati automobile","Consumi, serbatoi e variante",()->VehicleParameters.review(this,()->build(),()->build()));
+        left.addView(technical,Ui.wide(this,10));
+        Ui.section(right,"Utilizzo");
+        LinearLayout usage=Ui.card(this);
+        int km=VehicleCare.odometer(this,id);
+        row(usage,R.drawable.i_trend,"Chilometraggio",km>=0?String.format(Locale.ITALY,"%,d km",km):"Non registrato",()->record(id));
+        if(km>=0)row(usage,R.drawable.i_history,"Registro chilometraggio","Letture precedenti",()->readings(id));
+        Ui.rule(usage,0);
         List<History.Entry> entries=Prefs.history(this);double month=History.month(entries,System.currentTimeMillis(),0);
-        Ui.section(right,"Spese carburante");LinearLayout expenses=Ui.card(this);expenses.addView(Ui.text(this,"Questo mese",13,Ui.MUTED));expenses.addView(Ui.text(this,Fuel.e2(month)+" €",23,Ui.TEXT),Ui.wide(this,4));
-        expenses.addView(Ui.text(this,entries.size()+" rifornimenti registrati · solo importi con data nel mese",12,Ui.MUTED));
-        button(expenses,"Apri storico",Ui.TEXT_ONLY,()->startActivity(new Intent(this,HistoryActivity.class)));right.addView(expenses,Ui.wide(this,8));
-        Ui.section(right,"Scadenze");LinearLayout due=Ui.card(this);due.addView(Ui.text(this,"Date inserite da te · nessuna notifica automatica",12,Ui.MUTED));
-        for(int j=0;j<VehicleCare.DUE.length;j++){final int index=j;String d=VehicleCare.due(this,id,VehicleCare.DUE[j]);row(due,R.drawable.i_history,VehicleCare.LABELS[j],dueText(d),()->date(id,index));}
-        right.addView(due,Ui.wide(this,8));
-        Ui.section(right,"Le tue automobili");
-        for(final String vehicle:Garage.ids(this)){
-            row(right,R.drawable.i_car,Garage.title(this,vehicle)+(vehicle.equals(id)?" · Attiva":""),Garage.detail(this,vehicle),vehicle.equals(id)?null:()->{
-                if(Garage.select(this,vehicle)){VehicleParameters.fillMissing(this);build();}else error("Cambio auto non riuscito");
-            });
+        row(usage,R.drawable.i_euro,"Spese carburante",Fuel.e2(month)+" € questo mese · Apri storico",()->startActivity(new Intent(this,HistoryActivity.class)));
+        right.addView(usage);
+        Ui.section(right,"Scadenze");
+        LinearLayout due=Ui.card(this);
+        int[] dueIcons={R.drawable.i_euro,R.drawable.i_check,R.drawable.i_history};
+        for(int j=0;j<VehicleCare.DUE.length;j++){
+            final int index=j;String d=VehicleCare.due(this,id,VehicleCare.DUE[j]);
+            if(j>0)Ui.rule(due,0);
+            row(due,dueIcons[j],VehicleCare.LABELS[j],dueText(d),()->date(id,index));
         }
-        button(right,"Gestisci garage",Ui.OUTLINED,()->manage());
+        due.addView(Ui.text(this,"Date inserite da te · nessuna notifica automatica",12,Ui.MUTED),Ui.wide(this,8));
+        right.addView(due);
+        final int restoreY=oldScroll;
+        if(restoreY>0){ScrollView scroll=(ScrollView)c.getParent();scroll.post(()->scroll.scrollTo(0,restoreY));}
     }
     private String dueText(String raw){
         if(raw.isEmpty())return "Imposta la data";
