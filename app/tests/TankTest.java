@@ -13,7 +13,11 @@ public class TankTest{
         if(TankCatalog.candidates(new ByteArrayInputStream(sample.getBytes("UTF-8")),"Fiat Panda","1242 / 2014",3).size()!=0)throw new AssertionError("no kg/l mix");
         if(TankCatalog.Spec.parse("1242 / 2014– · 69 CV")==null)throw new AssertionError("open production range");
         TankCatalog.Candidate m=TankCatalog.manufacturerCandidate("Lancia Ypsilon 1.2L 5MT LPG FWD (69 HP)","1242 / 2019 · 69 CV",2);
-        if(m==null||m.capacity!=30.5||TankCatalog.manufacturerCandidate("Lancia Ypsilon 1.2L 5MT LPG FWD (69 HP)","1242 / 2019 · 69 CV",0)!=null)throw new AssertionError("verified LPG capacity");
+        if(m==null||m.capacity!=30.5||TankCatalog.manufacturerCandidate("Lancia Ypsilon 1.2L 5MT LPG FWD (69 HP)","1242 / 2019 · 69 CV",0).capacity!=40)throw new AssertionError("verified separate capacities");
+        TankCatalog.Candidate cng=TankCatalog.manufacturerCandidate("Fiat Panda 0.9 TwinAir Natural Power","875 / 2012 · 80 CV",3);
+        if(cng==null||cng.capacity!=12||!cng.description().contains("kg"))throw new AssertionError("CNG mass not water volume");
+        if(TankCatalog.manufacturerCandidate("Fiat Panda 1.2 EasyPower","1242 / 2012 · 69 CV",2).capacity!=30.5)throw new AssertionError("usable LPG not gross volume");
+        if(TankCatalog.manufacturerCandidate("Lancia Ypsilon 1.2L","1242 / 2019 · 69 CV",0)!=null)throw new AssertionError("ambiguous factory variant not auto filled");
         if(TankCatalog.candidates(new ByteArrayInputStream(sample.getBytes("UTF-8")),"Fiat Panda","",0).size()!=2)throw new AssertionError("manual profile without year");
         int[] counts=CatalogFiles.counts(new ByteArrayInputStream(sample.getBytes("UTF-8")),CatalogFiles.TANKS);
         if(counts[0]!=2||counts[1]!=0)throw new AssertionError("tank coverage counts");
@@ -22,6 +26,11 @@ public class TankTest{
         if(TankCatalog.lookup(new ByteArrayInputStream(alias.getBytes("UTF-8")),"VW Golf 2.0 TDI",2020,2020,1968,149,1)!=50)throw new AssertionError("normalized exact name and rounded power");
         if(TankCatalog.lookup(new ByteArrayInputStream(alias.getBytes("UTF-8")),"VW Golf 2.0 TDI",2020,2020,1968,148,1)!=0)throw new AssertionError("power mismatch");
         if(TankCatalog.lookup(new ByteArrayInputStream(alias.getBytes("UTF-8")),"VW Golf",2020,2020,1968,150,1)!=0)throw new AssertionError("family alone not automatic");
+        String gas="Test Car CNG\t2020\t2022\t999\t90\t3\t12\nTest Car CNG\t2020\t2022\t999\t90\t0\t40\n";
+        if(TankCatalog.lookup(new ByteArrayInputStream(gas.getBytes("UTF-8")),"Test Car CNG",2021,2021,999,90,3)!=12||TankCatalog.lookup(new ByteArrayInputStream(gas.getBytes("UTF-8")),"Test Car CNG",2021,2021,999,90,0)!=40)throw new AssertionError("extended catalog separates fuel");
+        if(TankCatalog.candidates(new ByteArrayInputStream(gas.getBytes("UTF-8")),"Test Car CNG","999 / 2021 · 90 CV",3).size()!=1)throw new AssertionError("CNG candidate");
+        TankCatalog.Candidate sandero=TankCatalog.manufacturerCandidate("Dacia Sandero 1.2 Eco-G 120","1199 / 2026 · 120 CV",2);
+        if(sandero==null||sandero.capacity!=49.6||TankCatalog.manufacturerCandidate("Dacia Sandero 1.2 Eco-G 120","1199 / 2025 · 120 CV",2)!=null)throw new AssertionError("Dacia verified model year only");
         System.out.println("Tank catalog tests OK");
     }
 }

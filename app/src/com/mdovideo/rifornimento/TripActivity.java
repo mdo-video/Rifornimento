@@ -21,7 +21,7 @@ public class TripActivity extends Activity {
     private LinearLayout results;
     private boolean round=true,full,automatic=true,busy;
     private LinearLayout tripForm,tripOptions;
-    private TextView optionsLabel,mapStatus,profileLabel;
+    private TextView optionsLabel,mapStatus,profileLabel,vehicleLabel;
     private Button editTrip;
     private TextView reserveLabel,routingLabel,routingAttribution,routingDetails;
     private int plannedReserve=15;
@@ -53,7 +53,7 @@ public class TripActivity extends Activity {
         if(routingDetails!=null)routingDetails.setText(local?(TripRouting.embedded(this)?"Motore integrato · "+EmbeddedRouting.maps(this).length+" mappe importate · nessuna quota routing":"BRouter locale · app esterna e mappe necessarie"):TripRouting.BASE.equals(TripRouting.endpoint(this))?"Beta pubblica: "+TripRouting.remaining(this)+"/60 richieste disponibili oggi":"Server OSRM dedicato configurato");
     }
     private void openMaps(){startActivity(new Intent(this,RoutingMapsActivity.class));}
-    @Override protected void onResume(){super.onResume();refreshRoutingLabels();}
+    @Override protected void onResume(){super.onResume();refreshRoutingLabels();if(!busy)refreshVehicleLabel();}
     private void pickRouting(){
         Ui.choiceSheet(this,"Motore percorsi","Motore integrato senza app esterna; scarica prima le mappe stradali. Il motore companion resta disponibile per confronto.",new String[]{"BRouter integrato (sperimentale)","BRouter offline (app esterna)","OSRM online","Gestione mappe integrate"},new String[]{"Calcolo nel singolo APK","Mantiene la modalità già testata","Server pubblico beta oppure dedicato","Scarica o importa i file .rd5"},null,TripRouting.embedded(this)?0:TripRouting.offline(this)?1:2,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
             if(n==3){openMaps();return;}
@@ -89,9 +89,7 @@ public class TripActivity extends Activity {
         roundButton=Ui.text(this,round?"Tipo: Andata e ritorno ▾":"Tipo: Solo andata ▾",14,Ui.ACCENT);roundButton.setMinHeight(Ui.dp(this,48));roundButton.setGravity(Gravity.CENTER_VERTICAL);fullButton=tripChip(budgetLabel(),false);
         roundButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)Ui.choiceSheet(TripActivity.this,"Tipo di viaggio",null,new String[]{"Andata e ritorno","Solo andata"},new String[]{"Calcola anche il rientro alla partenza","Calcola una sola tappa; il rientro sarà un nuovo viaggio"},null,round?0:1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){round=n==0;roundButton.setText(round?"Tipo: Andata e ritorno ▾":"Tipo: Solo andata ▾");refreshTripOptions();results.removeAllViews();status.setText("");}});}});
         fullButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)editBudget();}});
-        int fuel=Prefs.fuel(this),level=Prefs.fillLevel(this),rangeKm=Prefs.rangeKm(this);
-        String vehicle=Prefs.carModel(this).isEmpty()?"Veicolo non configurato":Prefs.carModel(this).replaceFirst("(?i)\\s+\\d+(?:MT|AT|DCT).*","");
-        tripForm.addView(Ui.text(this,vehicle+" · "+Fuel.NAMES[fuel]+(level>=0?" · "+level+"%":"")+(rangeKm>=0?" · "+(Prefs.manualRange(this)>=0?"":"≈ ")+rangeKm+" km":""),13,Ui.MUTED),Ui.wide(this,14));
+        vehicleLabel=Ui.text(this,"",13,Ui.MUTED);tripForm.addView(vehicleLabel,Ui.wide(this,14));refreshVehicleLabel();
         optionsLabel=Ui.text(this,"",14,Ui.ACCENT);optionsLabel.setMinHeight(Ui.dp(this,44));optionsLabel.setGravity(Gravity.CENTER_VERTICAL);tripForm.addView(optionsLabel);
         tripOptions=Ui.column(this);tripOptions.setVisibility(View.GONE);tripForm.addView(tripOptions);tripOptions.addView(roundButton);tripOptions.addView(fullButton,Ui.wide(this,4));refreshTripOptions();
         optionsLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(busy)return;boolean open=tripOptions.getVisibility()!=View.VISIBLE;tripOptions.setVisibility(open?View.VISIBLE:View.GONE);refreshTripOptions();}});
@@ -170,12 +168,18 @@ public class TripActivity extends Activity {
     }
     private void cancel(){generation++;if(worker!=null)worker.interrupt();stopLocation();setBusy(false);status.setText("Calcolo annullato.");}
     private void fail(int token,String message){if(token!=generation||isDestroyed())return;stopLocation();setBusy(false);status.setText(message);}
+    private void refreshVehicleLabel(){if(vehicleLabel==null)return;
+        int fuel=Prefs.fuel(this),level=Prefs.fillLevel(this),rangeKm=Prefs.rangeKm(this);
+        String vehicle=Prefs.carModel(this).isEmpty()?"Veicolo non configurato":Prefs.carModel(this).replaceFirst("(?i)\\s+\\d+(?:MT|AT|DCT).*","");
+        vehicleLabel.setText(vehicle+" · "+Fuel.NAMES[fuel]+(level>=0?" · "+level+"%":"")+(rangeKm>=0?" · "+(Prefs.manualRange(this)>=0?"":"≈ ")+rangeKm+" km":""));
+    }
     private void begin(){
         String dest=destination.getText().toString().trim(),from=origin.getText().toString().trim();
         if(dest.isEmpty()){destination.setError("Inserisci la destinazione");return;}
         double budget=0;try{budget=Double.parseDouble(amount.getText().toString().trim().replace(',','.'));}catch(Exception ignored){}
         if(!full&&!automatic&&!(budget>0&&budget<=500)){amount.setError("Importo non valido");return;}
-        if(!(Prefs.consumption(this)>0)){status.setText("Controlla il consumo medio dell’auto nelle impostazioni.");return;}
+        if(!VehicleParameters.readyForTrip(this,()->{refreshVehicleLabel();begin();}))return;
+        refreshVehicleLabel();
         if((full||automatic)&&(Prefs.tankCapacity(this)<=0||Prefs.fillLevel(this)<0)){status.setText("Imposta capacità e livello del serbatoio dalla Home.");return;}
         if(!TripRouting.embedded(this)&&(tripPolicy()==TripLogic.AVOID_TOLLS||tripPolicy()==TripLogic.ECONOMY)){status.setText("Per questo stile seleziona il motore integrato nelle Opzioni viaggio.");return;}
         if(TripRouting.embedded(this)&&EmbeddedRouting.maps(this).length==0){status.setText("Scarica le mappe per pianificare il viaggio.");openMaps();return;}

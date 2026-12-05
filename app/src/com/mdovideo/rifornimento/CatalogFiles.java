@@ -37,7 +37,7 @@ final class CatalogFiles {
                         if(a.length!=7||a[0].trim().isEmpty())throw new Exception();
                         int start=Integer.parseInt(a[1]),end=Integer.parseInt(a[2]),cc=Integer.parseInt(a[3]),hp=Integer.parseInt(a[4]);
                         fuel=Integer.parseInt(a[5]);value=Double.parseDouble(a[6]);
-                        if(start<1880||end<start||end>2200||cc<=0||hp<=0||fuel<0||fuel>1||!(value>=10&&value<=250))throw new Exception();
+                        if(start<1880||end<start||end>2200||cc<=0||hp<=0||fuel<0||fuel>3||!(value>=(fuel==3?1:fuel==2?5:10)&&value<=(fuel==3?100:250)))throw new Exception();
                     }else{
                         if(a.length!=3||a[1].trim().isEmpty())throw new Exception();
                         fuel=Integer.parseInt(a[0]);value=Double.parseDouble(a[2]);

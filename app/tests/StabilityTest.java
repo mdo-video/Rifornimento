@@ -18,6 +18,12 @@ public final class StabilityTest{
   check(Garage.select(c,second)&&Prefs.history(c).size()==1&&Prefs.fillLevel(c)==30&&Prefs.manualRange(c)==200,"second restored");
   Prefs.setTankCapacity(c,Double.NaN);Prefs.setFillLevel(c,120);Prefs.setConsumption(c,Double.POSITIVE_INFINITY);
   check(Prefs.tankCapacity(c)==40&&Prefs.fillLevel(c)==30&&Prefs.consumption(c)==5,"invalid vehicle values do not overwrite saved data");
+  Prefs.setFuel(c,2);check(Prefs.consumption(c)==0&&Prefs.tankCapacity(c)==0&&Prefs.fillLevel(c)==-1,"new fuel has no inherited consumption or tank");
+  Prefs.setConsumption(c,8);Prefs.setTankCapacity(c,30.5);Prefs.setFillLevel(c,60);
+  Prefs.setFuel(c,0);check(Prefs.consumption(c)==5&&Prefs.tankCapacity(c)==40&&Prefs.fillLevel(c)==30,"return to independent petrol profile");
+  Prefs.setFuel(c,2);check(Prefs.consumption(c)==8&&Prefs.tankCapacity(c)==30.5&&Prefs.fillLevel(c)==60,"LPG independent profile");
+  Prefs.setManualRange(c,100);Prefs.confirmTankCapacity(c,31);check(Prefs.manualRange(c)==-1&&Prefs.tankReviewed(c),"changed capacity invalidates range");
+  Prefs.setFuel(c,0);
   check(Garage.create(c,"Third","",1,5,"test")&&!Garage.create(c,"Fourth","",0,5,"test"),"three default slots");
   check(Garage.expand(c,20)&&!Garage.expand(c,21),"slot limits");
   for(int i=3;i<20;i++)check(Garage.create(c,"Auto "+i,"",0,5,"test"),"add up to 20");

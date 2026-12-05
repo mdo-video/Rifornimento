@@ -38,6 +38,8 @@ public class GarageActivity extends Activity {
         int level=Prefs.fillLevel(this),range=Prefs.rangeKm(this);double capacity=Prefs.tankCapacity(this);
         active.addView(Ui.text(this,range>=0?range+" km di autonomia stimata":"Autonomia da configurare",23,Ui.TEXT),Ui.wide(this,8));
         active.addView(Ui.text(this,(level>=0?"Carburante "+level+"%":"Livello non registrato")+(capacity>0?" · "+Fuel.n1(capacity)+(Prefs.fuel(this)==3?" kg":" L"):" · serbatoio da verificare"),13,Ui.MUTED));
+        active.addView(Ui.text(this,"Consumo "+Fuel.NAMES[Prefs.fuel(this)]+": "+(Prefs.consumption(this)>0?Fuel.n1(Prefs.consumption(this))+(Prefs.fuel(this)==3?" kg/100 km":" L/100 km"):"da configurare"),13,Ui.MUTED),Ui.wide(this,4));
+        if(VehicleParameters.tankConflict(this))active.addView(Ui.text(this,"Capacità da verificare",13,Ui.DANGER),Ui.wide(this,4));
         button(active,"Dati automobile",Ui.TEXT_ONLY,()->VehicleParameters.review(this,()->build()));c.addView(active,Ui.wide(this,8));
         LinearLayout odo=Ui.card(this);odo.addView(Ui.text(this,"Chilometraggio",15,Ui.TEXT));
         int km=VehicleCare.odometer(this,id);odo.addView(Ui.text(this,km>=0?String.format(Locale.ITALY,"%,d km",km):"Non registrato",25,Ui.ACCENT),Ui.wide(this,5));

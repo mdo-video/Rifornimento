@@ -14,7 +14,7 @@ public final class BackupTest{
  }
  public static void main(String[] args)throws Exception{
   TestContext source=new TestContext(),target=new TestContext();
-  Prefs.setSetupDone(source,true);Prefs.saveVehicle(source,"Fiat Panda","2014",0,4.2,"Manuale");Prefs.setTankCapacity(source,37);Prefs.setFillLevel(source,70);Prefs.setManualRange(source,618);Prefs.addLog(source,20);Prefs.setAciRate(source,.354);
+  Prefs.setSetupDone(source,true);Prefs.saveVehicle(source,"Fiat Panda","2014",0,4.2,"Manuale");Prefs.setTankCapacity(source,37);Prefs.setFillLevel(source,70);Prefs.setManualRange(source,618);Prefs.setFuel(source,2);Prefs.setConsumption(source,8);Prefs.confirmTankCapacity(source,30.5);Prefs.setFillLevel(source,55);Prefs.setFuel(source,0);Prefs.addLog(source,20);Prefs.setAciRate(source,.354);
   check(VehicleCare.record(source,Garage.active(source),120000,1000)&&VehicleCare.setDue(source,Garage.active(source),"bollo","2027-01-31"),"vehicle care source");
   source.getSharedPreferences("widget_snapshot",0).edit().putString("trip_destination","Milano").putString("profile","private-cache").putLong("lat",123).apply();
   Garage.create(source,"Fiat Panda","2014",0,5,"Manuale");Prefs.setTankCapacity(source,40);Prefs.setFillLevel(source,35);Prefs.addLog(source,55);Prefs.setTripReserve(source,25);VehicleCare.record(source,Garage.active(source),20000,2000);VehicleCare.setDue(source,Garage.active(source),"assicurazione","2027-05-01");
@@ -29,6 +29,7 @@ public final class BackupTest{
   Garage.select(target,Garage.ids(target).get(0));
   check(Prefs.fillLevel(target)==70&&Prefs.manualRange(target)==618&&Math.abs(Prefs.aciRate(target)-.354)<.00001&&Prefs.history(target).get(0).euros==20,"restore first car");
   check(VehicleCare.odometer(target,Garage.active(target))==120000&&VehicleCare.due(target,Garage.active(target),"bollo").equals("2027-01-31")&&VehicleCare.due(target,Garage.active(target),"assicurazione").isEmpty(),"restore isolated care");
+  Prefs.setFuel(target,2);check(Prefs.consumption(target)==8&&Prefs.tankCapacity(target)==30.5&&Prefs.fillLevel(target)==55&&Prefs.tankReviewed(target),"restore separate fuel profile");Prefs.setFuel(target,0);
   check(target.getSharedPreferences("widget_trip_"+Garage.active(target),0).getString("trip_destination","").equals("Milano"),"restore legacy trip");
   check(BackupStore.hasPrevious(target),"automatic previous copy");
   BackupStore.restore(target,BackupStore.previousSnapshot(target));

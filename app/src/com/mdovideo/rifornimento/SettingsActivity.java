@@ -114,7 +114,7 @@ public class SettingsActivity extends Activity {
                 new View.OnClickListener() {
                     public void onClick(View v) {
                         Ui.askNumber(a, "Consumo dell'auto", "Litri ogni 100 km, o kg se vai a metano.",
-                                "L/100 km", Fuel.n1(Prefs.consumption(a)), 50, new Ui.NumberCallback() {
+                                Prefs.fuel(a)==3?"kg/100 km":"L/100 km", Prefs.consumption(a)>0?Fuel.n1(Prefs.consumption(a)):"", 50, new Ui.NumberCallback() {
                                     public void onNumber(double value) {
                                         Prefs.setConsumption(a, value);
                                         Prefs.setCarSource(a, "Manuale");

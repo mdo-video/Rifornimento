@@ -736,6 +736,7 @@ public class MainActivity extends Activity {
             ui.post(new Runnable(){public void run(){if(isFinishing()||isDestroyed()||fuelEditor!=target||!target.dialog.isShowing())return;if(photo==null)target.failure("Non riesco ad aprire la fotografia.");else target.showPhoto(photo);}});
         }}).start();
     }
+    private void changeFuel(int fuel){VehicleParameters.changeFuel(this,fuel,()->{visibleOthers=20;visibleMissing=10;render();});}
     private void render() {
         FuelWidgets.redraw(this);
         if (!Prefs.setupDone(this)) {
@@ -773,7 +774,7 @@ public class MainActivity extends Activity {
         String shortCar = car.replaceFirst("(?i)\\s+\\d+\\s*(?:MT|AT|CVT)\\b.*", "").replaceFirst("(?i)\\s*\\(.*\\)$", "");
         String subtitle = car.isEmpty() ? "Tocca per scegliere il veicolo" :
                 (details.replaceFirst("^.*?((?:19|20)[0-9]{2}).*$", "$1") + " · ") + Fuel.NAMES[fuel] + " · "
-                + Fuel.n1(Prefs.consumption(this)) + (fuel == 3 ? " kg/100 km" : " L/100 km");
+                + (Prefs.consumption(this)>0?Fuel.n1(Prefs.consumption(this)) + (fuel == 3 ? " kg/100 km" : " L/100 km"):"Consumo da configurare");
         TextView arrow = Ui.text(this, "Garage ›", 13, Ui.ACCENT);
         final LinearLayout vehicle = Ui.settingRow(this, R.drawable.i_car,
                 car.isEmpty() ? "Seleziona automobile" : shortCar, subtitle, 0, arrow,
@@ -830,7 +831,7 @@ public class MainActivity extends Activity {
         TextView fuelSelect=Ui.chip(this,Fuel.NAMES[fuel]+" ▾",true);
         fuelSelect.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),0);
         fuelSelect.setOnClickListener(new View.OnClickListener(){public void onClick(View w){
-            Ui.choiceSheet(MainActivity.this,"Carburante",null,Fuel.NAMES,null,null,fuel,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){Prefs.setFuel(MainActivity.this,n);visibleOthers=20;visibleMissing=10;render();}});
+            Ui.choiceSheet(MainActivity.this,"Carburante",null,Fuel.NAMES,null,null,fuel,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){changeFuel(n);}});
         }});
         filters.addView(fuelSelect,new LinearLayout.LayoutParams(0,-2,1));
         if(fuel<2){
@@ -861,6 +862,7 @@ public class MainActivity extends Activity {
         double reference=Fuel.referencePrice(data,fuel);
         double litres=Fuel.comparisonQuantity(budget,reference,Prefs.tankCapacity(this),Prefs.fillLevel(this),isFullTank());
         double cons=Prefs.consumption(this);
+        if(!(cons>0)){col.addView(Ui.text(this,"Imposta il consumo per "+Fuel.NAMES[fuel]+" prima di confrontare le soste.",14,Ui.MUTED),Ui.wide(this,8));Button configure=Ui.button(this,"Imposta consumo",Ui.FILLED);configure.setOnClickListener(v->VehicleParameters.consumption(this,()->render()));col.addView(configure,Ui.wide(this,6));addRefuelButton(page);return;}
         LinearLayout controls=Ui.row(this);
         TextView basis=Ui.text(this,isFullTank()?"Fai il pieno ▾":"Budget "+Fuel.e2(budget)+" €  ▾",13,Ui.ON_SECONDARY_CONTAINER);
         basis.setGravity(Gravity.CENTER);basis.setMinHeight(Ui.dp(this,44));
@@ -1029,7 +1031,7 @@ public class MainActivity extends Activity {
         c.addView(price,new LinearLayout.LayoutParams(-1,-2));
         c.setContentDescription(Fuel.NAMES[f]+", "+number+" "+Fuel.UNITS[f]+(selected?", selezionato":""));
         c.setFocusable(true);
-        c.setOnClickListener(new View.OnClickListener(){public void onClick(View v){Prefs.setFuel(MainActivity.this,f);visibleOthers=20;visibleMissing=10;render();}});
+        c.setOnClickListener(new View.OnClickListener(){public void onClick(View v){changeFuel(f);}});
         return c;
     }
 

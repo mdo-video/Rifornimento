@@ -8,7 +8,7 @@ def count(raw,name):
         if name=='tanks.tsv':
             assert len(a)==7 and a[0].strip()
             start,end,cc,hp,f=map(int,a[1:6]); v=float(a[6])
-            assert 1880<=start<=end<=2200 and cc>0 and hp>0 and f in (0,1) and 10<=v<=250
+            assert 1880<=start<=end<=2200 and cc>0 and hp>0 and f in range(4) and (1 if f==3 else 5 if f==2 else 10)<=v<=(100 if f==3 else 250)
         else:
             assert len(a)==3 and a[1].strip()
             f=int(a[0]);v=float(a[2])

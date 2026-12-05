@@ -4,7 +4,7 @@ import java.io.*;
 import java.util.*;
 import java.util.regex.*;
 final class TankCatalog {
-    static final String CREDIT="vehicle-makes-models / autoevolution.com · ODbL 1.0; dati Lancia da documentazione del costruttore";
+    static final String CREDIT="vehicle-makes-models / autoevolution.com · ODbL 1.0; schede ufficiali Lancia, Fiat e Dacia (fonti in TANK-DATA.md)";
     static String canonical(String name){
         String s=VehicleCatalog.norm(name==null?"":name).replaceAll("\\s+"," ");
         return s.replaceFirst("^vw ","volkswagen ").replaceFirst("^mercedes(?: benz)? ","mercedes benz ").replaceFirst("^alfa romeo ","alfaromeo ").replaceFirst("^land rover ","landrover ").replaceFirst("^ssang yong ","ssangyong ").replaceFirst("^skoda auto ","skoda ");
@@ -28,18 +28,43 @@ final class TankCatalog {
         }
     }
     static final class Candidate{
-        String name;int start,end,cc,hp;double capacity;
-        String description(){return start+"–"+end+" · "+cc+" cm³ · "+hp+" CV · "+String.format(Locale.ITALY,"%.1f",capacity)+" L";}
+        String name,source="";int start,end,cc,hp,fuel;double capacity;
+        String description(){return start+"–"+end+" · "+cc+" cm³ · "+hp+" CV · "+String.format(Locale.ITALY,"%.1f",capacity)+(fuel==3?" kg":" L")+(source.isEmpty()?"":" · "+source);}
     }
-    // Factory LPG, not the petrol tank; no automatic estimate for conversions.
+    // Curated factory bifuel facts. Do not equate LPG gross volume or CNG water volume with usable fuel.
+    static boolean bifuelName(String name){
+        String n=canonical(name);return n.matches(".*\\b(?:gpl|lpg|cng|metano|natural power|easypower|ecochic|eco g|bifuel|bi fuel)\\b.*");
+    }
     static Candidate manufacturerCandidate(String name,String details,int fuel){
-        if(fuel!=2||name==null||!VehicleCatalog.norm(name).equals("lancia ypsilon 1.2l 5mt lpg fwd 69 hp"))return null;
-        Spec s=Spec.parse(details);if(s==null||s.cc!=1242||s.start<2012||s.start>2023||(s.hp!=69&&s.hp!=70))return null;
-        Candidate c=new Candidate();c.name="Lancia Ypsilon 1.2 69 CV GPL Ecochic (fonte Lancia)";c.start=2012;c.end=2023;c.cc=1242;c.hp=69;c.capacity=30.5;return c;
+        return manufacturerCandidate(name,details,fuel,false);
+    }
+    static Candidate manufacturerSuggestion(String name,String details,int fuel){return manufacturerCandidate(name,details,fuel,true);}
+    private static boolean validCapacity(double n,int fuel){return fuel>=0&&fuel<=3&&n>=(fuel==3?1:fuel==2?5:10)&&n<=(fuel==3?100:250);}
+    private static Candidate manufacturerCandidate(String name,String details,int fuel,boolean suggestion){
+        String n=canonical(name);Spec s=Spec.parse(details);
+        if(s==null)return null;
+        int from=0,to=0,cc=0,hp=0;double cap=0;String label="",source="";
+        // Explicit factory equipment for automatic use; generic 1.2 Ypsilon can only be suggested.
+        if(n.startsWith("lancia ypsilon ")&&s.cc==1242&&n.matches(".*\\b1\\.2l?\\b.*")&&(n.matches(".*\\b(?:lpg|gpl|ecochic)\\b.*")||suggestion&&fuel==0&&!bifuelName(n))){
+            from=2012;to=2023;cc=1242;hp=69;cap=fuel==0?40:fuel==2?30.5:0;
+            label="Lancia Ypsilon 1.2 69 CV Ecochic GPL";source="Lancia · scheda tecnica 2012 / libretto 2023";
+        }else if(n.startsWith("fiat panda ")&&s.cc==1242&&n.matches(".*\\b1\\.2l?\\b.*")&&n.matches(".*\\b(?:lpg|gpl|easypower)\\b.*")){
+            from=2012;to=2012;cc=1242;hp=69;cap=fuel==0?37:fuel==2?30.5:0;
+            label="Fiat Panda 1.2 69 CV EasyPower";source="Fiat · scheda tecnica 2012";
+        }else if(n.startsWith("fiat panda ")&&s.cc==875&&n.matches(".*\\b(?:cng|metano|natural power)\\b.*")){
+            from=2012;to=2012;cc=875;hp=80;cap=fuel==0?35:fuel==3?12:0;
+            label="Fiat Panda 0.9 TwinAir 80 CV Natural Power";source="Fiat · scheda tecnica 2012";
+        }
+        else if(fuel==2&&(n.startsWith("dacia sandero ")||n.startsWith("dacia jogger "))&&n.matches(".*\\beco g\\b.*")&&s.cc>=1190&&s.cc<=1205&&s.hp>=119&&s.hp<=121){
+            from=2026;to=2026;cc=s.cc;hp=120;cap=n.startsWith("dacia sandero ")?49.6:48.8;
+            label=n.startsWith("dacia sandero ")?"Dacia Sandero / Stepway Eco-G 120":"Dacia Jogger Eco-G 120";source="Dacia · gamma 2026";
+        }
+        if(!(cap>0)||s.start<from||s.end>to||s.hp>0&&Math.abs(s.hp-hp)>1||!suggestion&&s.hp<=0)return null;
+        Candidate c=new Candidate();c.name=label;c.start=from;c.end=to;c.cc=cc;c.hp=hp;c.capacity=cap;c.fuel=fuel;c.source=source;return c;
     }
     static double lookup(Context c,String name,String details,int fuel){
         Candidate m=manufacturerCandidate(name,details,fuel);Spec ms=Spec.parse(details);if(m!=null&&ms.end<=m.end&&!details.matches(".*[-–]\\s*·.*"))return m.capacity;
-        if(fuel<0||fuel>1||name==null)return 0;
+        if(fuel<0||fuel>3||name==null)return 0;
         Spec s=Spec.parse(details);if(s==null||s.hp<=0||details.matches(".*[-–]\\s*·.*"))return 0;
         try{return lookup(CatalogFiles.open(c,CatalogFiles.TANKS),name,s.start,s.end,s.cc,s.hp,fuel);}catch(Exception e){return 0;}
     }
@@ -55,7 +80,7 @@ final class TankCatalog {
                     int ys=Integer.parseInt(a[1]),ye=Integer.parseInt(a[2]);
                     if(ys>start||ye<end||Integer.parseInt(a[3])!=cc||Math.abs(Integer.parseInt(a[4])-hp)>1||Integer.parseInt(a[5])!=fuel)continue;
                     double n=Double.parseDouble(a[6]);
-                    if(!(n>=10&&n<=250))continue;
+                    if(!validCapacity(n,fuel))continue;
                     if(result>0&&Math.abs(result-n)>.01)return 0;result=n;
                 }catch(NumberFormatException ignored){}
             }
@@ -63,21 +88,22 @@ final class TankCatalog {
         return result;
     }
     static List<Candidate> candidates(Context c,String name,String details,int fuel){
-        Candidate m=manufacturerCandidate(name,details,fuel);if(m!=null)return Collections.singletonList(m);
-        if(fuel<0||fuel>1)return Collections.emptyList();
-        try{return candidates(CatalogFiles.open(c,CatalogFiles.TANKS),name,details,fuel);}catch(Exception e){return Collections.emptyList();}
+        Candidate m=manufacturerCandidate(name,details,fuel,true);
+        if(fuel<0||fuel>3)return Collections.emptyList();
+        List<Candidate> list=new ArrayList<Candidate>();if(m!=null)list.add(m);
+        try{list.addAll(candidates(CatalogFiles.open(c,CatalogFiles.TANKS),name,details,fuel));}catch(Exception ignored){}return list;
     }
     static List<Candidate> candidates(InputStream in,String name,String details,int fuel)throws IOException{
         List<Candidate> result=new ArrayList<Candidate>();Set<String> seen=new HashSet<String>();
         Spec spec=Spec.parse(details);String query=canonical(name);String[] q=query.split(" +");
         try(BufferedReader reader=new BufferedReader(new InputStreamReader(in,"UTF-8"))){
-            if(q.length<2||fuel<0||fuel>1)return result;
+            if(q.length<2||fuel<0||fuel>3)return result;
             String line;while((line=reader.readLine())!=null){
                 String[] a=line.split("\t",-1);if(a.length!=7)continue;
-                String key=canonical(a[0]);if(!(key.equals(query)||key.startsWith(query+" ")||query.startsWith(key+" ")||sameFamily(query,key)))continue;
+                String key=canonical(a[0]);if(fuel==0&&bifuelName(name)&&!key.equals(query))continue;if(!(key.equals(query)||key.startsWith(query+" ")||query.startsWith(key+" ")||sameFamily(query,key)))continue;
                 try{
-                    Candidate c=new Candidate();c.name=a[0];c.start=Integer.parseInt(a[1]);c.end=Integer.parseInt(a[2]);c.cc=Integer.parseInt(a[3]);c.hp=Integer.parseInt(a[4]);c.capacity=Double.parseDouble(a[6]);
-                    if(Integer.parseInt(a[5])!=fuel||!(c.capacity>=10&&c.capacity<=250))continue;
+                    Candidate c=new Candidate();c.name=a[0];c.start=Integer.parseInt(a[1]);c.end=Integer.parseInt(a[2]);c.cc=Integer.parseInt(a[3]);c.hp=Integer.parseInt(a[4]);c.capacity=Double.parseDouble(a[6]);c.fuel=fuel;
+                    if(Integer.parseInt(a[5])!=fuel||!validCapacity(c.capacity,fuel))continue;
                     if(spec!=null&&(c.start>spec.end||c.end<spec.start||spec.cc>0&&c.cc!=spec.cc||(spec.hp>0&&Math.abs(c.hp-spec.hp)>2)))continue;
                     if(seen.add(c.name+"|"+c.description()))result.add(c);
                 }catch(NumberFormatException ignored){}
