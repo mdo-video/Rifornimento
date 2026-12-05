@@ -72,11 +72,11 @@ final class Prefs {
     static int aciYear(Context c){return vp(c).getInt("aci_year:"+tankKey(c),0);}
     static void setAciRate(Context c,double rate){vp(c).edit().putFloat("aci_rate:"+tankKey(c),(float)rate).putInt("aci_year:"+tankKey(c),java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)).apply();}
     private static String tankKey(Context c){return "tank:"+carModel(c)+":"+carDetails(c)+":"+fuel(c);}
-    static double tankCapacity(Context c){return vp(c).getFloat(tankKey(c),0);}
-    static void setTankCapacity(Context c,double n){vp(c).edit().putFloat(tankKey(c),(float)n).apply();}
+    static double tankCapacity(Context c){double n=vp(c).getFloat(tankKey(c),0);return Double.isFinite(n)&&n>0&&n<=250?n:0;}
+    static void setTankCapacity(Context c,double n){if(Double.isFinite(n)&&n>=0&&n<=250)vp(c).edit().putFloat(tankKey(c),(float)n).apply();}
     static String fillKey(Context c){return "fill:"+tankKey(c);}
-    static int fillLevel(Context c){return vp(c).getInt(fillKey(c),-1);}
-    static void setFillLevel(Context c,int level){vp(c).edit().putInt(fillKey(c),level).remove("range:"+tankKey(c)).apply();FuelWidgets.redraw(c);}
+    static int fillLevel(Context c){int n=vp(c).getInt(fillKey(c),-1);return n>=0&&n<=100?n:-1;}
+    static void setFillLevel(Context c,int level){if(level< -1||level>100)return;vp(c).edit().putInt(fillKey(c),level).remove("range:"+tankKey(c)).apply();FuelWidgets.redraw(c);}
     static int manualRange(Context c){return vp(c).getInt("range:"+tankKey(c),-1);}
     static void setManualRange(Context c,int km){if(km<0)vp(c).edit().remove("range:"+tankKey(c)).apply();else vp(c).edit().putInt("range:"+tankKey(c),km).apply();FuelWidgets.redraw(c);}
     static int rangeKm(Context c){int manual=manualRange(c);return manual>=0?manual:Fuel.rangeKm(tankCapacity(c),fillLevel(c),consumption(c));}
@@ -103,11 +103,11 @@ final class Prefs {
     }
 
     static double consumption(Context c) {
-        return vp(c).getFloat("cons", 5.5f);
+        double n=vp(c).getFloat("cons",5.5f);return Double.isFinite(n)&&n>0&&n<=50?n:0;
     }
 
     static void setConsumption(Context c, double v) {
-        vp(c).edit().putFloat("cons", (float) v).apply();
+        if(Double.isFinite(v)&&v>0&&v<=50)vp(c).edit().putFloat("cons",(float)v).apply();
     }
 
     static boolean dynamicSaving(Context c){
@@ -192,13 +192,13 @@ final class Prefs {
 
     /** Euro usati nei calcoli: manuale, poi dopo 10 rifornimenti la media degli ultimi 10. */
     static double budget(Context c) {
-        if (usingAuto(c)) {
-            List<Double> l = log(c);
+        SharedPreferences store=vp(c);List<Double> l=log(store);
+        if(store.getBoolean("auto",true)&&l.size()>=AUTO_AFTER){
             double sum = 0;
             for (int i = l.size() - AUTO_AFTER; i < l.size(); i++) sum += l.get(i);
             return sum / AUTO_AFTER;
         }
-        return manualEuros(c);
+        return store.getFloat("euros",40f);
     }
 
     static String budgetSource(Context c) {

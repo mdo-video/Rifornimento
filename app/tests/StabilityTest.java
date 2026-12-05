@@ -16,6 +16,8 @@ public final class StabilityTest{
   Prefs.setTankCapacity(c,40);Prefs.setFillLevel(c,30);Prefs.setManualRange(c,200);Prefs.addLog(c,50);Prefs.setAciRate(c,.5);
   check(Garage.select(c,Garage.LEGACY)&&Prefs.history(c).size()==2&&Prefs.fillLevel(c)==70&&Prefs.manualRange(c)==618&&Math.abs(Prefs.aciRate(c)-.354)<.00001,"legacy restored");
   check(Garage.select(c,second)&&Prefs.history(c).size()==1&&Prefs.fillLevel(c)==30&&Prefs.manualRange(c)==200,"second restored");
+  Prefs.setTankCapacity(c,Double.NaN);Prefs.setFillLevel(c,120);Prefs.setConsumption(c,Double.POSITIVE_INFINITY);
+  check(Prefs.tankCapacity(c)==40&&Prefs.fillLevel(c)==30&&Prefs.consumption(c)==5,"invalid vehicle values do not overwrite saved data");
   check(Garage.create(c,"Third","",1,5,"test")&&!Garage.create(c,"Fourth","",0,5,"test"),"three default slots");
   check(Garage.expand(c,20)&&!Garage.expand(c,21),"slot limits");
   for(int i=3;i<20;i++)check(Garage.create(c,"Auto "+i,"",0,5,"test"),"add up to 20");

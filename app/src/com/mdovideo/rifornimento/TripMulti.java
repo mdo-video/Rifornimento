@@ -36,7 +36,7 @@ final class TripMulti {
             double price=s.priceFor(fuel,mode);if(!(price>0)||!Double.isFinite(price))continue;
             for(int leg=0;leg<(back==null?1:2);leg++){
                 TripLogic.Projection p=(leg==0?out:back).project(s.lat,s.lng);
-                if(p.distance>TripLogic.CORRIDOR)continue;
+                if(p.distance>TripLogic.CORRIDOR||!TripLogic.directionCompatible(s,leg==0?out:back))continue;
                 Stop stop=new Stop();stop.station=s;stop.leg=leg;stop.progress=p.progress+(leg==0?0:out.km);stop.offset=p.distance;stop.price=price;stop.fresh=TripLogic.fresh(s,fuel,mode,now);all.add(stop);
             }
         }
@@ -52,6 +52,7 @@ final class TripMulti {
             double target=cursor+reach*fraction;
             Stop best=null;double score=Double.POSITIVE_INFINITY;
             for(Stop s:all){
+                if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();
                 if(s.offset>maxOffset)continue;
                 double delta=s.progress-cursor,detour=2*s.offset*1.6;
                 if(delta<Math.min(3,reach*.05)||delta+detour>reach*.95||s.progress>=base-.1)continue;
@@ -111,11 +112,12 @@ final class TripMulti {
     }
     static Plan evaluate(List<Stop> stops,double[] positions,double total,double minutes,double base,double baseMinutes,double cap,int level,double consumption,int manual,boolean full){return evaluate(stops,positions,total,minutes,base,baseMinutes,cap,level,consumption,manual,full,TripLogic.DEFAULT_RESERVE);}
     static Plan evaluate(List<Stop> stops,double[] positions,double total,double minutes,double base,double baseMinutes,double cap,int level,double consumption,int manual,boolean full,int percent){
-        if(stops.isEmpty()||stops.size()>MAX_STOPS||positions.length!=stops.size()||cap<=0||level<0||level>100||consumption<=0||manual==0||!Double.isFinite(total)||!Double.isFinite(minutes)||total<base-.5)return null;
+        if(stops.isEmpty()||stops.size()>MAX_STOPS||positions.length!=stops.size()||!(cap>0)||!Double.isFinite(cap)||level<0||level>100||!(consumption>0)||!Double.isFinite(consumption)||manual==0||!Double.isFinite(total)||!Double.isFinite(minutes)||!Double.isFinite(base)||!Double.isFinite(baseMinutes)||minutes<0||total<base-.5)return null;
         Plan plan=new Plan();plan.km=total;plan.minutes=minutes;plan.extraKm=Math.max(0,total-base);plan.extraMinutes=Math.max(0,minutes-baseMinutes);
         plan.initial=cap*level/100.0;plan.burn=burn(consumption,plan.initial,manual);plan.reserve=reserve(cap,plan.initial,manual,percent);
         double fuel=plan.initial,cursor=0;
         for(int i=0;i<stops.size();i++){
+            if(!(stops.get(i).price>0)||!Double.isFinite(stops.get(i).price))return null;
             double at=positions[i],next=i+1<positions.length?positions[i+1]:total;
             if(!Double.isFinite(at)||at<cursor||next<at||next>total+.001)return null;
             fuel-=(at-cursor)*plan.burn;

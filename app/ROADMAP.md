@@ -33,3 +33,6 @@ Nome dell'operazione direttamente nel pulsante di annullamento, progresso ponder
 
 ### 1.68 — risparmio stimato verificabile
 Confronto con il piano verificato a minore tempo di deviazione, non con una spesa tradizionale ipotetica; prezzi recenti, alternativa distinta e parametri confrontabili. Parità di carburante finale, valorizzazione differenze con media prezzi recenti del corridoio. Spesa alla pompa separata; eventuale costo maggiore dichiarato; tempi e km separati. Test Android e prestazioni restano aperti. Prossimo obiettivo 1.69.
+
+### 1.69 — consolidamento (prima revisione)
+Filtro conservativo delle direzioni esplicite dei distributori su geometria locale del percorso e verifica delle tappe; non garantisce accessibilità quando le indicazioni mancano. Cache RAM limitata per singolo calcolo, riuso proiezioni, controlli delle risposte, cancellazione e valori veicolo. Test automatici aggiunti; verifiche su Android, misure RAM/CPU e audit completo dei moduli restano necessari. Non si introduce nuova architettura; milestone 1.70 invariata e gate commerciali aperti.

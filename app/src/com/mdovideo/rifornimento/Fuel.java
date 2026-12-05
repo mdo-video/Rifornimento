@@ -5,6 +5,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -101,7 +102,7 @@ final class Fuel {
     static boolean hasCache(File dir){return priceStamp(dir)>0&&registryStamp(dir)>0;}
     static boolean cacheDue(File dir,long now){
         long p=priceStamp(dir),a=registryStamp(dir);
-        return p<=0||a<=0||now-p>=PRICES_MAX_AGE||now-a>=REGISTRY_MAX_AGE;
+        return p<=0||a<=0||p>now||a>now||now-p>=PRICES_MAX_AGE||now-a>=REGISTRY_MAX_AGE;
     }
 
     static synchronized boolean refreshCache(File dir,boolean force) throws IOException {
@@ -128,30 +129,25 @@ final class Fuel {
     }
 
     private static void refresh(File f, String url, long maxAge, boolean force) throws IOException {
-        if (!force && f.exists() && System.currentTimeMillis() - f.lastModified() < maxAge) return;
+        long age=System.currentTimeMillis()-f.lastModified();if(!force&&f.exists()&&age>=0&&age<maxAge)return;
         File tmp = new File(f.getPath() + ".tmp");
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
             c.setConnectTimeout(15000);
             c.setReadTimeout(60000);
-            c.setRequestProperty("User-Agent", "Rifornimento/1.44");
+            c.setRequestProperty("User-Agent", "Rifornimento/1.69");
             c.setUseCaches(false);c.setRequestProperty("Cache-Control","no-cache");c.setRequestProperty("Pragma","no-cache");
             int code = c.getResponseCode();
             if (code != 200) throw new IOException("Server MIMIT: errore " + code);
-            InputStream in = c.getInputStream();
-            OutputStream out = new FileOutputStream(tmp);
-            try {
+            try(InputStream in=c.getInputStream();OutputStream out=new FileOutputStream(tmp)){
                 byte[] buf = new byte[65536];
-                int n;
-                while ((n = in.read(buf)) > 0) {
+                int n;long bytes=0;
+                while ((n = in.read(buf)) != -1) {
                     if(Thread.currentThread().isInterrupted())throw new IOException("Download sospeso");
-                    out.write(buf,0,n);
+                    bytes+=n;if(bytes>64L*1024*1024)throw new IOException("Dati MIMIT troppo grandi");out.write(buf,0,n);
                 }
-            } finally {
-                out.close();
-                in.close();
             }
-        } finally {
+        } catch(IOException e){tmp.delete();throw e;} finally {
             c.disconnect();
         }
         if (tmp.length() < 1000 || looksLikeHtml(tmp)) {
@@ -252,6 +248,7 @@ final class Fuel {
             int max = Math.max(Math.max(cId, cBrand), Math.max(Math.max(cName, cAddr), Math.max(cTown, Math.max(cLat, cLng))));
             String line;
             while ((line = a.next()) != null) {
+                if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Lettura annullata");
                 String[] f = split(line, a.delim);
                 if (f.length <= max) continue;
                 double la = num(f[cLat]);
@@ -289,6 +286,7 @@ final class Fuel {
             int max = Math.max(Math.max(cId, cDesc), Math.max(cPrice, cSelf));
             String line;
             while ((line = p.next()) != null) {
+                if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Lettura annullata");
                 String[] f = split(line, p.delim);
                 if (f.length <= max) continue;
                 Station s = byId.get(f[cId].trim());

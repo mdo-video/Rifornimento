@@ -13,7 +13,7 @@ final class Garage {
     static SharedPreferences profile(Context c,String id){return c.getSharedPreferences(LEGACY.equals(id)?"rifornimento":"vehicle_"+id,Context.MODE_PRIVATE);}
     static SharedPreferences current(Context c){return profile(c,active(c));}
     static int slots(Context c){return Math.min(MAX_SLOTS,Math.max(Math.max(DEFAULT_SLOTS,ids(c).size()),meta(c).getInt("slots",DEFAULT_SLOTS)));}
-    static boolean expand(Context c,int count){return count>=slots(c)&&count<=MAX_SLOTS&&meta(c).edit().putInt("slots",count).commit();}
+    static synchronized boolean expand(Context c,int count){return count>=slots(c)&&count<=MAX_SLOTS&&meta(c).edit().putInt("slots",count).commit();}
     static synchronized boolean select(Context c,String id){if(!ids(c).contains(id))return false;boolean ok=meta(c).edit().putString("active",id).commit();if(ok)FuelWidgets.redraw(c);return ok;}
     static synchronized boolean create(Context c,String name,String details,int fuel,double consumption,String source){
         if(name==null||name.trim().isEmpty()||details==null||source==null||fuel<0||fuel>3||!(consumption>0&&consumption<=50))return false;

@@ -71,7 +71,7 @@ final class TripLogic {
     static double required(double km,double consumption,double capacity,int level,int manualRange,int percent){
         if(!(km>=0)||!(capacity>0)||level<0||level>100||!(consumption>0))return Double.NaN;
         double initial=capacity*level/100.0,burn=TripMulti.burn(consumption,initial,manualRange);
-        double q=Math.max(0,km*burn+reserve(capacity,percent)-initial);
+        double q=Math.max(0,km*burn+TripMulti.reserve(capacity,initial,manualRange,percent)-initial);
         if(manualRange>=0){double efficiency=100/consumption;if(initial>0&&manualRange>0)efficiency=Math.min(efficiency,manualRange/initial);q=Math.max(q,(km-manualRange*.9)/(efficiency*.9));}
         return Math.max(0,Math.ceil(q*10-1e-8)/10);
     }
@@ -98,14 +98,39 @@ final class TripLogic {
         }
         return new Route(geometry,total,time,km,minutes);
     }
+    // Only explicit direction labels: never infer a carriageway from a station's brand or city.
+    private static final java.util.regex.Pattern DIRECTION=java.util.regex.Pattern.compile("\\bdir(?:ezione)?\\.?\\s*[:\\-]?\\s*(nord|sud|est|ovest|north|south|east|west)\\b",java.util.regex.Pattern.CASE_INSENSITIVE);
+    static int declaredDirection(Fuel.Station station){
+        java.util.regex.Matcher m=DIRECTION.matcher((station.address==null?"":station.address)+" "+(station.title==null?"":station.title));
+        int result=0;
+        while(m.find()){
+            String s=m.group(1).toLowerCase(Locale.ROOT);
+            int next=s.equals("nord")||s.equals("north")?1:s.equals("sud")||s.equals("south")?2:s.equals("est")||s.equals("east")?3:4;
+            if(result!=0&&result!=next)return -1;
+            result=next;
+        }
+        return result;
+    }
+    static boolean headingMatches(int direction,double dx,double dy){
+        if(direction==0)return true;
+        double length=Math.hypot(dx,dy);
+        if(direction<0||!Double.isFinite(length)||length<.001)return false;
+        double dot=(direction==1?dy:direction==2?-dy:direction==3?dx:-dx)/length;
+        return dot>=.20; // ambiguous transverse headings are not accepted as verified
+    }
+    static boolean directionCompatible(Fuel.Station station,Corridor corridor){
+        int dir=declaredDirection(station);if(dir==0)return true;
+        return corridor.matchesDirection(station.lat,station.lng,dir);
+    }
     static final class Projection{
         double distance=Double.POSITIVE_INFINITY,progress;
     }
     static final class Corridor{
-        final List<Point> points=new ArrayList<Point>();final double[] cumulative;
+        final List<Point> points=new ArrayList<Point>();final List<Point> original;final double[] cumulative;
+        private final LinkedHashMap<String,Projection> nearby=new LinkedHashMap<String,Projection>(16,.75f,true);
         final double minLat,maxLat,minLng,maxLng,km;
         Corridor(Route route){
-            km=route.km;List<Point> p=route.points;
+            km=route.km;List<Point> p=route.points;original=p;
             int step=Math.max(1,(p.size()+999)/1000);
             for(int i=0;i<p.size();i+=step)points.add(p.get(i));if(points.get(points.size()-1)!=p.get(p.size()-1))points.add(p.get(p.size()-1));
             cumulative=new double[points.size()];
@@ -114,6 +139,8 @@ final class TripLogic {
             minLat=a-.04;maxLat=b+.04;minLng=c-.07;maxLng=d+.07;
         }
         Projection project(double lat,double lng){
+            if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();
+            String key=Double.toString(lat)+","+Double.toString(lng);Projection cached=nearby.get(key);if(cached!=null)return cached;
             Projection result=new Projection();
             if(lat<minLat||lat>maxLat||lng<minLng||lng>maxLng)return result;
             double xScale=111.195*Math.cos(Math.toRadians(lat)),yScale=111.195;
@@ -123,7 +150,30 @@ final class TripLogic {
                 double denom=dx*dx+dy*dy,t=denom<=0?0:Math.max(0,Math.min(1,-(ax*dx+ay*dy)/denom));
                 double dist=Math.hypot(ax+t*dx,ay+t*dy);
                 if(dist<result.distance){result.distance=dist;result.progress=(cumulative[i-1]+t*(cumulative[i]-cumulative[i-1]))/Math.max(.001,cumulative[cumulative.length-1])*km;}
-            }return result;
+            }
+            if(result.distance<=CORRIDOR){nearby.put(key,result);if(nearby.size()>4096)nearby.remove(nearby.keySet().iterator().next());}
+            return result;
+        }
+        boolean matchesDirection(double lat,double lng,int dir){
+            if(dir==0)return true;
+            if(dir<0||!Double.isFinite(lat)||!Double.isFinite(lng))return false;
+            double xs=111.195*Math.cos(Math.toRadians(lat)),ys=111.195,best=Double.POSITIVE_INFINITY;int near=-1;
+            for(int i=1;i<original.size();i++){
+                if((i&255)==0&&Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();
+                Point a=original.get(i-1),b=original.get(i);
+                if(lat<Math.min(a.lat,b.lat)-.035||lat>Math.max(a.lat,b.lat)+.035||lng<Math.min(a.lng,b.lng)-.05||lng>Math.max(a.lng,b.lng)+.05)continue;
+                double ax=(a.lng-lng)*xs,ay=(a.lat-lat)*ys,bx=(b.lng-lng)*xs,by=(b.lat-lat)*ys,dx=bx-ax,dy=by-ay;
+                double d=dx*dx+dy*dy;if(d<1e-10)continue;
+                double t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/d));double dist=Math.hypot(ax+t*dx,ay+t*dy);
+                if(dist<best){best=dist;near=i;}
+            }
+            if(near<1||best>CORRIDOR)return false;
+            // Smooth the local heading over neighboring road segments, not the global direction to destination.
+            int first=near-1,last=near;double length=0;
+            while(first>0&&length<.25){Point a=original.get(first-1),b=original.get(first);length+=Fuel.haversine(a.lat,a.lng,b.lat,b.lng);first--;}
+            length=0;while(last+1<original.size()&&length<.25){Point a=original.get(last),b=original.get(last+1);length+=Fuel.haversine(a.lat,a.lng,b.lat,b.lng);last++;}
+            Point a=original.get(first),b=original.get(last);
+            return headingMatches(dir,(b.lng-a.lng)*xs,(b.lat-a.lat)*ys);
         }
     }
     static final class Candidate{
@@ -144,16 +194,16 @@ final class TripLogic {
     static List<Candidate> shortlist(Fuel.Dataset d,Corridor out,Corridor back,int fuel,int mode,double quantity,double consumption,double reference,double capacity,int level,int manualRange,boolean full,long now,int percent){
         List<List<Candidate>> groups=new ArrayList<List<Candidate>>();for(int i=0;i<4;i++)groups.add(new ArrayList<Candidate>());
         for(Fuel.Station s:d.stations){
-            double p=s.priceFor(fuel,mode);if(!(p>0))continue;
+            double p=s.priceFor(fuel,mode);if(!(p>0)||!Double.isFinite(p))continue;
             boolean recent=fresh(s,fuel,mode,now);
             Projection a=out.project(s.lat,s.lng);
-            if(a.distance<=CORRIDOR){
+            if(a.distance<=CORRIDOR&&directionCompatible(s,out)){
                 double edge=Math.min(3,Math.max(.3,out.km*.2));
                 int group=a.progress<=edge?0:a.progress>=out.km-edge?2:1;
                 add(groups.get(group),s,group,0,a,a.progress,quantity,p,consumption,reference,capacity,level,manualRange,full,recent,percent);
             }
             if(back!=null){Projection z=back.project(s.lat,s.lng);
-                if(z.distance<=CORRIDOR)add(groups.get(3),s,3,1,z,out.km+z.progress,quantity,p,consumption,reference,capacity,level,manualRange,full,recent,percent);
+                if(z.distance<=CORRIDOR&&directionCompatible(s,back))add(groups.get(3),s,3,1,z,out.km+z.progress,quantity,p,consumption,reference,capacity,level,manualRange,full,recent,percent);
             }
         }
         Comparator<Candidate> order=new Comparator<Candidate>(){public int compare(Candidate a,Candidate b){if(a.fresh!=b.fresh)return a.fresh?-1:1;return Double.compare(a.rank,b.rank);}};
@@ -205,7 +255,7 @@ final class TripLogic {
         if(!(km>=0))return false;
         if(manualRange>=0&&km>Math.max(0,manualRange*.9))return false;
         if(!(capacity>0)||level<0||level>100||!(consumption>0))return manualRange>=0;
-        double reserve=reserve(capacity,percent);
+        double reserve=TripMulti.reserve(capacity,capacity*level/100.0,manualRange,percent);
         return capacity*level/100.0-km*TripMulti.burn(consumption,capacity*level/100.0,manualRange)>=reserve;
     }
     static Result evaluate(Candidate c,Route out,Route back,Route via,int fuel,int mode,double target,double reference,double consumption,double capacity,int level,boolean full,int manualRange){
@@ -213,7 +263,8 @@ final class TripLogic {
     }
     static Result evaluate(Candidate c,Route out,Route back,Route via,int fuel,int mode,double target,double reference,double consumption,double capacity,int level,boolean full,int manualRange,boolean automatic){return evaluate(c,out,back,via,fuel,mode,target,reference,consumption,capacity,level,full,manualRange,automatic,DEFAULT_RESERVE);}
     static Result evaluate(Candidate c,Route out,Route back,Route via,int fuel,int mode,double target,double reference,double consumption,double capacity,int level,boolean full,int manualRange,boolean automatic,int percent){
-        if(via.legKm.length!=2||consumption<=0||reference<=0)return null;
+        if(via.legKm.length!=2||!(consumption>0)||!(reference>0)||!Double.isFinite(consumption)||!Double.isFinite(reference)||manualRange==0)return null;
+        if(declaredDirection(c.station)!=0){Route side=c.leg==0?out:back;if(side==null||!directionCompatible(c.station,new Corridor(side))||!directionCompatible(c.station,new Corridor(via)))return null;}
         double base=out.km+(back==null?0:back.km),baseMin=out.minutes+(back==null?0:back.minutes);
         double total=via.km+(c.leg==0?(back==null?0:back.km):out.km);
         double totalMin=via.minutes+(c.leg==0?(back==null?0:back.minutes):out.minutes);
@@ -222,7 +273,7 @@ final class TripLogic {
         boolean known=capacity>0&&level>=0&&level<=100;
         double burn=known?TripMulti.burn(consumption,capacity*level/100.0,manualRange):consumption/100,extra=Math.max(0,total-base);
         double remaining=known?capacity*level/100.0-before*burn:Double.NaN;
-        double reserve=known?reserve(capacity,percent):0;
+        double reserve=known?TripMulti.reserve(capacity,capacity*level/100.0,manualRange,percent):0;
         if(known&&remaining<reserve)return null;
         if(manualRange>=0&&before>Math.max(0,manualRange*.9))return null;
         if((full||automatic)&&!known)return null;
@@ -231,7 +282,7 @@ final class TripLogic {
         if(quantity<=.001||!Double.isFinite(quantity)||capacity>0&&quantity>capacity+.001)return null;
         if(known&&remaining+quantity-after*burn<reserve)return null;
         if(manualRange>=0){double kmPerUnit=100/consumption;if(known&&level>0&&manualRange>0)kmPerUnit=Math.min(kmPerUnit,manualRange/(capacity*level/100.0));if(total>Math.max(0,manualRange*.9)+quantity*kmPerUnit*.9)return null;}
-        double price=c.station.priceFor(fuel,mode);if(!(price>0))return null;
+        double price=c.station.priceFor(fuel,mode);if(!(price>0)||!Double.isFinite(price))return null;
         Result r=new Result();r.candidate=c;r.price=price;r.quantity=quantity;r.pump=quantity*price;r.extraKm=extra;r.extraMin=Math.max(0,totalMin-baseMin);r.extraCost=extra*burn*reference;r.beforeKm=before;r.afterKm=after;r.verifiedRange=known;
         // Compare equal final fuel: additional fuel bought is credited at reference price.
         r.score=r.pump+r.extraCost+(target-quantity)*reference;

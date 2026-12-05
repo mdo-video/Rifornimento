@@ -14,7 +14,9 @@ final class TripRouting {
     static final long REQUEST_SPACING=1200,CACHE_AGE=24L*60*60*1000;
     static final int DAILY_REQUESTS=60, MAX_POINTS=8;
     private static long nextRequest,blockedUntil;
-    private static final LinkedHashMap<String,Cached> routes=new LinkedHashMap<String,Cached>(16,.75f,true);
+    private final LinkedHashMap<String,Cached> routes=new LinkedHashMap<String,Cached>(16,.75f,true);
+    private int cachedPoints;
+    private static final Object DISK_CACHE_LOCK=new Object();
     private static final class Cached{
         final long time;final TripLogic.Route route;
         Cached(TripLogic.Route r){time=System.currentTimeMillis();route=r;}
@@ -60,7 +62,7 @@ final class TripRouting {
         try{
             c.setConnectTimeout(12000);c.setReadTimeout(18000);c.setInstanceFollowRedirects(false);c.setUseCaches(false);
             c.setRequestProperty("Accept","application/json");
-            c.setRequestProperty("User-Agent","Rifornimento/1.66 (+https://github.com/mdo-video/Rifornimento)");
+            c.setRequestProperty("User-Agent","Rifornimento/1.69 (+https://github.com/mdo-video/Rifornimento)");
             int code=c.getResponseCode();
             if(code==429||code==403){backoff();throw new IOException("Limite richieste del servizio raggiunto. Riprova più tardi.");}
             if(code!=200&&code!=400)throw new IOException("Servizio percorso non disponibile (HTTP "+code+").");
@@ -105,7 +107,7 @@ final class TripRouting {
         }catch(Exception e){return null;}
     }
     private void saveCache(String suffix,JSONObject root){
-        try{
+        synchronized(DISK_CACHE_LOCK){try{
             byte[] data=root.toString().getBytes("UTF-8");if(data.length>4*1024*1024)return;
             File file=cacheFile(suffix),tmp=File.createTempFile("route-",".tmp",file.getParentFile());
             try{
@@ -120,7 +122,18 @@ final class TripRouting {
                 if(age<0||age>CACHE_AGE||kept>=40||bytes+f.length()>32L*1024*1024)f.delete();
                 else{kept++;bytes+=f.length();}
             }
-        }catch(Exception ignored){}
+        }catch(Exception ignored){}}
+    }
+    private TripLogic.Route memory(String key){
+        Cached c=routes.get(key);if(c==null)return null;
+        long age=System.currentTimeMillis()-c.time;if(age>=0&&age<CACHE_AGE)return c.route;
+        routes.remove(key);cachedPoints-=c.route.points.size();return null;
+    }
+    private void remember(String key,TripLogic.Route route){
+        if(route.points.size()>80000)return;
+        Cached old=routes.remove(key);if(old!=null)cachedPoints-=old.route.points.size();
+        routes.put(key,new Cached(route));cachedPoints+=route.points.size();
+        while(routes.size()>24||cachedPoints>80000){String first=routes.keySet().iterator().next();cachedPoints-=routes.remove(first).route.points.size();}
     }
     private static String coordinate(TripLogic.Point p){return String.format(Locale.US,"%.6f,%.6f",p.lng,p.lat);}
     interface LegProgress{void completed(int done,int total);}
@@ -141,15 +154,15 @@ final class TripRouting {
         if(offline)return offlineRoute(callback,points);
         String suffix=coords+"?overview=full&geometries=geojson&steps=false&alternatives=false&generate_hints=false&radiuses="+radii+"&continue_straight=false";
         String key=BASE.equals(base)?suffix:base+"|"+suffix;
-        synchronized(routes){Cached c=routes.get(key);if(c!=null&&System.currentTimeMillis()-c.time<CACHE_AGE)return c.route;}
+        TripLogic.Route cached=memory(key);if(cached!=null)return cached;
         JSONObject root=readCache(key);
         if(root!=null){
-            try{return parseRoute(root,points.length);}catch(Exception e){try{cacheFile(key).delete();}catch(Exception ignored){}}
+            try{TripLogic.Route parsed=parseRoute(root,points.length);remember(key,parsed);return parsed;}catch(Exception e){try{cacheFile(key).delete();}catch(Exception ignored){}}
         }
         root=request(suffix);
         TripLogic.Route result=parseRoute(root,points.length);
         saveCache(key,root);
-        synchronized(routes){routes.put(key,new Cached(result));while(routes.size()>24)routes.remove(routes.keySet().iterator().next());}
+        remember(key,result);
         return result;
     }
     private TripLogic.Route offlineRoute(LegProgress callback,TripLogic.Point[] points)throws Exception{
@@ -157,11 +170,12 @@ final class TripRouting {
         for(int i=0;i<points.length-1;i++){
             if(Thread.currentThread().isInterrupted())throw new InterruptedException();
             String key=(embedded?"embedded-"+EmbeddedRouting.VERSION+"-"+profile+"-v1-"+RoutingMapStore.revision(context)+"|":"brouter-car-fast-v1|")+coordinate(points[i])+";"+coordinate(points[i+1]);
-            JSONObject root=readCache(key);TripLogic.Route leg=null;
-            if(root!=null)try{leg=parseRoute(root,2);}catch(Exception e){try{cacheFile(key).delete();}catch(Exception ignored){}}
-            if(leg==null){root=embedded?EmbeddedRouting.leg(context,points[i],points[i+1],profile):BRouterRouting.leg(context,points[i],points[i+1]);leg=parseRoute(root,2);saveCache(key,root);}
+            JSONObject root=null;TripLogic.Route leg=memory(key);boolean fetched=false;
+            if(leg==null){root=readCache(key);if(root!=null)try{leg=parseRoute(root,2);}catch(Exception e){try{cacheFile(key).delete();}catch(Exception ignored){}}}
+            if(leg==null){root=embedded?EmbeddedRouting.leg(context,points[i],points[i+1],profile):BRouterRouting.leg(context,points[i],points[i+1]);leg=parseRoute(root,2);fetched=true;}
             double startLimit=i==0?.35:.08,endLimit=i==points.length-2?.35:.08;
             if(Fuel.haversine(points[i].lat,points[i].lng,leg.points.get(0).lat,leg.points.get(0).lng)>startLimit||Fuel.haversine(points[i+1].lat,points[i+1].lng,leg.points.get(leg.points.size()-1).lat,leg.points.get(leg.points.size()-1).lng)>endLimit)throw new IOException("BRouter: punto troppo distante dalla strada.");
+            if(fetched)saveCache(key,root);remember(key,leg);
             legs.add(leg);if(callback!=null)callback.completed(i+1,points.length-1);
         }
         return TripLogic.joinLegs(legs);
@@ -170,11 +184,13 @@ final class TripRouting {
         if(!"Ok".equals(root.optString("code")))throw new IOException("Percorso non disponibile.");
         JSONObject route=root.getJSONArray("routes").getJSONObject(0);
         JSONArray coordsOut=route.getJSONObject("geometry").getJSONArray("coordinates"),segments=route.getJSONArray("legs");
-        List<TripLogic.Point> geometry=new ArrayList<TripLogic.Point>();for(int i=0;i<coordsOut.length();i++){JSONArray p=coordsOut.getJSONArray(i);geometry.add(new TripLogic.Point(p.getDouble(1),p.getDouble(0)));}
+        List<TripLogic.Point> geometry=new ArrayList<TripLogic.Point>();for(int i=0;i<coordsOut.length();i++){JSONArray p=coordsOut.getJSONArray(i);double lat=p.getDouble(1),lng=p.getDouble(0);if(!Double.isFinite(lat)||!Double.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw new IOException("Percorso non valido: coordinate");geometry.add(new TripLogic.Point(lat,lng));}
         double[] km=new double[segments.length()],minutes=new double[km.length];
-        for(int i=0;i<km.length;i++){km[i]=segments.getJSONObject(i).getDouble("distance")/1000;minutes[i]=segments.getJSONObject(i).getDouble("duration")/60;if(!(km[i]>=0)||!Double.isFinite(minutes[i])||minutes[i]<0)throw new IOException("Percorso non valido");}
+        for(int i=0;i<km.length;i++){km[i]=segments.getJSONObject(i).getDouble("distance")/1000;minutes[i]=segments.getJSONObject(i).getDouble("duration")/60;if(!(km[i]>=0)||!Double.isFinite(km[i])||!Double.isFinite(minutes[i])||minutes[i]<0)throw new IOException("Percorso non valido");}
         double total=route.getDouble("distance")/1000,time=route.getDouble("duration")/60;
         if(!TripLogic.validRouteShape(count,km.length,geometry.size(),total,time))throw new IOException("Percorso non valido");
+        double sum=0,duration=0;for(int i=0;i<km.length;i++){sum+=km[i];duration+=minutes[i];}
+        if(Math.abs(sum-total)>Math.max(.05,total*.001)||Math.abs(duration-time)>Math.max(.1,time*.001))throw new IOException("Percorso non valido: totali incoerenti");
         return new TripLogic.Route(geometry,total,time,km,minutes);
     }
 }

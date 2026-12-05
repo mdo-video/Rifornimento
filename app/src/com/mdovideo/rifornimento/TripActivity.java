@@ -175,6 +175,7 @@ public class TripActivity extends Activity {
         if(dest.isEmpty()){destination.setError("Inserisci la destinazione");return;}
         double budget=0;try{budget=Double.parseDouble(amount.getText().toString().trim().replace(',','.'));}catch(Exception ignored){}
         if(!full&&!automatic&&!(budget>0&&budget<=500)){amount.setError("Importo non valido");return;}
+        if(!(Prefs.consumption(this)>0)){status.setText("Controlla il consumo medio dell’auto nelle impostazioni.");return;}
         if((full||automatic)&&(Prefs.tankCapacity(this)<=0||Prefs.fillLevel(this)<0)){status.setText("Imposta capacità e livello del serbatoio dalla Home.");return;}
         if(!TripRouting.embedded(this)&&(tripPolicy()==TripLogic.AVOID_TOLLS||tripPolicy()==TripLogic.ECONOMY)){status.setText("Per questo stile seleziona il motore integrato nelle Opzioni viaggio.");return;}
         if(TripRouting.embedded(this)&&EmbeddedRouting.maps(this).length==0){status.setText("Scarica le mappe per pianificare il viaggio.");openMaps();return;}
@@ -234,6 +235,7 @@ public class TripActivity extends Activity {
                 }
                 progress(token,4000,"Aggiornamento prezzi","Controllo i prezzi disponibili…");
                 if(!Fuel.hasCache(dir)||Fuel.cacheDue(dir,System.currentTimeMillis()))Fuel.refreshCache(dir,false);
+                if(Thread.currentThread().isInterrupted())return;
                 final TripLogic.Corridor co=new TripLogic.Corridor(out),cb=back==null?null:new TripLogic.Corridor(back);
                 progress(token,4800,"Ricerca distributori","Cerco i distributori lungo il percorso…");
                 Fuel.Dataset d=Fuel.parseFiltered(new File(dir,"anagrafica.csv"),new File(dir,"prezzi.csv"),a.point.lat,a.point.lng,new Fuel.StationFilter(){public boolean accept(double lat,double lng){return co.project(lat,lng).distance<=TripLogic.CORRIDOR||(cb!=null&&cb.project(lat,lng).distance<=TripLogic.CORRIDOR);}});
@@ -264,7 +266,7 @@ public class TripActivity extends Activity {
                         TripLogic.Route via=c.leg==0?api.routeWithProgress(callback,a.point,station,b.point):api.routeWithProgress(callback,b.point,station,a.point);
                         TripLogic.Result result=TripLogic.evaluate(c,out,back,via,fuel,mode,target,reference,consumption,capacity,level,fill,manualRange,auto,percent);
                         if(result!=null)found.add(result);
-                    }catch(IOException e){failed++;String msg=e.getMessage();if(msg!=null&&msg.startsWith("Limite richieste"))break;}
+                    }catch(InterruptedException e){Thread.currentThread().interrupt();return;}catch(IOException e){failed++;String msg=e.getMessage();if(msg!=null&&msg.startsWith("Limite richieste"))break;}
                     catch(Exception ignored){failed++;}
                     finally{progress(token,TripLogic.progressLevel(6000,singleEnd,candidateIndex+1,candidateCount),label,"Verifica terminata: "+(candidateIndex+1)+"/"+candidateCount);}
                     try{Thread.sleep(350);}catch(InterruptedException e){return;}
@@ -289,7 +291,7 @@ public class TripActivity extends Activity {
                         try{
                             TripMulti.Plan proposed=verifyMulti(api,a,b,out,back,stops,capacity,level,consumption,manualRange,fill,percent,token,lo,hi,label);
                             if(proposed!=null)plans.add(proposed);
-                        }catch(Exception e){issue=safe(e);if(issue.startsWith("Limite richieste"))break;}
+                        }catch(InterruptedException e){Thread.currentThread().interrupt();return;}catch(Exception e){issue=safe(e);if(issue.startsWith("Limite richieste"))break;}
                         finally{progress(token,hi,label,"Combinazione esaminata: "+(index+1)+"/"+count);}
                     }
                     progress(token,9800,"Confronto finale","Seleziono il piano più conveniente…");
@@ -305,7 +307,7 @@ public class TripActivity extends Activity {
                 final int tested=checked-failed,errors=failed,shortlisted=candidates.size();final String date=d.date;
                 Collections.sort(found,new Comparator<TripLogic.Result>(){public int compare(TripLogic.Result a,TripLogic.Result b){return Double.compare(a.score,b.score);}});
                 ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;finishProgress();setBusy(false);showResults(a,b,out,back,found,tested,shortlisted,errors,date,reference,comparisonReference,fill,capacity>0&&level>=0,fuel,mode,euros,capacity,level,manualRange,consumption,auto);}});
-            }catch(final Exception e){ui.post(new Runnable(){public void run(){fail(token,"Calcolo non riuscito. "+safe(e));}});}
+            }catch(final Exception e){if(Thread.currentThread().isInterrupted())return;ui.post(new Runnable(){public void run(){fail(token,"Calcolo non riuscito. "+safe(e));}});}
         }});worker.start();
     }
     private TripMulti.Plan verifyMulti(TripRouting api,TripRouting.Place a,TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,List<TripMulti.Stop> stops,double capacity,int level,double consumption,int manual,boolean full,int percent,final int token,final int lo,final int hi,final String label)throws Exception{
@@ -327,7 +329,14 @@ public class TripActivity extends Activity {
                     progress(token,TripLogic.progressLevel(lo,hi,finished,legCount+1),label,"Tratti verificati: "+finished+"/"+legCount);
                 }},points.subList(from,to+1).toArray(new TripLogic.Point[to-from+1]));
                 legDone+=to-from;
-                for(int i=0;i<route.legKm.length;i++){total+=route.legKm[i];if(from+i+1<=n)positions[index++]=total;}
+                TripLogic.Corridor checkedRoute=null;
+                for(int i=0;i<route.legKm.length;i++){
+                    total+=route.legKm[i];if(from+i+1<=n){
+                        TripMulti.Stop stop=stops.get(index);
+                        if(TripLogic.declaredDirection(stop.station)!=0){if(checkedRoute==null)checkedRoute=new TripLogic.Corridor(route);if(!TripLogic.directionCompatible(stop.station,checkedRoute))throw new IOException("Percorso non compatibile con la direzione dichiarata del distributore.");}
+                        positions[index++]=total;
+                    }
+                }
                 minutes+=route.minutes;from=to;
             }
         }
@@ -372,7 +381,7 @@ public class TripActivity extends Activity {
         addMultiDirections(a,b,plan,0,round?"Andata":"Viaggio");
         if(round)addMultiDirections(b,a,plan,1,"Ritorno");
         if(tripPolicy()==TripLogic.AVOID_TOLLS)results.addView(Ui.text(this,"Pedaggi da evitare quando possibile: verifica il percorso anche nel navigatore.",12,Ui.MUTED),Ui.wide(this,4));
-        results.addView(Ui.text(this,"Piano verificato sulle distanze stradali, non il minimo assoluto. Ricontrolla autonomia, prezzi e disponibilità prima di ogni tappa. Ricerca fino a 12 soste.",12,Ui.MUTED),Ui.wide(this,8));
+        results.addView(Ui.text(this,"Piano verificato sulle distanze stradali. Le direzioni dichiarate sono filtrate quando disponibili; accessi, prezzi e autonomia vanno ricontrollati. Ricerca fino a 12 soste.",12,Ui.MUTED),Ui.wide(this,8));
     }
     private void addMultiDirections(TripRouting.Place a,TripRouting.Place b,TripMulti.Plan plan,int leg,String label){
         List<TripLogic.Point> points=new ArrayList<TripLogic.Point>();points.add(a.point);
@@ -451,8 +460,8 @@ public class TripActivity extends Activity {
             results.addView(c,Ui.wide(this,6));return;
         }
         if(same){
-            c.addView(Ui.text(this,"Il piano scelto è anche il più rapido verificato per le deviazioni.",14,Ui.TEXT),Ui.wide(this,5));
-            c.addView(Ui.text(this,"Nessun risparmio aggiuntivo rispetto a questo riferimento.",12,Ui.MUTED),Ui.wide(this,4));
+            c.addView(Ui.text(this,"Il piano scelto ha il minore tempo di deviazione tra quelli confrontabili.",14,Ui.TEXT),Ui.wide(this,5));
+            c.addView(Ui.text(this,"Il riferimento coincide con il piano scelto: non si attribuisce un risparmio artificiale.",12,Ui.MUTED),Ui.wide(this,4));
         }else{
             double diff=s.delta;
             if(Math.abs(diff)<.005)c.addView(Ui.text(this,"Costo equivalente",21,Ui.TEXT),Ui.wide(this,5));

@@ -115,6 +115,18 @@ public class TripTest{
         sq.candidate=new TripLogic.Candidate();sq.candidate.station=bs2.station;sq.candidate.fresh=true;sq.verifiedRange=true;sq.initialFuel=28;sq.arrivalFuel=10;sq.pump=32;sq.extraMin=2;
         check(TripLogic.comparisonBaseline(Arrays.asList(sc,sq),sc,40)==sq,"single stop fastest");
         sq.verifiedRange=false;check(TripLogic.comparisonBaseline(Arrays.asList(sc,sq),sc,40)==null,"unknown range not comparable");
+        Fuel.Station north=new Fuel.Station();north.id="north";north.address="Autostrada A1, Km 156+500, dir. Nord";north.lat=42.05;north.lng=14;north.price[0][0]=1.8;north.communicated[0][0]=now;
+        Fuel.Station south=new Fuel.Station();south.id="south";south.address="A1 direzione Sud";south.lat=42.05;south.lng=14;south.price[0][0]=1.9;south.communicated[0][0]=now;
+        TripLogic.Corridor reverse=new TripLogic.Corridor(new TripLogic.Route(Arrays.asList(new TripLogic.Point(42.1,14),new TripLogic.Point(42,14)),11,10,new double[]{11},new double[]{10}));
+        check(TripLogic.directionCompatible(north,cor)&&!TripLogic.directionCompatible(north,reverse),"northbound only");
+        check(!TripLogic.directionCompatible(south,cor)&&TripLogic.directionCompatible(south,reverse),"southbound only");
+        Fuel.Station ordinary=new Fuel.Station();ordinary.address="Via Nord 12";check(TripLogic.declaredDirection(ordinary)==0,"ordinary street not a carriageway");
+        check(!TripLogic.headingMatches(1,1,0),"ambiguous direction not verified");
+        Fuel.Dataset directions=new Fuel.Dataset();directions.stations.add(north);directions.stations.add(south);
+        List<TripMulti.Stop> directional=TripMulti.candidates(directions,cor,reverse,0,0,now);
+        check(directional.size()==2&&directional.get(0).leg==0&&directional.get(1).leg==1,"wrong carriageway removed from multi plans");
+        for(TripLogic.Candidate dc:TripLogic.shortlist(directions,cor,reverse,0,0,5,5,2))check(dc.station==north?dc.leg==0:dc.leg==1,"wrong carriageway removed from shortlist");
+        check(TripMulti.evaluate(Arrays.asList(s1),new double[]{200},500,300,500,300,Double.NaN,70,5,-1,false)==null,"reject invalid capacity");
         System.out.println("Trip logic tests OK");
     }
 }
