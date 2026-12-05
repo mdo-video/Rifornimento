@@ -1545,7 +1545,14 @@ public class MainActivity extends Activity {
         });
         page.bottom.setVisibility(View.VISIBLE);
         LinearLayout bottom=Ui.column(this);
-        bottom.addView(b,new LinearLayout.LayoutParams(-1,-2));
+        // A separate compact action, not an extension of the navigation bar.
+        LinearLayout.LayoutParams action=new LinearLayout.LayoutParams(-2,-2);
+        action.gravity=Gravity.CENTER_HORIZONTAL;
+        action.bottomMargin=Ui.dp(this,12);
+        action.topMargin=Ui.dp(this,4);
+        b.setMinWidth(Ui.dp(this,0));b.setMinimumWidth(0);
+        b.setPadding(Ui.dp(this,20),Ui.dp(this,8),Ui.dp(this,20),Ui.dp(this,8));
+        bottom.addView(b,action);
         Ui.navigation(this,bottom,0);
         page.bottom.setPadding(Ui.dp(this,12),Ui.dp(this,4),Ui.dp(this,12),Ui.dp(this,8));
         page.bottom.addView(bottom,new LinearLayout.LayoutParams(-1,-2));

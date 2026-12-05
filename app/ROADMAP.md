@@ -85,3 +85,6 @@ Footer condiviso senza divisore interno e con altezza ridotta; sheet arrivo alte
 
 ### 1.70.10 — layout Viaggio uniforme
 Risultati a sosta singola, senza soste, multisosta e bifuel condividono riepilogo, itinerario, azioni per tratta, bilancio e ACI. Alternative e convenienza espandibili; avvisi visibili e nessuna conferma della riserva se dati non noti. Distanza a sosta singola ricavata dai tratti verificati; tempo base più deviazione stimata (non modifica del motore). Nessun cambiamento footer, Home o algoritmo. Prova grafica e navigazione su Android necessarie; 1.71 resta prossima.
+
+### 1.70.11 — separazione azione Home e footer
+Pulsante Ho fatto rifornimento centrato, larghezza adattata al contenuto, area tattile minima 48 dp, spazio di 12 dp prima del footer. Footer e registrazione invariati. Redesign Home completo e registro dettagliato restano alla 1.71. Verifica visiva Android necessaria.
