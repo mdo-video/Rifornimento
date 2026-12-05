@@ -1,6 +1,6 @@
-# Rifornimento 1.72 — modalità tablet adattiva
+# Rifornimento 1.72.1 — sezione Automobile
 
-- Tablet in orizzontale: navigazione laterale, pannelli a due colonne, larghezza contenuti limitata, selettori compatti.
-- Home, distributori, viaggio, storico, impostazioni, garage, mappe, backup e aggiornamenti: layout adattivi con ordine verticale su smartphone e finestre strette.
-- Rotazione e cambio dimensione: conservazione delle viste esistenti, anche durante il calcolo del viaggio o download mappe. Nessun blocco dell'orientamento.
-- Test host dei breakpoint; verifica visuale Android ancora necessaria.
+- Impostazioni: identità dell'auto attiva mostrata una sola volta, pulsante Garage distinto, consumo e capacità con icone specifiche e separatori.
+- Per auto bifuel: alimentazione in uso selezionabile, unità e parametri riferiti al carburante corrente.
+- Dati mancanti e conflitti espliciti; riutilizzo degli editor veicolo con verifiche del profilo attivo. Nessuna modifica ai dati esistenti o al motore dei calcoli.
+- Layout adattivo tablet e temi conservati.

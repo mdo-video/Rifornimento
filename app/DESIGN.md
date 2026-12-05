@@ -25,3 +25,6 @@ Margini pagina 16 dp, testo pulsanti 15 sp, stato disabilitato con superficie/co
 
 ## Tablet adattivo 1.72
 Usare dp della finestra, non risoluzione fisica. Modalità espansa se smallestScreenWidthDp >=600, larghezza >=840 e superiore all'altezza; con font oltre 1.3 serve almeno 1000 dp. Ui.Page sposta la navigazione a sinistra e limita il contenuto a 1200 dp; Ui.split dispone i pannelli in verticale nelle finestre compatte (max 720 dp), in orizzontale quando il contenuto misura almeno 620 dp. I controlli restano nelle stesse viste durante il ridimensionamento. Il viaggio mantiene il form accanto ai risultati in modalità espansa. Non forzare l'orientamento del dispositivo; rispetto di multi-window e preferenza utente. Test host dei breakpoint, verifica UI su tablet, telefoni e font grandi ancora necessaria.
+
+## Automobile 1.72.1
+Identità dell'auto attiva una sola volta nella categoria, CTA Garage separata, righe con icone semantiche e indicatore di apertura, parametri relativi al carburante in uso. Non applicare lo stile delle righe orizzontali ai riepiloghi verticali. Riutilizzare gli editor protetti VehicleParameters.

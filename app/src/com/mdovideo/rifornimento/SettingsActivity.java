@@ -63,7 +63,7 @@ public class SettingsActivity extends ThemedActivity {
             if(body.getOrientation()!=LinearLayout.VERTICAL)continue;
             for(int j=0;j<body.getChildCount();j++){
                 View child=body.getChildAt(j);
-                if(child instanceof LinearLayout){LinearLayout row=(LinearLayout)child;Ui.plainRow(row);
+                if(child instanceof LinearLayout&&((LinearLayout)child).getOrientation()==LinearLayout.HORIZONTAL){LinearLayout row=(LinearLayout)child;Ui.plainRow(row);
                     if(row.getChildCount()>0&&row.getChildAt(0) instanceof android.widget.ImageView){android.widget.ImageView icon=(android.widget.ImageView)row.getChildAt(0);icon.setBackground(null);icon.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this,24),Ui.dp(this,24)));}
                 }
             }
@@ -136,27 +136,8 @@ public class SettingsActivity extends ThemedActivity {
         col.addView(Ui.settingRow(this,R.drawable.i_euro,"Tariffa rimborso ACI",TripOptions.rate(this)>0?TripOptions.format(TripOptions.rate(this))+" €/km · "+TripOptions.source(this):"Da configurare per il veicolo",0,null,new View.OnClickListener(){public void onClick(View v){TripOptions.aci(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
         // ---- Auto ----
         VehicleParameters.fillMissing(this);
-        col=group(left,"Automobile","Garage, consumi e serbatoio",R.drawable.i_car);
-        col.addView(Ui.settingRow(this, R.drawable.i_car, "Garage",
-                Prefs.carModel(this).isEmpty() ? "Inserisci marca, modello, cilindrata e anno" : Ui.shortVehicle(Prefs.carModel(this)) + " · "+Garage.ids(this).size()+"/"+Garage.slots(this)+" auto", 0, null,
-                new View.OnClickListener() { public void onClick(View v) { startActivity(new Intent(SettingsActivity.this,GarageActivity.class)); } }), Ui.wide(this, 4));
-        col.addView(Ui.settingRow(this, R.drawable.i_car, "Consumo",
-                Fuel.n1(Prefs.consumption(this)) + (Prefs.fuel(this) == 3 ? " kg/100 km · " : " L/100 km · ") + Prefs.carSource(this), 0, null,
-                new View.OnClickListener() {
-                    public void onClick(View v) {
-                        Ui.askNumber(a, "Consumo dell'auto", "Litri ogni 100 km, o kg se vai a metano.",
-                                Prefs.fuel(a)==3?"kg/100 km":"L/100 km", Prefs.consumption(a)>0?Fuel.n1(Prefs.consumption(a)):"", 50, new Ui.NumberCallback() {
-                                    public void onNumber(double value) {
-                                        Prefs.setConsumption(a, value);
-                                        Prefs.setCarSource(a, "Manuale");
-                                        build();
-                                    }
-                                });
-                    }
-                }), Ui.wide(this, 4));
-
-        col.addView(Ui.settingRow(this,R.drawable.i_car,"Capacità serbatoio",Prefs.tankCapacity(this)>0?Fuel.n1(Prefs.tankCapacity(this))+(Prefs.fuel(this)==3?" kg":" L"):"Da verificare · cerca variante",0,null,new View.OnClickListener(){public void onClick(View v){VehicleParameters.tank(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
-        col.addView(Ui.settingRow(this,R.drawable.i_car,"Dati del veicolo","Serbatoio e tariffa ACI · "+Prefs.carModel(this),0,null,new View.OnClickListener(){public void onClick(View v){VehicleParameters.review(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
+        col=group(left,"Automobile","Auto attiva e gestione del garage",R.drawable.i_car);
+        vehicleGroup(col);
         // ---- Convenienza ----
         col=group(right,"Convenienza","Risparmio e deviazioni",R.drawable.i_trend);
         col.addView(Ui.settingRow(this, R.drawable.i_trend, "Convenienza automatica",
@@ -190,6 +171,47 @@ public class SettingsActivity extends ThemedActivity {
         if(!quickVehicle){
             page.setNavigation(2);
         }
+    }
+
+    /** Single vehicle identity followed by specific, fuel-scoped actions. */
+    private void vehicleGroup(LinearLayout body){
+        final boolean configured=!Prefs.carModel(this).isEmpty();
+        body.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,8));
+        LinearLayout identity=Ui.column(this);
+        identity.setPadding(Ui.dp(this,4),Ui.dp(this,2),Ui.dp(this,4),Ui.dp(this,4));
+        identity.addView(Ui.text(this,configured?"Auto attiva":"Nessuna auto configurata",12,Ui.MUTED));
+        if(configured){
+            identity.addView(Ui.heading(this,Ui.shortVehicle(Prefs.carModel(this)),20),Ui.wide(this,4));
+            identity.addView(Ui.text(this,Prefs.factoryFuelLabel(this)+" · "+Garage.ids(this).size()+"/"+Garage.slots(this)+" posti garage",13,Ui.MUTED),Ui.wide(this,4));
+        }else identity.addView(Ui.text(this,"Aggiungi il veicolo per configurare consumi e serbatoio.",14,Ui.TEXT),Ui.wide(this,4));
+        body.addView(identity);
+        android.widget.Button garageButton=Ui.button(this,configured?"Apri garage":"Configura automobile",configured?Ui.OUTLINED:Ui.FILLED);
+        Ui.icon(garageButton,R.drawable.i_car);
+        garageButton.setOnClickListener(v->startActivity(new Intent(this,GarageActivity.class)));
+        body.addView(garageButton,Ui.wide(this,10));
+        if(!configured)return;
+        final int fuel=Prefs.fuel(this);
+        final String unit=fuel==3?"kg":"L";
+        Ui.rule(body,12);
+        if(Prefs.supportedFuels(this).length>1){
+            vehicleRow(body,R.drawable.i_fuel,"Alimentazione in uso",Fuel.NAMES[fuel],()->VehicleParameters.chooseFuel(this,()->build()));
+            Ui.rule(body,0);
+        }
+        String consumption=Prefs.consumption(this)>0?Fuel.n1(Prefs.consumption(this))+" "+unit+"/100 km":"Da configurare";
+        String consumptionInfo=VehicleParameters.consumptionConflict(this)?" · Da verificare":Prefs.consumption(this)>0?" · "+Prefs.carSource(this):"";
+        vehicleRow(body,R.drawable.i_trend,"Consumo",consumption+consumptionInfo,()->VehicleParameters.consumption(this,()->build()));
+        Ui.rule(body,0);
+        String capacity=Prefs.tankCapacity(this)>0?Fuel.n1(Prefs.tankCapacity(this))+" "+unit:"Da configurare";
+        vehicleRow(body,R.drawable.i_fuel,"Capacità serbatoio",capacity+(VehicleParameters.tankConflict(this)?" · Da verificare":""),()->VehicleParameters.tank(this,()->build()));
+        Ui.rule(body,0);
+        double aci=TripOptions.rate(this);
+        String details=(Prefs.tankCapacity(this)<=0||Prefs.consumption(this)<=0||aci<=0||VehicleParameters.tankConflict(this)||VehicleParameters.consumptionConflict(this))?"Dati mancanti o da verificare":"Variante, dati tecnici e tariffa ACI";
+        vehicleRow(body,R.drawable.i_settings,"Verifica dati veicolo",details,()->VehicleParameters.review(this,()->build(),()->build()));
+    }
+    private void vehicleRow(LinearLayout body,int icon,String title,String subtitle,Runnable action){
+        android.widget.TextView chevron=Ui.text(this,"›",22,Ui.MUTED);
+        LinearLayout item=Ui.settingRow(this,icon,title,subtitle,0,chevron,v->action.run());
+        body.addView(item,Ui.wide(this,0));
     }
 
     private void garage(){
