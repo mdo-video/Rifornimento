@@ -1,6 +1,5 @@
-# Rifornimento 1.73 — profilo automobile
+# Rifornimento 1.73.1 — ricerca immagini e selezione auto
 
-- Foto per ogni profilo nel Garage, Home e Impostazioni; cache condivisa per variante e colore, foto personale locale, immagini Wikimedia indicative con crediti. Nessuna foto garantita per ogni modello.
-- Aggiorna dati online nel Garage: archivi serbatoi/ACI esistenti, ricerca esatta dei consumi nel catalogo locale, valori manuali preservati, dati mancanti espliciti. Collegamenti VCA/EEA per verifica ufficiale.
-- L'importazione automatica di nuovi dataset VCA/EEA non è ancora implementata; serve validazione licenze, unità e corrispondenze. Foto personali escluse dal backup.
-- Ricerca esatta del consumo anche al cambio carburante, prima di chiedere il dato manuale. Test su carburante, anno e valori incompatibili. Preferenza colore mantenuta, nomi modello numerici preservati.
+- Elenco Garage unico: fino a cinque auto subito visibili; oltre cinque, espansione nella stessa schermata senza finestra duplicata. Foto e selezione condivise.
+- Foto: ricerca dalla voce del modello su Wikipedia italiana/inglese con controllo del file e licenza su Commons, ricerca Commons come alternativa, tre caricamenti paralleli con sincronizzazione cache, vecchie foto in cache preservate. Miniature arrotondate; nuova opzione Riprova ricerca online.
+- Immagini indicative del modello, non garanzia della variante/colore esatti. Nessuna garanzia di copertura o disponibilità online. Nessuna modifica ai dati tecnici; importazione VCA/EEA ancora da implementare.

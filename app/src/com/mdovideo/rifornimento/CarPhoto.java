@@ -10,8 +10,13 @@ import java.net.*;
 import java.util.*;
 
 final class CarPhoto {
- private static final java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newSingleThreadExecutor();
+ private static final java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(3);
  private static final Map<String,Long> misses=Collections.synchronizedMap(new HashMap<String,Long>());
+ private static final Object[] locks=new Object[32];
+ static{for(int i=0;i<locks.length;i++)locks[i]=new Object();}
+ static void retry(){misses.clear();}
+ private static final String COMMONS="https://commons.wikimedia.org/w/api.php";
+ private static final String INFO="&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=330&iiextmetadatafilter=LicenseShortName%7CArtist%7CLicenseUrl%7CImageDescription%7CCategories";
  private static final String[] colors={"","white","black","grey","silver","red","blue","green","yellow","brown","orange"};
  private static String key(String value){return UUID.nameUUIDFromBytes(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();}
  private static File personal(android.content.Context c,String id,String car,String details){return new File(c.getFilesDir(),"car-photo-"+key(id+" "+car+" "+details)+".jpg");}
@@ -52,8 +57,9 @@ final class CarPhoto {
     if(own.isFile()){
      Bitmap ownBitmap=BitmapFactory.decodeFile(own.getPath());if(ownBitmap!=null){display(a,view,token,ownBitmap,new String[]{"Foto personale · salvata sul dispositivo"});return;}
     }
+    synchronized(locks[(key.hashCode()&0x7fffffff)%locks.length]){
     if(!image.exists() || !credit.exists()){
-     Long miss=misses.get(key); if(miss!=null && System.currentTimeMillis()-miss<3600000) return;
+     Long miss=misses.get(key); if(miss!=null && System.currentTimeMillis()-miss<300000) return;
      String year=""; java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:19|20)[0-9]{2}").matcher(details); if(m.find())year=m.group();
      String model=Ui.shortVehicle(car).replaceFirst("(?i)\\s+\\d[.,]\\d+\\s*(?:L\\b|\\s|$).*","").trim();
      if(model.isEmpty())model=car;
@@ -64,38 +70,39 @@ final class CarPhoto {
       int y=Integer.parseInt(year);
       generation=y>=2012?"319":y>=2003?"169":"141";
      }
-     String[] queries=generation.isEmpty()?new String[]{model+" "+year+" automobile",model+" "+year,model+" automobile",model+" front"}:new String[]{model+" "+generation+" front",model+" "+generation,model+" "+year};
      boolean saved=false;
+     // Prefer the model article's freely licensed lead image; verify its Commons
+     // file metadata independently. Known generation and preferred color are
+     // attempted with the existing search first, rather than silently ignoring them.
+     if(generation.isEmpty()&&color==0)saved=articlePhoto(model,image,credit);
+     String[] queries=generation.isEmpty()?new String[]{model+" "+year+" front",model+" "+year,model+" front",model}:new String[]{model+" "+generation+" front",model+" "+generation,model+" "+year};
      for(String query:queries){
-      try {
-       String url="https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=320&gsrsearch="+URLEncoder.encode(query+" filetype:bitmap","UTF-8");
-       JSONObject pages=new JSONObject(new String(get(url,4000000),"UTF-8")).getJSONObject("query").getJSONObject("pages");
+      if(saved)break;
+      try{
+       String url=COMMONS+"?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=15"+INFO+"&gsrsearch="+URLEncoder.encode(query+" filetype:bitmap","UTF-8");
+       JSONObject pages=pages(url);
        ArrayList<JSONObject> results=new ArrayList<JSONObject>();
        for(Iterator<String> it=pages.keys();it.hasNext();)results.add(pages.getJSONObject(it.next()));
-       Collections.sort(results,new Comparator<JSONObject>(){public int compare(JSONObject x,JSONObject y){return Integer.compare(x.optInt("index",999),y.optInt("index",999));}});
+       Collections.sort(results,(x,y)->Integer.compare(x.optInt("index",999),y.optInt("index",999)));
        for(JSONObject page:results){
-        try {
+        try{
+         JSONObject info=page.getJSONArray("imageinfo").getJSONObject(0),meta=info.getJSONObject("extmetadata");
          String title=page.optString("title").toLowerCase(Locale.ROOT);
-         if(title.contains("interior")||title.contains("engine")||title.contains("logo")||title.contains("dashboard")||title.contains("wheel"))continue;
-         boolean match=true;for(String word:model.toLowerCase(Locale.ROOT).split("\\s+"))if(word.length()>1&&!java.util.regex.Pattern.compile("(?<![a-z0-9])"+java.util.regex.Pattern.quote(word)+"(?![a-z0-9])").matcher(title).find()){match=false;break;}if(!match)continue;
-         JSONObject info=page.getJSONArray("imageinfo").getJSONObject(0), meta=info.getJSONObject("extmetadata");
+         if(title.matches(".*\\b(interior|engine|logo|dashboard|wheel|brochure|badge)\\b.*"))continue;
          String evidence=(title+" "+val(meta,"ImageDescription")+" "+val(meta,"Categories")).toLowerCase(Locale.ROOT);
-         if(!generation.isEmpty()){if(!java.util.regex.Pattern.compile("\\b"+generation+"\\b").matcher(evidence).find())continue;}// Generic model fallback is explicitly indicative; it is not evidence of exact trim or year.
+         boolean match=true;
+         for(String word:model.toLowerCase(Locale.ROOT).split("\\s+"))if(!java.util.regex.Pattern.compile("(?<![a-z0-9])"+java.util.regex.Pattern.quote(word)+"(?![a-z0-9])").matcher(evidence).find()){match=false;break;}
+         if(!match)continue;
+         if(!generation.isEmpty()&&!java.util.regex.Pattern.compile("\\b"+generation+"\\b").matcher(evidence).find())continue;
          if(color>0&&!evidence.contains(colors[color])&&query.equals(queries[0]))continue;
-         String license=val(meta,"LicenseShortName"), author=val(meta,"Artist"), licenseUrl=val(meta,"LicenseUrl");
-         if(!(license.matches("CC BY(?:-SA)? [1-4]\\.[05](?: .*)?")||license.equals("CC0")||license.equals("Public domain")))continue;
-         if(license.startsWith("CC BY")&&(author.isEmpty()||licenseUrl.isEmpty()))continue;
-         byte[] bytes=get(info.getString("thumburl"),3000000);
-         Bitmap bmp=BitmapFactory.decodeByteArray(bytes,0,bytes.length);if(bmp==null)continue;
-         try(FileOutputStream f=new FileOutputStream(image)){bmp.compress(Bitmap.CompressFormat.JPEG,90,f);}
-         try(FileOutputStream f=new FileOutputStream(credit)){f.write((author+" · "+license+" · Wikimedia Commons · immagine indicativa, miniatura ridimensionata\n"+info.getString("descriptionurl")+"\n"+licenseUrl).getBytes("UTF-8"));}
-         saved=true;break;
+         if(saveLicensed(info,image,credit)){saved=true;break;}
         }catch(Exception ignored){}
        }
-       if(saved)break;
       }catch(Exception ignored){}
      }
+     if(!saved&&generation.isEmpty()&&color>0)saved=articlePhoto(model,image,credit);
      if(!saved)throw new IOException("No suitable vehicle photo");
+    }
     }
     final Bitmap bmp=BitmapFactory.decodeFile(image.getPath());if(bmp==null)throw new IOException();
     final String[] lines=new String(read(new FileInputStream(credit),20000),"UTF-8").split("\n",3);
@@ -103,16 +110,54 @@ final class CarPhoto {
    }catch(Exception e){misses.put(key,System.currentTimeMillis());}
   }});
  }
+ private static JSONObject pages(String url)throws Exception{
+  return new JSONObject(new String(get(url,4000000),"UTF-8")).getJSONObject("query").getJSONObject("pages");
+ }
+ private static boolean articlePhoto(String model,File image,File credit){
+  for(String language:new String[]{"it","en"}){
+   try{
+    String endpoint="https://"+language+".wikipedia.org/w/api.php?action=query&format=json&prop=pageimages%7Cpageprops&piprop=name&pilicense=free&redirects=1&titles="+URLEncoder.encode(model,"UTF-8");
+    JSONObject results=pages(endpoint);
+    for(Iterator<String> it=results.keys();it.hasNext();){
+     JSONObject page=results.getJSONObject(it.next());JSONObject props=page.optJSONObject("pageprops");
+     if(page.has("missing")||(props!=null&&props.has("disambiguation")))continue;
+     String expected=VehicleCatalog.norm(model),actual=VehicleCatalog.norm(page.optString("title"));
+     if(!actual.equals(expected)&&!actual.equals(expected+" automobile")&&!actual.equals(expected+" car"))continue;
+     String filename=page.optString("pageimage");if(filename.isEmpty())continue;
+     JSONObject files=pages(COMMONS+"?action=query&format=json"+INFO+"&titles="+URLEncoder.encode("File:"+filename,"UTF-8"));
+     for(Iterator<String> fs=files.keys();fs.hasNext();){
+      JSONObject file=files.getJSONObject(fs.next());
+      if(!file.has("missing")&&saveLicensed(file.getJSONArray("imageinfo").getJSONObject(0),image,credit))return true;
+     }
+    }
+   }catch(Exception ignored){}
+  }return false;
+ }
+ private static boolean saveLicensed(JSONObject info,File image,File credit)throws Exception{
+  JSONObject meta=info.getJSONObject("extmetadata");
+  String license=val(meta,"LicenseShortName"),author=val(meta,"Artist"),licenseUrl=val(meta,"LicenseUrl");
+  if(!(license.matches("CC BY(?:-SA)? [1-4]\\.[05](?: .*)?")||license.equals("CC0")||license.equals("Public domain")))return false;
+  if(license.startsWith("CC BY")&&(author.isEmpty()||licenseUrl.isEmpty()))return false;
+  byte[] bytes=get(info.getString("thumburl"),3000000);
+  Bitmap bmp=BitmapFactory.decodeByteArray(bytes,0,bytes.length);if(bmp==null)return false;
+  File temp=File.createTempFile("car-image-",".tmp",image.getParentFile()),attribution=File.createTempFile("car-credit-",".tmp",image.getParentFile());
+  try{
+   try(FileOutputStream f=new FileOutputStream(temp)){if(!bmp.compress(Bitmap.CompressFormat.JPEG,90,f))return false;}
+   try(FileOutputStream f=new FileOutputStream(attribution)){f.write((author+" · "+license+" · Wikimedia Commons · immagine indicativa, miniatura ridimensionata\n"+info.getString("descriptionurl")+"\n"+licenseUrl).getBytes("UTF-8"));}
+   if(!temp.renameTo(image)||!attribution.renameTo(credit)){image.delete();credit.delete();return false;}
+   return true;
+  }finally{temp.delete();attribution.delete();bmp.recycle();}
+ }
  private static void display(Activity a,ImageView view,String token,Bitmap bmp,String[] lines){
   a.runOnUiThread(()->{
-   if(a.isFinishing()||a.isDestroyed()||!view.isAttachedToWindow()||!token.equals(view.getTag()))return;
-   view.clearColorFilter();view.setImageBitmap(bmp);view.setScaleType(ImageView.ScaleType.FIT_CENTER);view.setBackground(null);
+   if(a.isFinishing()||a.isDestroyed()||!token.equals(view.getTag()))return;
+   view.clearColorFilter();view.setImageBitmap(bmp);view.setScaleType(ImageView.ScaleType.FIT_CENTER);view.setBackground(Ui.shape(a,Ui.CONTAINER_HIGHEST,8));view.setClipToOutline(true);view.setPadding(0,0,0,0);
    view.setOnLongClickListener(w->{android.app.AlertDialog.Builder d=new android.app.AlertDialog.Builder(a).setTitle("Immagine automobile").setMessage(lines[0]+(lines.length>2?"\n"+lines[2]:"")).setNegativeButton("Chiudi",null);
     if(lines.length>1)d.setPositiveButton("Fonte",(dialog,choice)->{try{a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(lines[1])));}catch(Exception ignored){}});
     d.show();return true;});
   });
  }
  private static String val(JSONObject o,String k){JSONObject v=o.optJSONObject(k);return v==null?"":Html.fromHtml(v.optString("value")).toString().trim();}
- private static byte[] get(String u,int limit)throws Exception{URL url=new URL(u);if(!"https".equals(url.getProtocol())||!Arrays.asList("commons.wikimedia.org","upload.wikimedia.org").contains(url.getHost().toLowerCase(Locale.ROOT)))throw new IOException("Origine immagine non autorizzata");HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent","Rifornimento/1.20 (https://github.com/mdo-video/Rifornimento)");try{return read(c.getInputStream(),limit);}finally{c.disconnect();}}
+ private static byte[] get(String u,int limit)throws Exception{URL url=new URL(u);if(!"https".equals(url.getProtocol())||!Arrays.asList("commons.wikimedia.org","upload.wikimedia.org","it.wikipedia.org","en.wikipedia.org").contains(url.getHost().toLowerCase(Locale.ROOT)))throw new IOException("Origine immagine non autorizzata");HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent","Rifornimento/1.73.1 (https://github.com/mdo-video/Rifornimento)");try{return read(c.getInputStream(),limit);}finally{c.disconnect();}}
  private static byte[] read(InputStream in,int limit)throws IOException{try(InputStream s=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=s.read(b))!=-1){if(out.size()+n>limit)throw new IOException();out.write(b,0,n);}return out.toByteArray();}}
 }

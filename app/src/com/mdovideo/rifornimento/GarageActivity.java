@@ -38,13 +38,7 @@ public class GarageActivity extends ThemedActivity {
         if(Garage.select(this,id)){VehicleParameters.fillMissing(this);build(false);}
         else error("Cambio auto non riuscito");
     }
-    private void allVehicles(){
-        final List<String> ids=Garage.ids(this);
-        String[] names=new String[ids.size()],details=new String[ids.size()];
-        int[] icons=new int[ids.size()];
-        for(int i=0;i<ids.size();i++){names[i]=Ui.shortVehicle(Garage.title(this,ids.get(i)));details[i]=vehicleSubtitle(ids.get(i));icons[i]=R.drawable.i_car;}
-        Ui.choiceSheet(this,"Cambia automobile",ids.size()+" auto nel garage",names,details,icons,ids.indexOf(Garage.active(this)),(dialog,choice)->switchVehicle(ids.get(choice)));
-    }
+    private boolean showAllVehicles;
     private void vehiclePicker(LinearLayout parent,String activeId){
         LinearLayout card=Ui.card(this);
         LinearLayout head=Ui.row(this);
@@ -58,7 +52,7 @@ public class GarageActivity extends ThemedActivity {
         card.addView(head);
         List<String> preview=new ArrayList<String>(ids);
         // Keep the list stable for small garages; always show the active car for larger garages.
-        if(preview.size()>3){preview.remove(activeId);preview.add(0,activeId);preview=new ArrayList<String>(preview.subList(0,3));}
+        if(preview.size()>5&&!showAllVehicles){preview.remove(activeId);preview.add(0,activeId);preview=new ArrayList<String>(preview.subList(0,3));}
         for(String id:preview){
             final boolean selected=id.equals(activeId);
             LinearLayout item=Ui.row(this);
@@ -66,7 +60,7 @@ public class GarageActivity extends ThemedActivity {
             android.graphics.drawable.GradientDrawable surface=Ui.shape(this,selected?Ui.HERO:Ui.CONTAINER,14);
             if(selected)surface.setStroke(Ui.dp(this,1),Ui.ACCENT);
             item.setBackground(Ui.ripple(surface,Ui.shape(this,android.graphics.Color.WHITE,14)));
-            ImageView image=new ImageView(this);image.setImageResource(R.drawable.i_car);image.setColorFilter(selected?Ui.ACCENT:Ui.MUTED);
+            ImageView image=new ImageView(this);image.setImageResource(R.drawable.i_car);image.setColorFilter(selected?Ui.ACCENT:Ui.MUTED);image.setBackground(Ui.shape(this,Ui.CONTAINER_HIGHEST,8));image.setPadding(Ui.dp(this,10),Ui.dp(this,6),Ui.dp(this,10),Ui.dp(this,6));image.setOnClickListener(v->switchVehicle(id));
             item.addView(image,new LinearLayout.LayoutParams(Ui.dp(this,64),Ui.dp(this,44)));
             android.content.SharedPreferences profile=Garage.profile(this,id);CarPhoto.bind(this,image,id,profile.getString("car",""),profile.getString("carDetails",""));
             LinearLayout labels=Ui.column(this);labels.setPadding(Ui.dp(this,12),0,Ui.dp(this,8),0);
@@ -79,7 +73,7 @@ public class GarageActivity extends ThemedActivity {
             item.setContentDescription(Garage.title(this,id)+(selected?", automobile attiva":", cambia automobile"));
             item.setOnClickListener(v->switchVehicle(id));card.addView(item,Ui.wide(this,6));
         }
-        if(ids.size()>3)card.addView(action("Tutte le auto ("+ids.size()+")",R.drawable.i_car,Ui.TEXT_ONLY,()->allVehicles()),Ui.wide(this,4));
+        if(ids.size()>5)card.addView(action(showAllVehicles?"Mostra meno":"Mostra tutte ("+ids.size()+")",R.drawable.i_car,Ui.TEXT_ONLY,()->{showAllVehicles=!showAllVehicles;build();}),Ui.wide(this,4));
         parent.addView(card);
     }
     private void build(){build(true);}

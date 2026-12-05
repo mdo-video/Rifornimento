@@ -43,3 +43,6 @@ Autonomia totale separata da livelli per singolo carburante. Riga interamente to
 
 ## Profilo automobile 1.73
 CarPhoto.bind lega il caricamento al profilo e alla vista, non all'auto attiva. Foto personale locale prevale; immagini Commons indicative con attribuzione e fallback. Il recupero dei parametri combina archivi remoti esistenti e catalogo locale esatto; nessuna sovrascrittura dei valori manuali. Fonti ufficiali VCA/EEA consultabili, importazione automatica esterna non ancora realizzata. Prima della vendita verificare licenze dei dataset, copertura e attribuzione fotografica.
+
+## Garage 1.73.1
+Un solo elenco, fino a cinque auto visibili, espandibile in linea per garage più grandi. Fonte foto: pagina modello Wikipedia con corrispondenza titolo e file libero Commons verificato, fallback ricerca Commons, foto indicative. Cache esistente preservata, parallelismo limitato.
