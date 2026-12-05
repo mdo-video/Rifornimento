@@ -192,7 +192,7 @@ final class Ui {
         p.root.addView(shell,new FrameLayout.LayoutParams(-1,-1));
         p.railHost=column(a);p.railHost.setVisibility(View.GONE);
         p.railHost.setPadding(dp(a,8),dp(a,12),dp(a,8),dp(a,12));
-        shell.addView(p.railHost,new LinearLayout.LayoutParams(dp(a,a.getResources().getConfiguration().fontScale>1.3f?136:112),-1));
+        shell.addView(p.railHost,new LinearLayout.LayoutParams(dp(a,a.getResources().getConfiguration().fontScale>1.3f?120:88),-1));
         LinearLayout column = column(a);
         shell.addView(column,new LinearLayout.LayoutParams(0,-1,1));
 
@@ -250,7 +250,7 @@ final class Ui {
             final int dest=i;
             LinearLayout item=column(a);
             item.setGravity(Gravity.CENTER);
-            item.setMinimumHeight(dp(a,rail?76:60));
+            item.setMinimumHeight(dp(a,rail?64:60));
             item.setPadding(0,dp(a,3),0,dp(a,3));
             ImageView image=new ImageView(a);
             image.setImageResource(icons[i]);
@@ -274,7 +274,7 @@ final class Ui {
                 a.startActivity(intent);
                 if(!(a instanceof MainActivity))a.finish();
             }});
-            LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(rail?-1:0,-2,rail?0:1);if(rail&&i>0)navLp.topMargin=dp(a,8);nav.addView(item,navLp);
+            LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(rail?-1:0,-2,rail?0:1);if(rail&&i>0)navLp.topMargin=dp(a,6);nav.addView(item,navLp);
         }
         parent.addView(panel,new LinearLayout.LayoutParams(-1,-2));
     }

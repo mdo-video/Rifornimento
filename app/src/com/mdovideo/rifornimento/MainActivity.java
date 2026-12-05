@@ -848,7 +848,7 @@ public class MainActivity extends ThemedActivity {
     }
 
     private void renderDashboard(Ui.Page page){
-        LinearLayout[] panes=Ui.split(page.content,.46f);
+        LinearLayout[] panes=Ui.split(page.content,.50f);
         LinearLayout col=panes[0],right=panes[1];
         final int fuel=Prefs.fuel(this),mode=Prefs.mode(this);boolean dual=Prefs.supportedFuels(this).length==2;
         String car=Prefs.carModel(this),details=Prefs.carDetails(this);
@@ -888,7 +888,15 @@ public class MainActivity extends ThemedActivity {
         LinearLayout garage=Ui.shortcut(this,R.drawable.i_car,"Garage",v->startActivity(new Intent(this,GarageActivity.class)));
         for(View tile:new View[]{trip,stats,garage}){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(shortcuts.getChildCount()>0)lp.leftMargin=Ui.dp(this,8);shortcuts.addView(tile,lp);}
         col.addView(shortcuts,Ui.wide(this,12));
-        Ui.section(right,"Dove rifornirti");
+        // Compact secondary content: keep the mockup's vehicle controls as the Home focus.
+        LinearLayout expenses=Ui.card(this);
+        List<History.Entry> entries=Prefs.history(this);double month=History.month(entries,System.currentTimeMillis(),0);
+        expenses.addView(Ui.text(this,"Spesa carburante · questo mese",13,Ui.MUTED));
+        LinearLayout expenseRow=Ui.row(this);
+        expenseRow.addView(Ui.heading(this,Fuel.e2(month)+" €",24),new LinearLayout.LayoutParams(0,-2,1));
+        Button history=Ui.button(this,"Storico",Ui.TEXT_ONLY);history.setOnClickListener(v->startActivity(new Intent(this,HistoryActivity.class)));expenseRow.addView(history);
+        expenses.addView(expenseRow,Ui.wide(this,3));col.addView(expenses,Ui.wide(this,12));
+        right.addView(Ui.heading(this,"Dove rifornirti",18),Ui.wide(this,4));
         double budget=Prefs.budget(this);String basis=isFullTank()?"Pieno":Fuel.e2(budget)+" € di budget";
         LinearLayout scope=Ui.row(this);scope.addView(Ui.text(this,Fuel.NAMES[fuel]+" · "+basis,14,Ui.MUTED),new LinearLayout.LayoutParams(0,-2,1));Button edit=Ui.button(this,"Modifica",Ui.TEXT_ONLY);edit.setOnClickListener(v->openComparison());scope.addView(edit,new LinearLayout.LayoutParams(-2,-2));right.addView(scope);
         if(data==null){
@@ -911,23 +919,25 @@ public class MainActivity extends ThemedActivity {
         Button compare=Ui.button(this,"Confronta tutti i distributori",Ui.OUTLINED);compare.setOnClickListener(v->openComparison());right.addView(compare,Ui.wide(this,10));
         addRefreshStatus(right);
         Updater.Info available=UpdateJob.available(this);if(available!=null)update=available;if(update!=null&&!Updater.newer(update.version,Updater.installed(this)))update=null;if(update!=null)right.addView(updateCard(),Ui.wide(this,12));
-        Ui.section(right,"Le tue spese");
-        List<History.Entry> entries=Prefs.history(this);double month=History.month(entries,System.currentTimeMillis(),0);
-        LinearLayout expenses=Ui.row(this);LinearLayout amount=Ui.column(this);amount.addView(Ui.heading(this,Fuel.e2(month)+" €",24));amount.addView(Ui.text(this,"Rifornimenti di questo mese",13,Ui.MUTED),Ui.wide(this,3));expenses.addView(amount,new LinearLayout.LayoutParams(0,-2,1));Button history=Ui.button(this,"Storico",Ui.TEXT_ONLY);history.setOnClickListener(v->startActivity(new Intent(this,HistoryActivity.class)));expenses.addView(history,new LinearLayout.LayoutParams(-2,-2));right.addView(expenses,Ui.wide(this,6));
         addRefuelButton(page);
     }
     private String readableAddress(String address){return address==null||address.trim().isEmpty()||address.trim().equalsIgnoreCase("null")?"":address.trim();}
     private View dashboardStation(Fuel.Option best,Fuel.Option nearest,Fuel.Option cheapest,int fuel,double qty){
-        LinearLayout card=Ui.recommended(this);
-        card.addView(Ui.text(this,"Consigliato · "+(best==cheapest?"Costo minimo":"Equilibrio costo e distanza"),13,Ui.MUTED));
+        LinearLayout card=Ui.card(this);
+        TextView recommendation=Ui.text(this,"Consigliato · "+(best==cheapest?"Costo minimo":"Equilibrio costo e distanza"),12,Ui.SUCCESS);
+        recommendation.setTypeface(Ui.medium());card.addView(recommendation);
         LinearLayout head=Ui.row(this);head.setGravity(Gravity.TOP);LinearLayout name=Ui.column(this);name.addView(Ui.heading(this,best.s.title,20));String address=readableAddress(best.s.address);if(!address.isEmpty())name.addView(Ui.text(this,address,13,Ui.MUTED),Ui.wide(this,3));name.addView(Ui.text(this,Fuel.n1(best.km)+" km stimati"+(fuel<2?" · "+Fuel.modeName(best.mode):""),13,Ui.MUTED),Ui.wide(this,3));head.addView(name,new LinearLayout.LayoutParams(0,-2,1));
         TextView price=priceView(best.price,Fuel.UNITS[fuel],23,Ui.TEXT,Ui.MUTED);price.setPadding(Ui.dp(this,8),0,0,0);head.addView(price,new LinearLayout.LayoutParams(-2,-2));card.addView(head,Ui.wide(this,8));Ui.rule(card,12);
         double saving=nearest.total-best.total;
         if(best!=nearest&&saving>=.005)card.addView(Ui.text(this,Fuel.e2(saving)+" € di risparmio netto stimato",16,Ui.SUCCESS),Ui.wide(this,10));else card.addView(Ui.text(this,"Ti conviene restare vicino",16,Ui.TEXT),Ui.wide(this,10));
         card.addView(Ui.text(this,Fuel.e2(best.total)+" € complessivi · "+Fuel.n1(qty)+(fuel==3?" kg":" L")+" · strada A/R inclusa",13,Ui.MUTED),Ui.wide(this,5));
-        if(cheapest!=null&&cheapest!=best&&best.total-cheapest.total>=.005)card.addView(Ui.text(this,alternativeSummary(best,cheapest),13,Ui.MUTED),Ui.wide(this,6));
         if(Prefs.supportedFuels(this).length==2)card.addView(Ui.text(this,"Stima con i carburanti disponibili; verifica autonomia e commutazione.",12,Ui.MUTED),Ui.wide(this,5));
-        card.addView(Ui.text(this,priceSource(best,fuel),12,Ui.MUTED),Ui.wide(this,5));
+        LinearLayout detail=Ui.column(this);detail.setVisibility(View.GONE);
+        if(cheapest!=null&&cheapest!=best&&best.total-cheapest.total>=.005)detail.addView(Ui.text(this,alternativeSummary(best,cheapest),13,Ui.MUTED),Ui.wide(this,4));
+        detail.addView(Ui.text(this,priceSource(best,fuel),12,Ui.MUTED),Ui.wide(this,4));
+        TextView detailToggle=Ui.text(this,"Dettagli della stima ▾",12,Ui.MUTED);detailToggle.setMinHeight(Ui.dp(this,44));detailToggle.setGravity(Gravity.CENTER_VERTICAL);detailToggle.setFocusable(true);
+        detailToggle.setOnClickListener(v->{boolean show=detail.getVisibility()!=View.VISIBLE;detail.setVisibility(show?View.VISIBLE:View.GONE);detailToggle.setText(show?"Dettagli della stima ▴":"Dettagli della stima ▾");});
+        card.addView(detailToggle);card.addView(detail);
         card.addView(routeActions(best.s,true),Ui.wide(this,12));return card;
     }
     private View updateCard(){

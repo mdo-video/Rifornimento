@@ -17,7 +17,7 @@ public final class ActionGeometryTest{
         check(!ActionGeometry.tabletLandscape(800,780,700,1f),"split screen compact");
         check(!ActionGeometry.tabletLandscape(600,900,600,1.5f),"large font compact");
         check(ActionGeometry.tabletLandscape(800,1200,800,1.5f),"large font wide");
-        check(ActionGeometry.contentWidth(1800,true)==1200,"wide max width");
+        check(ActionGeometry.contentWidth(1800,true)==1000,"wide max width");
         check(ActionGeometry.contentWidth(900,false)==720,"compact max width");
         check(ActionGeometry.contentWidth(360,false)==360,"phone no cap");
         System.out.println("Action geometry and tablet breakpoints OK");

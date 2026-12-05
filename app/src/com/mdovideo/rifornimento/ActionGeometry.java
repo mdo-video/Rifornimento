@@ -6,7 +6,7 @@ final class ActionGeometry {
         return smallest>=600&&width>=840&&width>height&&(fontScale<=1.3f||width>=1000);
     }
     static int contentWidth(int windowWidth,boolean wide){
-        return Math.max(0,Math.min(windowWidth,wide?1200:720));
+        return Math.max(0,Math.min(windowWidth,wide?1000:720));
     }
     static float iconOffset(float width,float left,float right,boolean rtl){
         if(!Float.isFinite(width)||!Float.isFinite(left)||!Float.isFinite(right))return 0;

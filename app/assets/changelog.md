@@ -1,6 +1,5 @@
-# Rifornimento 1.77.1 — Aggiornamenti senza blocco API
+# Rifornimento 1.77.2 — Home adattiva
 
-- Controllo tramite manifest pubblico della release, senza dipendenza primaria dalle API REST GitHub. Fallback API per compatibilità.
-- Il manifest contiene versione, URL esatto, dimensione e SHA-256 dell'APK firmato; verifiche di firma e integrità invariate.
-- Controlli automatici distanziati a un'ora; controllo manuale sempre disponibile. Se il controllo fallisce, collegamento diretto alla release.
-- Redesign 1.77 invariato.
+- Home in orizzontale: due colonne equilibrate, larghezza massima ridotta a 1000 dp, navigazione laterale compatta.
+- Riepilogo spesa carburante nella colonna automobile, distributore consigliato in scheda essenziale; alternative e fonte prezzo espandibili. Calcoli, navigazione e dati invariati.
+- Le geometrie condivise limitano l'espansione anche nelle altre schermate tablet; layout telefono invariato nella struttura principale. Verifica visiva su dispositivo ancora necessaria.
