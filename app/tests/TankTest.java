@@ -46,6 +46,12 @@ public class TankTest{
         String qubo="Fiat Qubo 1.4L Natural Power 5MT FWD (70 HP)",qd="1360 / 2008–2019 · 77 CV";
         if(TankCatalog.officialCapacity(qubo,qd,0)!=45||TankCatalog.officialCapacity(qubo,qd,3)!=13)throw new AssertionError("documented variant with catalog cylinder discrepancy");
         if(TankCatalog.officialCapacity("Fiat Qubo 1.4L 5MT FWD (77 HP)",qd,3)!=0)throw new AssertionError("no methane for petrol-only variant");
+        String dup="Test\tAuto 1.0\t2020\t2022\t999\t90\tBenzina\t5.0\tx\tx\nTest\tAuto 1.0\t2020\t2022\t999\t90\tBenzina\t6.0\tx\tx\nTest\tAuto 1.0\t2020\t2022\t999\t90\tBenzina\t5.0\tx\tx\n";
+        java.util.List<VehicleCatalog.Car> cars=VehicleCatalog.search(new ByteArrayInputStream(dup.getBytes("UTF-8")),"Test Auto 2021");
+        if(cars.size()!=1||cars.get(0).consumption!=0)throw new AssertionError("conflicting duplicate consumption is unknown");
+        String okay=dup.replace("6.0","5.0");
+        cars=VehicleCatalog.search(new ByteArrayInputStream(okay.getBytes("UTF-8")),"Test Auto 2021");
+        if(cars.size()!=1||cars.get(0).consumption!=5)throw new AssertionError("identical duplicate grouped");
         System.out.println("Tank catalog tests OK");
     }
 }

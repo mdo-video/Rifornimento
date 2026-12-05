@@ -182,6 +182,23 @@ final class Prefs {
         String key=fuelKey(c,fuel);SharedPreferences.Editor e=vp(c).edit().putFloat("cons:"+key,(float)n).putString("cons_source:"+key,source).putBoolean("cons_checked:"+key,true);
         if(fuel==fuel(c))e.putFloat("cons",(float)n).putString("carSource",source).putBoolean("cons_profiles_v1",true);e.apply();
     }
+    static synchronized boolean applyMeasured(Context c,String id,String model,String details,int fuel,History.Consumption expected,boolean dual){
+        synchronized(Garage.class){
+            if(!id.equals(Garage.active(c))||!model.equals(carModel(c))||!details.equals(carDetails(c))||!supportsFuel(c,fuel)||(supportedFuels(c).length>1)!=dual)return false;
+            List<History.Entry> entries=history(vp(c));
+            History.Consumption current=dual?History.measuredDual(entries,fuel):History.measured(entries,fuel);
+            if(current.intervals==0||current.intervals!=expected.intervals||current.km!=expected.km||Math.abs(current.quantity-expected.quantity)>1e-8||Math.abs(current.cost-expected.cost)>1e-8||!ConsumptionPlan.valid(current.average()))return false;
+            String key=fuelKey(c,fuel),source="Misurato pieno-pieno · "+current.km+" km"+(dual?" per alimentazione":"");
+            SharedPreferences p=vp(c);SharedPreferences.Editor edit=p.edit();
+            if(!scopedConsumption(c)&&p.contains("cons")&&fuel(c)!=fuel){
+                String old=fuelKey(c,fuel(c));double raw=rawConsumptionFor(c,fuel(c));
+                if(raw>0&&!p.contains("cons:"+old))edit.putFloat("cons:"+old,(float)raw).putString("cons_source:"+old,p.getString("carSource","Manuale"));
+            }
+            edit.putBoolean("cons_profiles_v1",true).putFloat("cons:"+key,(float)current.average()).putString("cons_source:"+key,source).putBoolean("cons_checked:"+key,true);
+            if(fuel==fuel(c))edit.putFloat("cons",(float)current.average()).putString("carSource",source);
+            return edit.commit();
+        }
+    }
     static void setOfficialConsumption(Context c,double n,String source){setConsumption(c,n);setCarSource(c,source);}
     static double consumption(Context c) {
         return consumptionFor(c,fuel(c));

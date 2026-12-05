@@ -35,7 +35,7 @@ final class VehicleCatalog {
   return search(context.getAssets().open("vehicles.tsv"),query);
  }
  static List<Car> search(InputStream stream,String query) throws IOException {
-  List<Car> out=new ArrayList<Car>(); Set<String> seen=new HashSet<String>();
+  List<Car> out=new ArrayList<Car>(); Map<String,Car> seen=new LinkedHashMap<>();Set<String> conflicts=new HashSet<>();
   String[] tokens=norm(query).split(" +"); int year=0; List<String> words=new ArrayList<String>(); for(String t:tokens)if(YEAR.matcher(t).matches())year=number(t);else words.add(t);
   try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"))){String line;
    while((line=reader.readLine())!=null){if(Thread.currentThread().isInterrupted())break;String[] r=line.split("\t",-1);if(r.length<10)continue;
@@ -43,7 +43,14 @@ final class VehicleCatalog {
     String hay=r.length>10?r[10]:norm(r[0]+" "+r[1]+" "+r[4]+" "+r[5]+" "+r[6]+" "+r[8]+" "+r[9]);boolean ok=true;
     for(String t:words)if(!hay.contains(t)){ok=false;break;}if(!ok)continue;
     Car c=new Car();c.name=r[0]+" "+r[1];c.year=year>0?String.valueOf(year):r[2]+(r[3].isEmpty()?"–":"–"+r[3]);c.cc=r[4].isEmpty()?"—":r[4];c.power=r[5].isEmpty()?"—":r[5];c.fuel=r[6];try{c.consumption=Double.parseDouble(r[7]);}catch(Exception e){}
-    if(seen.add(c.toString()+"|"+c.consumption))out.add(c);
+    if(!Double.isFinite(c.consumption)||c.consumption<=0||c.consumption>50)c.consumption=0;
+    String key=norm(c.name)+"|"+c.year+"|"+c.cc+"|"+c.power+"|"+c.fuelIndex();
+    Car previous=seen.get(key);
+    if(previous==null){seen.put(key,c);out.add(c);}
+    else if(!conflicts.contains(key)){
+     if(previous.consumption>0&&c.consumption>0&&Math.abs(previous.consumption-c.consumption)>.05){previous.consumption=0;conflicts.add(key);}
+     else if(previous.consumption<=0&&c.consumption>0)previous.consumption=c.consumption;
+    }
    }
   }
   Collections.sort(out,new Comparator<Car>(){public int compare(Car a,Car b){int x=a.name.compareToIgnoreCase(b.name);return x!=0?x:a.year.compareTo(b.year);}});

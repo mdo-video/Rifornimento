@@ -88,3 +88,6 @@ Una funzione primaria evidente per contesto, valori principali distinti, seconda
 
 ## Manutenzione 1.75
 Schermata dedicata dal Garage; hero spese, azione primaria registrazione, scadenze ordinate per urgenza, storico separato e adattivo. Registro e scadenze per ID, backup validato; nessuna notifica di sistema o intervallo automatico.
+
+## Bifuel 1.76
+Distanza specifica facoltativa solo per pieno bifuel; nessuna stima automatica della ripartizione. Storico presenta consumi separati, applicabili senza switch. Catalogo raggruppa varianti identiche e segnala conflitto come valore mancante. Motore foto invariato.

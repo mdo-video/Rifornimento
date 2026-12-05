@@ -130,3 +130,6 @@ Coda foto locale separata, deduplicazione ricerca e scansioni tecniche fuori dal
 
 ### 1.75 — manutenzione
 Registro per veicolo, riepilogo spese annuali, scadenze configurabili per data/km e avvisi in app, backup. Promemoria di sistema opt-in e costo complessivo di possesso restano da completare; prossima tappa 1.76–1.79 consolidamento prima della 1.80.
+
+### 1.76 — bifuel e qualità catalogo
+Consumi reali per singola alimentazione con km espliciti tra pieni, registrazione facoltativa, CSV; raggruppamento duplicati discordanti. Copertura esterna invariata. Prossimo: 1.77 statistiche e costo di possesso.

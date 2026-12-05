@@ -78,6 +78,22 @@ public class LogicTest {
         check(History.measured(receipts,1).intervals==0,"different fuel excluded");
         String csv=History.csv(receipts,"Panda");
         check(csv.contains("\"'=SUM(1)\"")&&csv.contains("20,00;10,000;L;2,000"),"CSV locale and formula protection");
+        java.util.List<History.Entry> dual=java.util.Arrays.asList(
+            new History.Entry(1000,30,2,35,10000,true,""),
+            new History.Entry(2000,15,0,8,10100,true,""),
+            new History.Entry(3000,10,2,10,10200,false,""),
+            new History.Entry(4000,20,2,20,10500,true,"",400));
+        History.Consumption gas=History.measuredDual(dual,2);
+        check(gas.intervals==1&&gas.km==400&&gas.average()==7.5&&gas.cost==30,"dual fuel explicit distance and partial");
+        check(History.measuredDual(dual,0).intervals==0,"no implicit petrol distance");
+        check(History.decode(History.encode(dual)).get(3).fuelKm==400,"dual record roundtrip");
+        java.util.List<History.Entry> badDual=new java.util.ArrayList<>(dual);
+        badDual.set(3,new History.Entry(4000,20,2,20,10500,true,"",600));
+        check(History.measuredDual(badDual,2).intervals==0,"distance exceeds total");
+        badDual.set(3,new History.Entry(4000,20,2,20,10500,true,""));
+        check(History.measuredDual(badDual,2).intervals==0,"no guessed split");
+        check(!History.validEntry(new History.Entry(4000,20,2,20,10500,false,"",400)),"explicit distance requires full");
+        check(History.csv(dual,"Test").contains(";400\r\n"),"export attributed km");
         System.out.println("OK history, fuel, cache, tank quantities and live price dates");
     }
 }

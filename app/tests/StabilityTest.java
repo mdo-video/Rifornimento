@@ -102,6 +102,16 @@ public final class StabilityTest{
   check(Maintenance.status(new Maintenance.Plan("",30000),java.time.LocalDate.parse("2026-12-15"),31000)==3,"due mileage");
   check(Maintenance.status(new Maintenance.Plan("",30000),java.time.LocalDate.parse("2026-12-15"),-1)==4,"unknown mileage");
   check(!Maintenance.remove(quick,mid,0,new Maintenance.Entry(0,"2025-01-01",20000,8500))&&Maintenance.remove(quick,mid,0,e),"stale delete rejected");
+  Context bi=new Context();Prefs.saveVehicle(bi,"Fiat Panda 1.2 EasyPower","1242 / 2012 · 69 CV",2,8,"Manuale");
+  Prefs.suggestConsumption(bi,0,7,"Manuale");
+  String bid=Garage.active(bi),bm=Prefs.carModel(bi),bd=Prefs.carDetails(bi);
+  check(Prefs.supportedFuels(bi).length==2,"bifuel profile");
+  check(Prefs.recordRefuel(bi,bid,new History.Entry(1000,20,0,10,10000,true,"")),"petrol initial full");
+  check(Prefs.recordRefuel(bi,bid,new History.Entry(2000,30,2,30,10100,true,"")),"LPG receipt");
+  check(Prefs.recordRefuel(bi,bid,new History.Entry(3000,20,0,12,10500,true,"",200)),"petrol end full");
+  History.Consumption petrol=History.measuredDual(Prefs.history(bi),0);
+  check(Prefs.applyMeasured(bi,bid,bm,bd,0,petrol,true)&&Prefs.fuel(bi)==2&&Prefs.consumption(bi)==8&&Prefs.consumptionFor(bi,0)==6,"apply inactive fuel without switching");
+  check(!Prefs.applyMeasured(bi,"other",bm,bd,0,petrol,true),"wrong vehicle rejected");
   System.out.println("Stability tests OK (JVM fakes; no Android instrumentation)");
  }
 }

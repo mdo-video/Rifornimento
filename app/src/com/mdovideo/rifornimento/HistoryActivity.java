@@ -58,28 +58,26 @@ public class HistoryActivity extends ThemedActivity {
     private void consumptionCard(LinearLayout parent,List<History.Entry> entries){
         Ui.section(parent,"Consumo reale");
         LinearLayout card=Ui.card(this);
-        if(Prefs.supportedFuels(this).length!=1){
-            card.addView(Ui.text(this,"Per le auto bifuel i chilometri non sono ancora attribuiti ai singoli carburanti. Il consumo per serbatoio resta manuale.",13,Ui.MUTED));
-            parent.addView(card,Ui.wide(this,8));return;
-        }
-        final int fuel=Prefs.fuel(this);
-        History.Consumption measured=History.measured(entries,fuel);
-        if(measured.intervals==0){
-            card.addView(Ui.heading(this,"Dati insufficienti",18));
-            card.addView(Ui.text(this,"Registra due pieni con data e contachilometri, almeno 100 km tra loro, e quantità di tutti i rifornimenti intermedi.",13,Ui.MUTED),Ui.wide(this,6));
-        }else{
+        int[] fuels=Prefs.supportedFuels(this);final boolean dual=fuels.length>1;
+        if(dual)card.addView(Ui.text(this,"Ogni alimentazione è calcolata separatamente. Indica i km effettivi con quel carburante tra due pieni, se li conosci.",13,Ui.MUTED),Ui.wide(this,4));
+        for(int i=0;i<fuels.length;i++){
+            final int fuel=fuels[i];
+            if(i>0)Ui.rule(card,12);
+            if(dual)card.addView(Ui.heading(this,Fuel.NAMES[fuel],16),Ui.wide(this,8));
+            History.Consumption measured=dual?History.measuredDual(entries,fuel):History.measured(entries,fuel);
+            if(measured.intervals==0){
+                card.addView(Ui.heading(this,"Dati insufficienti",16));
+                card.addView(Ui.text(this,dual?"Servono due pieni con contachilometri, quantità e km percorsi con questo carburante sul secondo pieno.":"Registra due pieni con contachilometri, almeno 100 km tra loro, e quantità dei rifornimenti intermedi.",12,Ui.MUTED),Ui.wide(this,5));
+                continue;
+            }
             card.addView(Ui.value(this,Fuel.n1(measured.average())+" "+(fuel==3?"kg":"L")+"/100 km",true));
-            // Mono-fuel only: liters, except dedicated methane profiles.
             card.addView(Ui.text(this,measured.intervals+" intervalli completi · "+measured.km+" km",13,Ui.MUTED),Ui.wide(this,4));
             card.addView(Ui.text(this,"Costo carburante: "+String.format(Locale.ITALY,"%.3f",measured.costPerKm())+" €/km",14,Ui.TEXT),Ui.wide(this,4));
-            card.addView(Ui.text(this,"Valido solo se tutti i rifornimenti appartengono alla stessa auto e sono stati registrati.",12,Ui.MUTED),Ui.wide(this,6));
             final String id=Garage.active(this),model=Prefs.carModel(this),details=Prefs.carDetails(this);
-            android.widget.Button apply=Ui.button(this,"Usa consumo nei calcoli",Ui.OUTLINED);Ui.icon(apply,R.drawable.i_check);
-            apply.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Usare il consumo misurato?").setMessage("Valore attuale: "+Fuel.n1(Prefs.consumption(this))+" · nuovo: "+Fuel.n1(measured.average())+" per 100 km. Conferma che non mancano rifornimenti e che il contachilometri si riferisce allo stesso veicolo. L'autonomia manuale, se impostata, resta invariata.").setNegativeButton("Annulla",null).setPositiveButton("Applica",(d,n)->{
-                if(!VehicleParameters.same(this,id,model,details,fuel)||Prefs.supportedFuels(this).length!=1)return;
-                History.Consumption current=History.measured(Prefs.history(this),fuel);
-                if(current.intervals!=measured.intervals||current.km!=measured.km||Math.abs(current.quantity-measured.quantity)>1e-8){android.widget.Toast.makeText(this,"Registro modificato: ricontrolla la stima",android.widget.Toast.LENGTH_LONG).show();build();return;}
-                Prefs.setOfficialConsumption(this,current.average(),"Misurato pieno-pieno · "+current.km+" km");FuelWidgets.redraw(this);build();
+            android.widget.Button apply=Ui.button(this,dual?"Usa per "+Fuel.NAMES[fuel]:"Usa consumo nei calcoli",Ui.OUTLINED);Ui.icon(apply,R.drawable.i_check);
+            apply.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Usare il consumo misurato?").setMessage(Fuel.NAMES[fuel]+" · valore attuale: "+Fuel.n1(Prefs.consumptionFor(this,fuel))+" · nuovo: "+Fuel.n1(measured.average())+" per 100 km. Conferma che non mancano rifornimenti e che i chilometri"+(dual?" riguardano solo questo carburante.":" riguardano questa auto.")+" L'autonomia manuale resta invariata.").setNegativeButton("Annulla",null).setPositiveButton("Applica",(d,n)->{
+                if(!Prefs.applyMeasured(this,id,model,details,fuel,measured,dual)){android.widget.Toast.makeText(this,"Dati cambiati: ricontrolla la stima",android.widget.Toast.LENGTH_LONG).show();build();return;}
+                FuelWidgets.redraw(this);build();
             }).show());card.addView(apply,Ui.wide(this,8));
         }
         parent.addView(card,Ui.wide(this,8));
@@ -131,6 +129,7 @@ public class HistoryActivity extends ThemedActivity {
             LinearLayout left=Ui.column(this);
             left.addView(Ui.text(this,e.time>0?fmt.format(new Date(e.time)):"Data non disponibile",15,Ui.TEXT));
             left.addView(Ui.text(this,(e.fuel>=0?Fuel.NAMES[e.fuel]:"Carburante non registrato")+(History.validQuantity(e.quantity)?" · "+Fuel.n1(e.quantity)+(e.fuel==3?" kg":" L"):"")+(e.full?" · Pieno":""),13,Ui.MUTED),Ui.wide(this,3));
+            if(e.fuelKm>=0)left.addView(Ui.text(this,e.fuelKm+" km con questo carburante dal pieno precedente",12,Ui.MUTED),Ui.wide(this,3));
             if(!e.station.isEmpty())left.addView(Ui.text(this,e.station,13,Ui.MUTED),Ui.wide(this,3));
             row.addView(left,new LinearLayout.LayoutParams(0,-2,1));
             TextView price=Ui.text(this,Fuel.e2(e.euros)+" €",18,Ui.TEXT);price.setTypeface(Ui.medium());row.addView(price);

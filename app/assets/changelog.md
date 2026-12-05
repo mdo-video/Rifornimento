@@ -1,5 +1,6 @@
-# Rifornimento 1.75 — Manutenzione
+# Rifornimento 1.76 — consumi bifuel e qualità catalogo
 
-- Nuova schermata dal Garage, separata per automobile: registro di tagliandi, olio/filtri, pneumatici, freni e altri interventi, con data, chilometraggio e costo facoltativi (data obbligatoria). Modifica e rimozione con conferma; limite 500 interventi per profilo.
-- Riepilogo spesa manutenzione annuale, scadenze per data e/o contachilometri inserite dall'utente, avvisi in app entro 30 giorni o 1.000 km, stato chilometraggio sconosciuto. Le scadenze non si rinnovano automaticamente dopo un intervento. Nessuna notifica push o intervallo di fabbrica inventato.
-- Layout con un'azione primaria e due colonne su tablet; registri meno recenti comprimibili. Backup e ripristino includono dati e scadenze. Test JVM aggiunti su isolamento, validazione, costi e backup. Nessuna modifica ai motori foto, consumo o routing. Verifica Android ancora aperta.
+- Storico: consumo misurato separato per alimentazione su veicoli bifuel. Due pieni della stessa alimentazione, quantità di tutti i rifornimenti intermedi, contachilometri a entrambi i pieni e distanza specifica dichiarata sul secondo pieno. Nessuna attribuzione automatica del chilometraggio totale. Intervalli incompleti o incoerenti esclusi. Le unità restano L o kg. Applicazione con conferma al carburante scelto senza cambiare quello attivo.
+- Registrazione: campo facoltativo visibile solo per pieni bifuel; nessuna nuova conferma obbligatoria. Registro e CSV mantengono distanza specifica. Formato storico legge le versioni precedenti; evitare downgrade dopo l'uso del nuovo campo.
+- Catalogo: risultati identici raggruppati; consumi discordanti per identica variante/anno/alimentazione non vengono arbitrariamente scelti. Copertura dei dati esterni invariata; nessun nuovo dato di fabbrica inventato.
+- Test JVM per intervalli, isolamento alimentazioni, esportazione e duplicati. Nessuna modifica alle foto, mappe, routing o manutenzione. Verifica Android ancora necessaria.
