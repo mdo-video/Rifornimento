@@ -44,7 +44,7 @@ final class TripRouting {
         try{
             c.setConnectTimeout(12000);c.setReadTimeout(18000);c.setInstanceFollowRedirects(false);c.setUseCaches(false);
             c.setRequestProperty("Accept","application/json");
-            c.setRequestProperty("User-Agent","Rifornimento/1.52 (+https://github.com/mdo-video/Rifornimento)");
+            c.setRequestProperty("User-Agent","Rifornimento/1.54 (+https://github.com/mdo-video/Rifornimento)");
             int code=c.getResponseCode();
             if(code==429||code==403){backoff();throw new IOException("Limite richieste del servizio raggiunto. Riprova più tardi.");}
             if(code!=200&&code!=400)throw new IOException("Servizio percorso non disponibile (HTTP "+code+").");

@@ -46,6 +46,13 @@ public class TripTest{
         check(mp!=null&&mp.purchases.size()==2&&mp.pump>45&&mp.arrival>=TripLogic.reserve(37.1),"two stop round trip");
         check(TripMulti.evaluate(Arrays.asList(s1),new double[]{700},1149.5,710,1149.5,710,37.1,70,4.2,-1,false)==null,"unreachable first stop");
         check(TripMulti.evaluate(Arrays.asList(s1),new double[]{450},1450,900,1450,900,37.1,70,4.2,-1,false)==null,"unreachable second leg");
+        check(TripMulti.needed(1600,4.2,37.1,70,-1)>40,"long round trip fuel demand");
+        TripMulti.Plan longPlan=TripMulti.evaluate(Arrays.asList(s1,s2),new double[]{450,1100},1600,960,1600,960,37.1,70,4.2,-1,false);
+        check(longPlan!=null&&longPlan.arrival>=TripLogic.reserve(37.1),"1600 km round trip");
+        List<TripMulti.Stop> many=Arrays.asList(s1,s2,s1,s2,s1);
+        TripMulti.Plan extended=TripMulti.evaluate(many,new double[]{450,900,1350,1800,2250},2700,1600,2700,1600,37.1,70,4.2,-1,false);
+        check(extended!=null&&extended.purchases.size()==5&&extended.arrival>=TripLogic.reserve(37.1),"2700 km five-stop plan");
+        check(TripMulti.MAX_STOPS>3,"extended stop allowance");
         System.out.println("Trip logic tests OK");
     }
 }

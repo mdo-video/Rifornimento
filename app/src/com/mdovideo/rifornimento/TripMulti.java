@@ -2,7 +2,7 @@ package com.mdovideo.rifornimento;
 import java.util.*;
 /** Bounded fallback: select corridor stops, then validate actual road legs before displaying. */
 final class TripMulti {
-    static final int MAX_STOPS=3;
+    static final int MAX_STOPS=12; // bounded search work, not a distance limit
     static final class Stop {
         Fuel.Station station;int leg;double progress,offset,price;
         boolean fresh;
@@ -47,7 +47,8 @@ final class TripMulti {
             for(Stop s:all){
                 double delta=s.progress-cursor,detour=2*s.offset*1.6;
                 if(delta<Math.min(3,reach*.05)||delta+detour>reach*.95||s.progress>=base-.1)continue;
-                if(delta<reach*.40&&reach>30)continue;
+                // Earlier stops can be useful on long routes with sparse station coverage.
+                if(delta<reach*.25&&reach>30)continue;
                 double rank=Math.abs(s.progress-target)*.025+s.offset*.65+s.price*5+(s.fresh?0:1000);
                 if(rank<score){score=rank;best=s;}
             }
@@ -57,7 +58,7 @@ final class TripMulti {
         return selected;
     }
     static Plan evaluate(List<Stop> stops,double[] positions,double total,double minutes,double base,double baseMinutes,double cap,int level,double consumption,int manual,boolean full){
-        if(stops.isEmpty()||positions.length!=stops.size()||cap<=0||level<0||level>100||consumption<=0||manual==0||total<base-.5)return null;
+        if(stops.isEmpty()||stops.size()>MAX_STOPS||positions.length!=stops.size()||cap<=0||level<0||level>100||consumption<=0||manual==0||!Double.isFinite(total)||!Double.isFinite(minutes)||total<base-.5)return null;
         Plan plan=new Plan();plan.km=total;plan.minutes=minutes;plan.extraKm=Math.max(0,total-base);plan.extraMinutes=Math.max(0,minutes-baseMinutes);
         plan.initial=cap*level/100.0;plan.burn=burn(consumption,plan.initial,manual);plan.reserve=reserve(cap,plan.initial,manual);
         double fuel=plan.initial,cursor=0;

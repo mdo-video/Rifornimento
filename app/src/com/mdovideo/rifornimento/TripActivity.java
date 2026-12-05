@@ -143,7 +143,6 @@ public class TripActivity extends Activity {
         worker=new Thread(new Runnable(){public void run(){
             try{
                 final TripLogic.Route out=api.route(a.point,b.point),back=rtn?api.route(b.point,a.point):null;
-                if(out.km+(back==null?0:back.km)>1200)throw new IOException("Percorso non valido: massimo 1200 km complessivi.");
                 final double baseKm=out.km+(back==null?0:back.km);
                 if(auto&&TripLogic.canTravel(baseKm,consumption,capacity,level,manualRange)){
                     ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;setBusy(false);showNoStop(a,b,out,back,capacity,level,manualRange,consumption);}});return;
@@ -202,9 +201,15 @@ public class TripActivity extends Activity {
             List<TripLogic.Point> points=new ArrayList<TripLogic.Point>();points.add(leg==0?a.point:b.point);
             int n=0;for(TripMulti.Stop stop:stops)if(stop.leg==leg){points.add(new TripLogic.Point(stop.station.lat,stop.station.lng));n++;}
             points.add(leg==0?b.point:a.point);
-            TripLogic.Route route=n==0?(leg==0?out:back):api.route(points.toArray(new TripLogic.Point[points.size()]));
-            for(int i=0;i<route.legKm.length;i++){total+=route.legKm[i];if(i<n)positions[index++]=total;}
-            minutes+=route.minutes;
+            if(n==0){TripLogic.Route route=leg==0?out:back;total+=route.km;minutes+=route.minutes;continue;}
+            // Keep individual OSRM requests small, with overlapping endpoints.
+            for(int from=0;from<points.size()-1;){
+                if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+                int to=Math.min(from+4,points.size()-1);
+                TripLogic.Route route=api.route(points.subList(from,to+1).toArray(new TripLogic.Point[to-from+1]));
+                for(int i=0;i<route.legKm.length;i++){total+=route.legKm[i];if(from+i+1<=n)positions[index++]=total;}
+                minutes+=route.minutes;from=to;
+            }
         }
         return TripMulti.evaluate(stops,positions,total,minutes,out.km+(back==null?0:back.km),out.minutes+(back==null?0:back.minutes),capacity,level,consumption,manual,full);
     }
@@ -213,7 +218,7 @@ public class TripActivity extends Activity {
         LinearLayout card=Ui.card(this);card.addView(Ui.text(this,"Serve un piano di rifornimento",20,Ui.TEXT));
         card.addView(Ui.text(this,"Spesa indicativa minima: "+Fuel.e2(estimate)+" € alla pompa, senza deviazioni.",16,Ui.TEXT),Ui.wide(this,8));
         if(!fill&&!auto&&estimate>euros)card.addView(Ui.text(this,"Budget "+Fuel.e2(euros)+" €: mancano circa "+Fuel.e2(estimate-euros)+" €.",14,Ui.DANGER),Ui.wide(this,6));
-        card.addView(Ui.text(this,"Non ho verificato soste compatibili lungo tutto il percorso. "+issue+" Non partire contando su questa stima senza verificare le soste.",13,Ui.MUTED),Ui.wide(this,6));
+        card.addView(Ui.text(this,"Non ho verificato tutte le soste necessarie (ricerca fino a 12 soste). "+issue+" Non partire contando su questa stima senza verificare le soste.",13,Ui.MUTED),Ui.wide(this,6));
         results.addView(card);
     }
     private void showMulti(final TripRouting.Place a,final TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,final TripMulti.Plan plan,double euros,boolean fill,boolean auto,int fuel,double cap,double reference){
@@ -234,14 +239,27 @@ public class TripActivity extends Activity {
             card.addView(Ui.text(this,"Prima "+Fuel.n1(p.before)+unit+" · dopo "+Fuel.n1(p.after)+unit+(!p.stop.fresh?" · prezzo da verificare":""),12,Ui.MUTED),Ui.wide(this,4));results.addView(card,Ui.wide(this,6));
         }
         results.addView(balance(plan.initial,Double.NaN,plan.arrival,plan.range,cap,fuel),Ui.wide(this,6));
-        Button nav=Ui.button(this,round?"Indicazioni andata":"Indicazioni con soste",Ui.FILLED);nav.setOnClickListener(new View.OnClickListener(){public void onClick(View w){openMultiMap(a,b,plan,0);}});results.addView(nav,Ui.wide(this,6));
-        if(round){Button ret=Ui.button(this,"Indicazioni ritorno",Ui.OUTLINED);ret.setOnClickListener(new View.OnClickListener(){public void onClick(View w){openMultiMap(b,a,plan,1);}});results.addView(ret,Ui.wide(this,6));}
-        results.addView(Ui.text(this,"Piano alternativo verificato sulle distanze stradali, non il minimo assoluto. Una sosta può cambiare per consumi reali, prezzi, traffico o orari. Massimo tre soste in questa beta.",12,Ui.MUTED),Ui.wide(this,8));
+        addMultiDirections(a,b,plan,0,round?"Andata":"Viaggio");
+        if(round)addMultiDirections(b,a,plan,1,"Ritorno");
+        results.addView(Ui.text(this,"Piano verificato sulle distanze stradali, non il minimo assoluto. Ricontrolla autonomia, prezzi e disponibilità prima di ogni tappa. Ricerca fino a 12 soste.",12,Ui.MUTED),Ui.wide(this,8));
     }
-    private void openMultiMap(TripRouting.Place a,TripRouting.Place b,TripMulti.Plan plan,int leg){
-        StringBuilder stops=new StringBuilder();for(TripMulti.Purchase p:plan.purchases)if(p.stop.leg==leg){if(stops.length()>0)stops.append('|');stops.append(p.stop.station.lat).append(',').append(p.stop.station.lng);}
-        Uri.Builder builder=Uri.parse("https://www.google.com/maps/dir/").buildUpon().appendQueryParameter("api","1").appendQueryParameter("origin",a.point.lat+","+a.point.lng).appendQueryParameter("destination",b.point.lat+","+b.point.lng).appendQueryParameter("travelmode","driving");
-        if(stops.length()>0)builder.appendQueryParameter("waypoints",stops.toString());try{startActivity(new Intent(Intent.ACTION_VIEW,builder.build()));}catch(Exception e){Toast.makeText(this,"Mappe non disponibili",Toast.LENGTH_SHORT).show();}
+    private void addMultiDirections(TripRouting.Place a,TripRouting.Place b,TripMulti.Plan plan,int leg,String label){
+        List<TripLogic.Point> points=new ArrayList<TripLogic.Point>();points.add(a.point);
+        for(TripMulti.Purchase p:plan.purchases)if(p.stop.leg==leg)points.add(new TripLogic.Point(p.stop.station.lat,p.stop.station.lng));
+        points.add(b.point);
+        int chunks=(points.size()-2)/4+1,part=0;
+        for(int from=0;from<points.size()-1;){
+            int to=Math.min(from+4,points.size()-1);
+            final TripLogic.Point first=points.get(from),last=points.get(to);
+            StringBuilder sb=new StringBuilder();for(int k=from+1;k<to;k++){if(sb.length()>0)sb.append('|');sb.append(points.get(k).lat).append(',').append(points.get(k).lng);}
+            final String way=sb.toString();
+            Button nav=Ui.button(this,"Indicazioni "+label.toLowerCase(Locale.ITALY)+(chunks>1?" · "+(++part)+"/"+chunks:""),leg==0&&from==0?Ui.FILLED:Ui.OUTLINED);
+            nav.setOnClickListener(new View.OnClickListener(){public void onClick(View w){openMultiMap(first,last,way);}});results.addView(nav,Ui.wide(this,6));from=to;
+        }
+    }
+    private void openMultiMap(TripLogic.Point a,TripLogic.Point b,String stops){
+        Uri.Builder builder=Uri.parse("https://www.google.com/maps/dir/").buildUpon().appendQueryParameter("api","1").appendQueryParameter("origin",a.lat+","+a.lng).appendQueryParameter("destination",b.lat+","+b.lng).appendQueryParameter("travelmode","driving");
+        if(!stops.isEmpty())builder.appendQueryParameter("waypoints",stops);try{startActivity(new Intent(Intent.ACTION_VIEW,builder.build()));}catch(Exception e){Toast.makeText(this,"Mappe non disponibili",Toast.LENGTH_SHORT).show();}
     }
     private void showResults(TripRouting.Place a,TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,List<TripLogic.Result> found,int tested,int candidates,int errors,String date,double reference,boolean fill,boolean range,int fuel,int mode,double euros,double capacity,int level,int manualRange,double consumption,boolean auto){
         double km=out.km+(back==null?0:back.km),minutes=out.minutes+(back==null?0:back.minutes);

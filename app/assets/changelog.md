@@ -1,6 +1,7 @@
-# Rifornimento 1.53
+# Rifornimento 1.54
 
-- Nuovi viaggi impostati di default su Andata e ritorno.
-- Solo andata rimane selezionabile per trasferimenti e vacanze itineranti; il ritorno può essere calcolato come un nuovo viaggio dalla posizione attuale.
-- Selettore con descrizioni chiare delle due modalità.
-- Riaprendo un itinerario salvato dal widget, viene conservata la modalità originale; se nessun itinerario è salvato, il default è A/R.
+- Rimosso il limite artificiale di 1.200 km complessivi: viaggi lunghi e A/R calcolabili senza soglia fissa di distanza nell'app.
+- Ricerca fino a 12 soste, verifica stradale suddivisa in richieste piccole e concatenate.
+- Indicazioni Google Maps separate per andata/ritorno e, se necessario, per gruppi di tappe.
+- Test di regressione per 1.600 km e 2.700 km con più soste.
+- Restano i limiti di rete del servizio pubblico, copertura italiana dei dati MIMIT, ricerca euristica e autonomia stimata.
