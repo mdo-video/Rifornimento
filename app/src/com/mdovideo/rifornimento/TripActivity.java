@@ -31,6 +31,11 @@ public class TripActivity extends Activity {
     private static final String ATTRIBUTION="Percorsi: "+TripRouting.CREDIT;
     @Override public void onCreate(Bundle state){super.onCreate(state);build();}
     private android.content.SharedPreferences config(){return getSharedPreferences("trip_private",MODE_PRIVATE);}
+    private void configureRouting(){
+        final EditText field=new EditText(this);field.setSingleLine(true);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);field.setHint("https://server.example/route/v1/driving/");String current=TripRouting.endpoint(this);if(!TripRouting.BASE.equals(current))field.setText(current);
+        final AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Server percorsi").setMessage("La beta usa il servizio pubblico con 60 richieste al giorno. Per uso commerciale serve un endpoint OSRM dedicato e autorizzato. Le coordinate del viaggio saranno inviate al server che configuri. Lascia vuoto per tornare alla beta. Non inserire credenziali o token.").setView(field).setPositiveButton("Salva",null).setNegativeButton("Annulla",null).create();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener(){public void onShow(DialogInterface d){dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener(){public void onClick(View v){try{String value=TripRouting.validateEndpoint(field.getText().toString());config().edit().putString("routing_endpoint",TripRouting.BASE.equals(value)?"":value).apply();dialog.dismiss();results.removeAllViews();status.setText("Server aggiornato. Ricalcola il viaggio.");}catch(Exception e){field.setError(e.getMessage()==null?"Endpoint non valido":e.getMessage());}}});}});dialog.show();
+    }
     private String previousOrigin="",previousDestination="";
     private TripRouting.Place chosenOrigin,chosenDestination;
     private void build(){
@@ -62,10 +67,11 @@ public class TripActivity extends Activity {
         results=Ui.column(this);c.addView(results,Ui.wide(this,4));
         final LinearLayout about=Ui.column(this);about.setVisibility(View.GONE);
         TextView info=Ui.text(this,"Informazioni e fonti ▾",12,Ui.MUTED);info.setGravity(Gravity.CENTER_VERTICAL);info.setMinHeight(Ui.dp(this,48));info.setOnClickListener(new View.OnClickListener(){public void onClick(View w){about.setVisibility(about.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}});c.addView(info,Ui.wide(this,8));
-        about.addView(Ui.text(this,ATTRIBUTION+" · Servizio online beta",11,Ui.MUTED));
+        about.addView(Ui.text(this,TripRouting.BASE.equals(TripRouting.endpoint(this))?ATTRIBUTION+" · Beta pubblica: "+TripRouting.remaining(this)+"/60 richieste disponibili oggi":"Percorsi: server OSRM dedicato configurato · © OpenStreetMap contributors",11,Ui.MUTED));
+        TextView provider=Ui.text(this,"Configura server percorsi",13,Ui.ACCENT);provider.setMinHeight(Ui.dp(this,44));provider.setGravity(Gravity.CENTER_VERTICAL);provider.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)configureRouting();}});about.addView(provider);
         TextView fix=Ui.text(this,"Correggi la mappa",12,Ui.ACCENT);fix.setMinHeight(Ui.dp(this,44));fix.setGravity(Gravity.CENTER_VERTICAL);fix.setOnClickListener(new View.OnClickListener(){public void onClick(View w){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.openstreetmap.org/")));}catch(Exception ignored){}}});about.addView(fix);c.addView(about);
         // Attribution stays visible even when technical details are collapsed.
-        c.addView(Ui.text(this,ATTRIBUTION,10,Ui.MUTED),Ui.wide(this,2));
+        c.addView(Ui.text(this,TripRouting.BASE.equals(TripRouting.endpoint(this))?ATTRIBUTION:"Percorsi: OSRM dedicato · © OpenStreetMap contributors",10,Ui.MUTED),Ui.wide(this,2));
         calculate.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(busy){cancel();return;}begin();}});
         LinearLayout nav=Ui.column(this);Ui.navigation(this,nav,3);page.bottom.setVisibility(View.VISIBLE);page.bottom.addView(nav,new LinearLayout.LayoutParams(-1,-2));
         android.text.TextWatcher invalidate=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){if(!busy){results.removeAllViews();status.setText("");}}public void afterTextChanged(android.text.Editable e){}};origin.addTextChangedListener(invalidate);destination.addTextChangedListener(invalidate);
@@ -161,7 +167,8 @@ public class TripActivity extends Activity {
                 final double reference=sum/n,target=auto?TripLogic.required(baseKm,consumption,capacity,level,manualRange,percent):fill?Fuel.spaceRemaining(capacity,level):euros/reference;
                 final double need=TripMulti.needed(baseKm,consumption,capacity,level,manualRange,percent);
                 boolean budgetShort=!fill&&!auto&&Double.isFinite(need)&&need*reference>euros+.05;
-                List<TripLogic.Candidate> candidates=TripLogic.shortlist(d,co,cb,fuel,mode,fill?Math.max(target,5):target,consumption,reference,capacity,level,manualRange,fill||auto,System.currentTimeMillis(),percent);
+                boolean singlePossible=TripLogic.singleStopPossible(need,capacity,percent);
+                List<TripLogic.Candidate> candidates=!singlePossible?Collections.<TripLogic.Candidate>emptyList():TripLogic.shortlist(d,co,cb,fuel,mode,fill?Math.max(target,5):target,consumption,reference,capacity,level,manualRange,fill||auto,System.currentTimeMillis(),percent);
                 final List<TripLogic.Result> found=new ArrayList<TripLogic.Result>();int checked=0,failed=0;
                 if(!budgetShort)for(TripLogic.Candidate c:candidates){
                     if(Thread.currentThread().isInterrupted())return;
@@ -209,7 +216,7 @@ public class TripActivity extends Activity {
             // Keep individual OSRM requests small, with overlapping endpoints.
             for(int from=0;from<points.size()-1;){
                 if(Thread.currentThread().isInterrupted())throw new InterruptedException();
-                int to=Math.min(from+4,points.size()-1);
+                int to=Math.min(from+TripRouting.MAX_POINTS-1,points.size()-1);
                 TripLogic.Route route=api.route(points.subList(from,to+1).toArray(new TripLogic.Point[to-from+1]));
                 for(int i=0;i<route.legKm.length;i++){total+=route.legKm[i];if(from+i+1<=n)positions[index++]=total;}
                 minutes+=route.minutes;from=to;

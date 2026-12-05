@@ -15,3 +15,6 @@ Removed app-level 1200 km distance cap. Up to 12 stops; OSRM requests overlap at
 
 ## 1.55
 Reserve 15/20/25/30% explicit across planning. ACI estimate uses base distance, per-vehicle manually confirmed annual rate or narrowly matched 2026 conventional Panda reference (GU 297, 23 Dec 2025, code 23520); official expense service requires authentication and changes weekly. No automatic ACI retrieval.
+
+## 1.62
+Public beta still limited to 60 actual requests/day/device, 1.2s spacing and server backoff. Cached responses retained 24h with the existing 40-file/32MB bounds. Long trips skip single-stop verification when fuel required exceeds usable capacity; multi-stop routes group up to 8 points per request. Optional explicit HTTPS OSRM endpoint under Informazioni e fonti, separately namespaced cache, no local public beta quota on an authorized dedicated server. No endpoint or infrastructure is provided. Public demo aliases are rejected. Dedicated endpoint still honors spacing and HTTP 429/403 backoff. Route coordinates sent only after user configuration. Commercial release requires a deployed authorized server; no real-device or live dedicated endpoint verification yet.

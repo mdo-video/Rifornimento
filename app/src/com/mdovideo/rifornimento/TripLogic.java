@@ -2,6 +2,8 @@ package com.mdovideo.rifornimento;
 import java.util.*;
 final class TripLogic {
     static final double CORRIDOR=3.0;
+    // A single stop cannot supply more than the usable capacity above the reserve.
+    static boolean singleStopPossible(double need,double capacity,int reservePercent){return !Double.isFinite(need)||!(capacity>0)||need<=capacity-reserve(capacity,reservePercent)+1e-6;}
     static boolean validRouteShape(int points,int legs,int geometry,double km,double minutes){return points>=2&&legs==points-1&&geometry>=2&&Double.isFinite(km)&&km>0&&Double.isFinite(minutes)&&minutes>=0;}
     static final double MINUTE_VALUE=.15;
     static final int MAX_CANDIDATES=6;

@@ -61,6 +61,7 @@ public class TripTest{
         check(safe!=null&&safe.arrival>=11.13-1e-6,"30 percent arrival");
         for(TripMulti.Purchase purchase:safe.purchases)check(purchase.before>=11.13-1e-6,"30 percent before each stop");
         check(TripMulti.evaluate(Arrays.asList(s1),new double[]{490.8},600,360,600,360,37.1,70,4.2,-1,false,15)==null,"reject screenshot first stop below reserve");
+        if(TripLogic.singleStopPossible(70,30,25)||!TripLogic.singleStopPossible(20,30,25)||!TripLogic.singleStopPossible(Double.NaN,30,25))throw new AssertionError("single stop capacity");
         System.out.println("Trip logic tests OK");
     }
 }
