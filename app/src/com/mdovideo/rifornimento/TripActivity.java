@@ -460,8 +460,8 @@ public class TripActivity extends Activity {
             results.addView(c,Ui.wide(this,6));return;
         }
         if(same){
-            c.addView(Ui.text(this,"Il piano scelto ha il minore tempo di deviazione tra quelli confrontabili.",14,Ui.TEXT),Ui.wide(this,5));
-            c.addView(Ui.text(this,"Il riferimento coincide con il piano scelto: non si attribuisce un risparmio artificiale.",12,Ui.MUTED),Ui.wide(this,4));
+            c.addView(Ui.text(this,"Hai già selezionato il piano con la deviazione più rapida.",14,Ui.TEXT),Ui.wide(this,5));
+            c.addView(Ui.text(this,"Tra le alternative confrontabili non serve un altro piano di riferimento.",12,Ui.MUTED),Ui.wide(this,4));
         }else{
             double diff=s.delta;
             if(Math.abs(diff)<.005)c.addView(Ui.text(this,"Costo equivalente",21,Ui.TEXT),Ui.wide(this,5));

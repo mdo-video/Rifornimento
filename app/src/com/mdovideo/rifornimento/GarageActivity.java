@@ -1,0 +1,88 @@
+package com.mdovideo.rifornimento;
+
+import android.app.*;
+import android.content.*;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.*;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.text.SimpleDateFormat;
+import java.util.*;
+
+public class GarageActivity extends Activity {
+    private static final String EXTRA_MANAGE="manage_garage";
+    @Override protected void onCreate(Bundle b){super.onCreate(b);}
+    @Override protected void onResume(){super.onResume();build();}
+    private void manage(){
+        Intent i=new Intent(this,SettingsActivity.class);i.putExtra(SettingsActivity.EXTRA_VEHICLE,true);startActivity(i);
+    }
+    private void button(LinearLayout c,String label,int style,final Runnable action){
+        Button b=Ui.button(this,label,style);b.setOnClickListener(v->action.run());c.addView(b,Ui.wide(this,6));
+    }
+    private void row(LinearLayout c,int icon,String title,String description,final Runnable action){
+        c.addView(Ui.settingRow(this,icon,title,description,0,null,action==null?null:v->action.run()),Ui.wide(this,4));
+    }
+    private void build(){
+        final String id=Garage.active(this);
+        Ui.Page p=Ui.page(this,"Garage",true);LinearLayout c=p.content;
+        if(Prefs.carModel(this).isEmpty()){
+            c.addView(Ui.text(this,"Aggiungi la tua automobile",21,Ui.TEXT));
+            button(c,"Configura auto",Ui.FILLED,()->manage());return;
+        }
+        VehicleParameters.fillMissing(this);
+        c.addView(Ui.text(this,Garage.ids(this).size()+" auto · "+Garage.slots(this)+" posti",13,Ui.MUTED));
+        LinearLayout active=Ui.card(this);active.addView(Ui.text(this,"Auto attiva",12,Ui.ACCENT));
+        active.addView(Ui.text(this,Prefs.carModel(this),22,Ui.TEXT),Ui.wide(this,4));
+        active.addView(Ui.text(this,Prefs.carDetails(this)+" · "+Fuel.NAMES[Prefs.fuel(this)],13,Ui.MUTED));
+        int level=Prefs.fillLevel(this),range=Prefs.rangeKm(this);double capacity=Prefs.tankCapacity(this);
+        active.addView(Ui.text(this,range>=0?range+" km di autonomia stimata":"Autonomia da configurare",23,Ui.TEXT),Ui.wide(this,8));
+        active.addView(Ui.text(this,(level>=0?"Carburante "+level+"%":"Livello non registrato")+(capacity>0?" · "+Fuel.n1(capacity)+(Prefs.fuel(this)==3?" kg":" L"):" · serbatoio da verificare"),13,Ui.MUTED));
+        button(active,"Dati automobile",Ui.TEXT_ONLY,()->VehicleParameters.review(this,()->build()));c.addView(active,Ui.wide(this,8));
+        LinearLayout odo=Ui.card(this);odo.addView(Ui.text(this,"Chilometraggio",15,Ui.TEXT));
+        int km=VehicleCare.odometer(this,id);odo.addView(Ui.text(this,km>=0?String.format(Locale.ITALY,"%,d km",km):"Non registrato",25,Ui.ACCENT),Ui.wide(this,5));
+        button(odo,"Aggiorna chilometraggio",Ui.FILLED,()->record(id));if(km>=0)button(odo,"Registro chilometraggio",Ui.TEXT_ONLY,()->readings(id));c.addView(odo,Ui.wide(this,8));
+        List<History.Entry> entries=Prefs.history(this);double month=History.month(entries,System.currentTimeMillis(),0);
+        LinearLayout expenses=Ui.card(this);expenses.addView(Ui.text(this,"Carburante questo mese",14,Ui.TEXT));expenses.addView(Ui.text(this,Fuel.e2(month)+" €",23,Ui.TEXT),Ui.wide(this,4));
+        expenses.addView(Ui.text(this,entries.size()+" rifornimenti registrati · solo importi con data nel mese",12,Ui.MUTED));
+        button(expenses,"Apri storico",Ui.TEXT_ONLY,()->startActivity(new Intent(this,HistoryActivity.class)));c.addView(expenses,Ui.wide(this,8));
+        LinearLayout due=Ui.card(this);due.addView(Ui.text(this,"Scadenze",17,Ui.TEXT));due.addView(Ui.text(this,"Date inserite da te · nessuna notifica automatica",12,Ui.MUTED));
+        for(int j=0;j<VehicleCare.DUE.length;j++){final int index=j;String d=VehicleCare.due(this,id,VehicleCare.DUE[j]);row(due,R.drawable.i_history,VehicleCare.LABELS[j],dueText(d),()->date(id,index));}
+        c.addView(due,Ui.wide(this,8));
+        Ui.section(c,"Le tue automobili");
+        for(final String vehicle:Garage.ids(this)){
+            row(c,R.drawable.i_car,Garage.title(this,vehicle)+(vehicle.equals(id)?" · Attiva":""),Garage.detail(this,vehicle),vehicle.equals(id)?null:()->{
+                if(Garage.select(this,vehicle)){VehicleParameters.fillMissing(this);build();}else error("Cambio auto non riuscito");
+            });
+        }
+        button(c,"Gestisci garage",Ui.OUTLINED,()->manage());
+    }
+    private String dueText(String raw){
+        if(raw.isEmpty())return "Imposta la data";
+        LocalDate d=LocalDate.parse(raw);long days=ChronoUnit.DAYS.between(LocalDate.now(),d);
+        return d.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))+" · "+(days<0?"Scaduta":days==0?"Oggi":days+" giorni");
+    }
+    private void date(final String id,final int index){
+        String kind=VehicleCare.DUE[index],raw=VehicleCare.due(this,id,kind);
+        LocalDate d=raw.isEmpty()?LocalDate.now():LocalDate.parse(raw);
+        DatePickerDialog dialog=new DatePickerDialog(this,(view,y,m,day)->{
+            if(VehicleCare.setDue(this,id,kind,LocalDate.of(y,m+1,day).toString()))build();else error("Data non salvata");
+        },d.getYear(),d.getMonthValue()-1,d.getDayOfMonth());
+        dialog.setTitle(VehicleCare.LABELS[index]);
+        dialog.setButton(DialogInterface.BUTTON_NEUTRAL,"Rimuovi",(di,w)->{if(VehicleCare.setDue(this,id,kind,""))build();else error("Data non rimossa");});
+        dialog.show();
+    }
+    private void record(final String id){
+        int km=VehicleCare.odometer(this,id);
+        Ui.askNumber(this,"Chilometraggio","Inserisci il totale indicato sul contachilometri, non la distanza del singolo viaggio.","km",km<0?"":Integer.toString(km),VehicleCare.MAX_KM,value->{
+            if(value!=Math.floor(value)||!VehicleCare.record(this,id,(int)value,System.currentTimeMillis()))error("Valore non valido o inferiore all'ultima lettura. Per correggerla usa il registro.");else build();
+        });
+    }
+    private void readings(final String id){
+        List<VehicleCare.Reading> values=VehicleCare.readings(this,id);
+        StringBuilder b=new StringBuilder();SimpleDateFormat fmt=new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.ITALY);
+        for(int i=values.size()-1;i>=Math.max(0,values.size()-30);i--){VehicleCare.Reading r=values.get(i);b.append(fmt.format(new Date(r.time))).append(" · ").append(String.format(Locale.ITALY,"%,d km",r.km)).append('\n');}
+        new AlertDialog.Builder(this).setTitle("Ultime letture").setMessage(b.toString()).setNegativeButton("Chiudi",null).setNeutralButton("Correggi ultima",(d,w)->new AlertDialog.Builder(this).setTitle("Rimuovere l'ultima lettura?").setMessage("Le letture precedenti rimangono salvate.").setNegativeButton("Annulla",null).setPositiveButton("Rimuovi",(dd,ww)->{if(VehicleCare.undo(this,id))build();else error("Lettura non rimossa");}).show()).show();
+    }
+    private void error(String msg){Toast.makeText(this,msg,Toast.LENGTH_LONG).show();}
+}

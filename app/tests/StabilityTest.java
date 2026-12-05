@@ -40,6 +40,13 @@ public final class StabilityTest{
    try(FileOutputStream out=new FileOutputStream(f)){out.write(new byte[]{1,2,4});}
    check(!ReleaseIntegrity.matches(f,digest,3),"tampered same-length APK rejected");
   }finally{f.delete();}
+  String careId=Garage.active(c);
+  check(VehicleCare.record(c,careId,100000,1000)&&VehicleCare.record(c,careId,100300,2000),"odometer readings");
+  check(!VehicleCare.record(c,careId,90000,3000)&&!VehicleCare.record(c,careId,100400,500),"reject backwards reading");
+  check(VehicleCare.undo(c,careId)&&VehicleCare.odometer(c,careId)==100000,"correct last reading");
+  check(VehicleCare.setDue(c,careId,"bollo","2027-02-28")&&!VehicleCare.setDue(c,careId,"bollo","2027-02-29"),"valid due date");
+  check(!VehicleCare.setDue(c,careId,"unknown","2027-02-28")&&!VehicleCare.validLog("1:100;2:90"),"reject malformed care data");
+  check(Garage.select(c,Garage.ids(c).get(1))&&VehicleCare.odometer(c,Garage.active(c))==-1&&VehicleCare.due(c,Garage.active(c),"bollo").isEmpty(),"care per vehicle");
   System.out.println("Stability tests OK (JVM fakes; no Android instrumentation)");
  }
 }

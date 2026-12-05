@@ -36,3 +36,9 @@ Confronto con il piano verificato a minore tempo di deviazione, non con una spes
 
 ### 1.69 — consolidamento (prima revisione)
 Filtro conservativo delle direzioni esplicite dei distributori su geometria locale del percorso e verifica delle tappe; non garantisce accessibilità quando le indicazioni mancano. Cache RAM limitata per singolo calcolo, riuso proiezioni, controlli delle risposte, cancellazione e valori veicolo. Test automatici aggiunti; verifiche su Android, misure RAM/CPU e audit completo dei moduli restano necessari. Non si introduce nuova architettura; milestone 1.70 invariata e gate commerciali aperti.
+
+### Fase 1.70–1.79 — gestione automobile
+- 1.70: pagina Garage con scheda auto attiva, selezione veicolo, autonomia, storico spese, letture contachilometri e scadenze manuali (bollo, assicurazione, revisione); dati separati per profilo e inclusi nel backup.
+- 1.71–1.72: registrazione dettagliata rifornimenti, consumi reali pieno-pieno e costo carburante/km con intervalli attendibili.
+- 1.73–1.74: manutenzione, tagliandi, pneumatici, costi e scadenze; notifiche opt-in da validare.
+- 1.75–1.79: cataloghi e bifuel, statistiche e consolidamento, test Android, prestazioni e accessibilità. La numerazione intermedia è indicativa, non un impegno di rilascio; 1.80, 1.90 e 2.00 restano le milestone originali.

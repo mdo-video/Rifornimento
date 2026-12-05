@@ -29,6 +29,8 @@ public class SettingsActivity extends Activity {
         if (quickVehicle) garage();
     }
 
+    @Override protected void onResume(){super.onResume();if(!quickVehicle)build();}
+
     private void vehicleSaved() {
         addingVehicle=false;VehicleParameters.fillMissing(this);FuelWidgets.redraw(this);
         if(!Prefs.carModel(this).isEmpty()&&(Prefs.tankCapacity(this)<=0||TripOptions.rate(this)<=0)){VehicleParameters.review(this,new Runnable(){public void run(){finishVehicle();}});return;}
@@ -106,7 +108,7 @@ public class SettingsActivity extends Activity {
         col=group(root,"Automobile","Garage, consumi e serbatoio",R.drawable.i_car);
         col.addView(Ui.settingRow(this, R.drawable.i_car, "Garage",
                 Prefs.carModel(this).isEmpty() ? "Inserisci marca, modello, cilindrata e anno" : Prefs.carModel(this) + " · "+Garage.ids(this).size()+"/"+Garage.slots(this)+" auto", 0, null,
-                new View.OnClickListener() { public void onClick(View v) { garage(); } }), Ui.wide(this, 4));
+                new View.OnClickListener() { public void onClick(View v) { startActivity(new Intent(SettingsActivity.this,GarageActivity.class)); } }), Ui.wide(this, 4));
         col.addView(Ui.settingRow(this, R.drawable.i_car, "Consumo",
                 Fuel.n1(Prefs.consumption(this)) + (Prefs.fuel(this) == 3 ? " kg/100 km · " : " L/100 km · ") + Prefs.carSource(this), 0, null,
                 new View.OnClickListener() {

@@ -774,14 +774,12 @@ public class MainActivity extends Activity {
         String subtitle = car.isEmpty() ? "Tocca per scegliere il veicolo" :
                 (details.replaceFirst("^.*?((?:19|20)[0-9]{2}).*$", "$1") + " · ") + Fuel.NAMES[fuel] + " · "
                 + Fuel.n1(Prefs.consumption(this)) + (fuel == 3 ? " kg/100 km" : " L/100 km");
-        TextView arrow = Ui.text(this, "Cambia ›", 13, Ui.ACCENT);
+        TextView arrow = Ui.text(this, "Garage ›", 13, Ui.ACCENT);
         final LinearLayout vehicle = Ui.settingRow(this, R.drawable.i_car,
                 car.isEmpty() ? "Seleziona automobile" : shortCar, subtitle, 0, arrow,
                 new View.OnClickListener() {
                     public void onClick(View v) {
-                        Intent intent = new Intent(MainActivity.this, SettingsActivity.class);
-                        intent.putExtra(SettingsActivity.EXTRA_VEHICLE, true);
-                        startActivity(intent);
+                        startActivity(new Intent(MainActivity.this, GarageActivity.class));
                     }
                 });
         vehicle.setMinimumHeight(Ui.dp(this,56));
