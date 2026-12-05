@@ -12,7 +12,7 @@ final class GaugeSelection extends View {
     private float zoom=1,tx,ty,lastX,lastY,downX,downY;
     private boolean moved,scaled,initial=true;
     GaugeSelection(Context c,Bitmap b,Listener l){
-        super(c);image=b;listener=l;setContentDescription("Foto quadro strumenti con indicatori rilevati. Tocca un indicatore oppure usa l'elenco.");
+        super(c);image=b;listener=l;setContentDescription("Foto quadro strumenti con indicatori rilevati. Tocca un indicatore per scegliere il livello.");
         pinch=new ScaleGestureDetector(c,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
             @Override public boolean onScale(ScaleGestureDetector d){
                 float old=zoom;zoom=Math.max(1,Math.min(8,zoom*d.getScaleFactor()));
@@ -57,6 +57,7 @@ final class GaugeSelection extends View {
         }
     }
     @Override public boolean onTouchEvent(MotionEvent e){
+        if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
         pinch.onTouchEvent(e);int action=e.getActionMasked();
         if(action==MotionEvent.ACTION_DOWN){lastX=downX=e.getX();lastY=downY=e.getY();moved=false;scaled=false;return true;}
         if(action==MotionEvent.ACTION_POINTER_DOWN||action==MotionEvent.ACTION_POINTER_UP){scaled=true;return true;}
