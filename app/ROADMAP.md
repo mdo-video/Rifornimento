@@ -106,3 +106,6 @@ Home con riepilogo auto/autonomia, livelli individuali, azioni rapide registrazi
 
 ### 1.71.2 — Aspetto e bordo consigliato
 Tre modalità tema per le otto attività, palette semantiche e dialog nativi adattivi; bordo verde discreto per la raccomandazione in Home e confronto. Tema scuro resta predefinito, preferenza locale. Widget launcher non modificati. Verifica visiva e compilazione necessarie; 1.72 resta prossima.
+
+### 1.71.3 — compatibilità temi e aggiornamento completo
+Correzione attributo/flag navigazione chiara non presenti nel compile SDK 23; barra di sistema scura su Android precedente a 26. Menu pull-to-refresh: aggiorna tutto include verifica versione app, voce dedicata, feedback e stato; nessun download/installazione automatica introdotti. Tema e bordo consigliato della 1.71.2 inclusi. Test Android necessari; 1.72 resta prossima.

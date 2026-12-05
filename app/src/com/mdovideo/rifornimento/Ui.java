@@ -113,7 +113,9 @@ final class Ui {
     static Page page(final Activity a, String title, boolean back) {
         init(a);
         a.getWindow().setStatusBarColor(SURFACE);a.getWindow().setNavigationBarColor(CONTAINER);
-        View decor=a.getWindow().getDecorView();int flags=decor.getSystemUiVisibility();int bars=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;decor.setSystemUiVisibility(light?flags|bars:flags&~bars);
+        // Light navigation bar flag was added in API 26; compile SDK is 23.
+        View decor=a.getWindow().getDecorView();int flags=decor.getSystemUiVisibility();int bars=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(android.os.Build.VERSION.SDK_INT>=26?0x10:0);decor.setSystemUiVisibility(light?flags|bars:flags&~bars);
+        if(light&&android.os.Build.VERSION.SDK_INT<26)a.getWindow().setNavigationBarColor(Color.BLACK);
         Page p = new Page();
         p.root = new FrameLayout(a);
         p.root.setBackgroundColor(SURFACE);
@@ -164,7 +166,7 @@ final class Ui {
         panel.setPadding(dp(a,10),dp(a,6),dp(a,10),dp(a,8));
         LinearLayout nav=row(a);nav.setGravity(Gravity.CENTER);
         panel.addView(nav,new LinearLayout.LayoutParams(-1,-2));
-        a.getWindow().setNavigationBarColor(SURFACE);
+        a.getWindow().setNavigationBarColor(light&&android.os.Build.VERSION.SDK_INT<26?Color.BLACK:SURFACE);
         String[] names={"Home","Viaggio","Storico","Impostazioni"};
         int[] icons={R.drawable.i_home,R.drawable.i_route,R.drawable.i_history,R.drawable.i_settings};
         final int tab=selected==0?0:selected==3?1:selected+1;

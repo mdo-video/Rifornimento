@@ -74,7 +74,8 @@ public class MainActivity extends ThemedActivity {
     private Fuel.Dataset data;
     private Updater.Info update;
     private boolean updating;
-    private boolean checkingUpdate;
+    private boolean checkingUpdate, manualUpdateFeedback;
+    private String appCheckStatus="";
     private boolean detailsExpanded;
     private boolean comparisonPage=false;
     private void openComparison(){comparisonPage=true;dashboardScroll=null;render();}
@@ -455,11 +456,12 @@ public class MainActivity extends ThemedActivity {
     private void showRefreshMenu(){
         if(isFinishing()||isDestroyed()||(refreshDialog!=null&&refreshDialog.isShowing()))return;
         refreshDialog=Ui.choiceSheet(this,"Aggiorna dati","Scegli cosa aggiornare",
-            new String[]{"Aggiorna tutto","Solo posizione","Solo prezzi MIMIT"},
-            new String[]{"Posizione e prezzi dei distributori","Rileva la posizione e ricalcola le distanze","Scarica i prezzi ufficiali aggiornati"},
-            new int[]{R.drawable.i_refresh,R.drawable.i_location,R.drawable.i_trend},0,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){
+            new String[]{"Aggiorna tutto","Solo posizione","Solo prezzi MIMIT","Solo aggiornamenti app"},
+            new String[]{"Posizione, prezzi e verifica nuova versione","Rileva la posizione e ricalcola le distanze","Scarica i prezzi ufficiali aggiornati","Controlla se è disponibile una nuova versione"},
+            new int[]{R.drawable.i_refresh,R.drawable.i_location,R.drawable.i_trend,R.drawable.i_update},0,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){
                 if(w==0||w==1){denied=false;start(true);}
                 if(w==0||w==2)requestPriceRefresh();
+                if(w==0||w==3)checkUpdate(true);
             }});
     }
 
@@ -925,8 +927,10 @@ public class MainActivity extends ThemedActivity {
     }
 
     private void checkUpdate(final boolean manual) {
-        if(checkingUpdate)return;
+        if(manual){manualUpdateFeedback=true;appCheckStatus="Controllo in corso…";}
+        if(checkingUpdate){if(manual)render();return;}
         checkingUpdate=true;
+        if(manual)render();
         new Thread(new Runnable() {
             public void run() {
                 Updater.Info found = null;
@@ -947,7 +951,9 @@ public class MainActivity extends ThemedActivity {
                             boolean isNew = info != null && Updater.newer(info.version, Updater.installed(MainActivity.this));
                             update = isNew ? info : null;
                         }
-                        if (manual) {
+                        boolean feedback=manualUpdateFeedback;manualUpdateFeedback=false;
+                        appCheckStatus=err!=null?"Controllo non riuscito":update!=null?"Disponibile "+update.version:"App aggiornata";
+                        if (feedback) {
                             String msg = err != null ? "Controllo non riuscito: " + err
                                     : update != null ? "Disponibile la versione " + update.version
                                     : "Hai già la versione più recente";
@@ -1008,6 +1014,7 @@ public class MainActivity extends ThemedActivity {
         if(!pricesRefreshing&&priceStatus.length()>0)prices+=" · "+priceStatus;
         else if(!pricesRefreshing&&stamp>0&&Fuel.cacheDue(getFilesDir(),System.currentTimeMillis()))prices+=" · da aggiornare";
         info.addView(statusText("CSV MIMIT",prices),Ui.wide(this,3));
+        info.addView(statusText("App",checkingUpdate?"Controllo versione in corso…":appCheckStatus.isEmpty()?"Versione "+Updater.installed(this):appCheckStatus),Ui.wide(this,3));
         if(Prefs.livePrices(this)){
             String liveText=data!=null&&data.livePrices>0?data.livePrices+" prezzi dal portale · "+timeLabel(data.liveStamp,"dd/MM HH:mm"):"Nessun prezzo dal portale in uso";
             if(!liveStatus.isEmpty())liveText+=" · "+liveStatus;
@@ -1019,11 +1026,11 @@ public class MainActivity extends ThemedActivity {
         TextView toggle=Ui.text(this,summary+(statusExpanded?" ▴":" ▾"),12,warning?Ui.WARNING:Ui.MUTED);
         toggle.setGravity(Gravity.CENTER_VERTICAL);toggle.setMinHeight(Ui.dp(this,32));toggle.setFocusable(true);
         toggle.setOnClickListener(new View.OnClickListener(){public void onClick(View w){statusExpanded=!statusExpanded;render();}});
-        if(locating||pricesRefreshing||loading){
+        if(locating||pricesRefreshing||loading||checkingUpdate&&manualUpdateFeedback){
             LinearLayout busy=Ui.row(this);busy.setPadding(0,Ui.dp(this,2),0,Ui.dp(this,2));
             android.widget.ProgressBar spin=new android.widget.ProgressBar(this);spin.setIndeterminate(true);spin.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));
             busy.addView(spin,new LinearLayout.LayoutParams(Ui.dp(this,16),Ui.dp(this,16)));
-            TextView busyText=Ui.text(this,locating&&pricesRefreshing?"Aggiornamento dati…":locating?"Aggiornamento posizione…":pricesRefreshing?"Aggiornamento prezzi…":"Ricalcolo distributori…",12,Ui.ACCENT);busyText.setPadding(Ui.dp(this,6),0,0,0);busy.addView(busyText);col.addView(busy);
+            TextView busyText=Ui.text(this,locating&&pricesRefreshing?"Aggiornamento dati…":locating?"Aggiornamento posizione…":pricesRefreshing?"Aggiornamento prezzi…":loading?"Ricalcolo distributori…":"Controllo aggiornamenti app…",12,Ui.ACCENT);busyText.setPadding(Ui.dp(this,6),0,0,0);busy.addView(busyText);col.addView(busy);
         }
         col.addView(toggle);if(statusExpanded||data==null){col.addView(info,Ui.wide(this,0));Button refresh=Ui.button(this,"Aggiorna dati",Ui.TEXT_ONLY);refresh.setOnClickListener(new View.OnClickListener(){public void onClick(View w){showRefreshMenu();}});col.addView(refresh,Ui.wide(this,0));}
     }
