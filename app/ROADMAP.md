@@ -21,3 +21,6 @@ Prima di passare a 1.70: verificare su dispositivo il motore incorporato, aggiun
 - 1.69: debug, prestazioni, accessibilità e regressioni su dispositivo.
 
 Principio UX per tutte le milestone: azione primaria evidente, informazioni essenziali subito, dettagli e impostazioni avanzate su richiesta. Il redesign architetturale Material 3 resta alla 1.90. Non dichiarare conclusa l'intera semplificazione in una release.
+
+### 1.66.1 — rifiniture UX
+Pulsanti indicazioni andata/ritorno equivalenti, avanzamento nel pulsante di annullamento basato su macro-fasi effettivamente completate (4 solo andata, 5 A/R), senza stima del tempo residuo. Regola permanente: azioni equivalenti con lo stesso stile; feedback di avanzamento per operazioni lunghe. Restano da estendere agli altri flussi e testare su dispositivo. La milestone 1.67 resta dedicata all'ottimizzazione.
