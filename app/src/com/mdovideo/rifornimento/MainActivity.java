@@ -60,7 +60,7 @@ public class MainActivity extends ThemedActivity {
     private boolean pricesRefreshing;
     private String priceStatus="";
     private Location latestFix;
-    private final Runnable priceTick=new Runnable(){public void run(){if(!foreground||isDestroyed())return;checkPriceCache();if(System.currentTimeMillis()-UpdateJob.prefs(MainActivity.this).getLong("last_attempt",0)>5L*60*1000)checkUpdate(false);ui.postDelayed(this,60000L);}};
+    private final Runnable priceTick=new Runnable(){public void run(){if(!foreground||isDestroyed())return;checkPriceCache();if(System.currentTimeMillis()-UpdateJob.prefs(MainActivity.this).getLong("last_attempt",0)>60L*60*1000)checkUpdate(false);ui.postDelayed(this,60000L);}};
     private static final long LIVE_INTERVAL = 15000L;
     private static final float MOVE_METRES = 200f;
     private static final float AREA_METRES = 5000f;
@@ -130,7 +130,7 @@ public class MainActivity extends ThemedActivity {
         beginTracking();
         if(latestFix==null||System.currentTimeMillis()-latestFix.getTime()>REFRESH_AFTER)start(false);else render();
         checkPriceCache();ui.removeCallbacks(priceTick);ui.postDelayed(priceTick,60000L);
-        if(System.currentTimeMillis()-UpdateJob.prefs(this).getLong("last_attempt",0)>5L*60*1000)checkUpdate(false);
+        if(System.currentTimeMillis()-UpdateJob.prefs(this).getLong("last_attempt",0)>60L*60*1000)checkUpdate(false);
         else new Thread(new Runnable(){public void run(){UpdateJob.notifyCached(getApplicationContext());}}).start();
     }
 

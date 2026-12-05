@@ -46,6 +46,7 @@ public class UpdatesActivity extends ThemedActivity {
         TextView title=Ui.text(this,ready?"Aggiornamento pronto":pending?"Nuova versione disponibile":"Rifornimento",23,Ui.TEXT);title.setTypeface(Ui.medium());title.setGravity(Gravity.CENTER);card.addView(title,Ui.wide(this,12));
         TextView installed=Ui.text(this,"Versione installata "+Updater.installed(this),13,Ui.MUTED);installed.setGravity(Gravity.CENTER);card.addView(installed,Ui.wide(this,6));
         state=Ui.text(this,ready?"Versione "+version+" già scaricata":pending?"Versione "+available.version.replaceFirst("^v","")+" · "+(message.isEmpty()?"da scaricare":message):message.isEmpty()?"Controllo automatico attivo":message,15,Ui.ACCENT);state.setGravity(Gravity.CENTER);card.addView(state,Ui.wide(this,12));
+        if(message.startsWith("Controllo non riuscito:")||message.startsWith("Aggiornamento non completato:"))state.setTextColor(Ui.WARNING);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setVisibility(checking||Updater.downloading?View.VISIBLE:View.GONE);card.addView(progress,Ui.wide(this,8));
         if(ready){
             TextView detail=Ui.text(this,"Il file è pronto. Conferma l’installazione nella schermata Android. Le impostazioni e lo storico vengono mantenuti aggiornando senza disinstallare.",14,Ui.MUTED);
@@ -55,6 +56,10 @@ public class UpdatesActivity extends ThemedActivity {
         }
         Button check=Ui.button(this,checking?"Controllo in corso…":pending?"Scarica aggiornamento":"Cerca aggiornamenti",ready?Ui.TEXT_ONLY:Ui.FILLED);Ui.icon(check,pending?R.drawable.i_download:R.drawable.i_refresh);check.setEnabled(!checking&&!installing);
         check.setOnClickListener(new View.OnClickListener(){public void onClick(View v){check();}});card.addView(check,Ui.wide(this,8));
+        if(!ready&&(message.startsWith("Controllo non riuscito:")||message.startsWith("Aggiornamento non completato:"))){
+            Button direct=Ui.button(this,"Apri download sul sito",Ui.OUTLINED);Ui.icon(direct,R.drawable.i_download);
+            direct.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/"+Updater.REPO+"/releases/latest")));}catch(Exception ignored){}});card.addView(direct,Ui.wide(this,6));
+        }
         col.addView(card);
         if(ready){
             String notes=UpdateJob.prefs(this).getString("ready_notes","");

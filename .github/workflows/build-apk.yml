@@ -204,15 +204,16 @@ jobs:
           TAG: ${{ steps.ver.outputs.tag }}
         run: |
           NOTES="app/changelog/$TAG.md"
+          python3 app/tools/update_manifest.py "$TAG" "$PROJ/build/Rifornimento.apk" "$NOTES" "$PROJ/build/update.json"
           if gh release view "$TAG" >/dev/null 2>&1; then
             if [ -f "$NOTES" ]; then
               gh release edit "$TAG" --notes-file "$NOTES"
             fi
-            gh release upload "$TAG" "$PROJ/build/Rifornimento.apk" --clobber
+            gh release upload "$TAG" "$PROJ/build/Rifornimento.apk" "$PROJ/build/update.json" --clobber
           else
             if [ -f "$NOTES" ]; then
-              gh release create "$TAG" "$PROJ/build/Rifornimento.apk" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --notes-file "$NOTES"
+              gh release create "$TAG" "$PROJ/build/Rifornimento.apk" "$PROJ/build/update.json" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --notes-file "$NOTES"
             else
-              gh release create "$TAG" "$PROJ/build/Rifornimento.apk" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --generate-notes
+              gh release create "$TAG" "$PROJ/build/Rifornimento.apk" "$PROJ/build/update.json" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --generate-notes
             fi
           fi

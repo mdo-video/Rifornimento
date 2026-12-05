@@ -55,6 +55,14 @@ final class Updater {
 
     /** Ultima release con un APK, oppure null se non ce ne sono. */
     static Info latest() throws IOException {
+        // Public release asset: independent of the REST API request quota.
+        try {
+            HttpURLConnection metadata=openDownload("https://github.com/"+REPO+"/releases/latest/download/update.json");
+            try{return parseLatest(readAll(metadata.getInputStream()));}
+            finally{metadata.disconnect();}
+        }catch(IOException unavailable){
+            android.util.Log.w("Rifornimento","Manifest aggiornamenti non disponibile; fallback API",unavailable);
+        }
         HttpURLConnection c = open("https://api.github.com/repos/" + REPO + "/releases/latest");
         try {
             c.setRequestProperty("Accept", "application/vnd.github+json");
@@ -65,7 +73,12 @@ final class Updater {
             }
             if(code==404)throw new IOException("Nessuna release pubblica trovata su GitHub.");
             if (code != 200) throw new IOException("GitHub: errore HTTP " + code);
-            String body = readAll(c.getInputStream());
+            return parseLatest(readAll(c.getInputStream()));
+        } finally { c.disconnect(); }
+    }
+
+    private static Info parseLatest(String body)throws IOException{
+        try{
             JSONObject j = new JSONObject(body);
             Info info = new Info();
             info.version = j.optString("tag_name", "");
@@ -88,8 +101,6 @@ final class Updater {
             return info;
         } catch (JSONException e) {
             throw new IOException("Risposta GitHub non valida");
-        } finally {
-            c.disconnect();
         }
     }
 
