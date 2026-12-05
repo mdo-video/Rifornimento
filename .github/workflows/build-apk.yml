@@ -49,9 +49,33 @@ jobs:
           mkdir -p /tmp/rifornimento-tests
           javac -encoding UTF-8 -d /tmp/rifornimento-tests "$PROJ/src/com/mdovideo/rifornimento/Fuel.java" "$PROJ/src/com/mdovideo/rifornimento/History.java" "$PROJ/tests/LogicTest.java"
           java -cp /tmp/rifornimento-tests com.mdovideo.rifornimento.LogicTest
-      - name: Genera archivio capacità serbatoi ODbL
+      - name: Cache archivio serbatoi
+        uses: actions/cache@v4
+        with:
+          path: .tank-cache
+          key: tanks-v1.39-04b44018e52dbba3
+      - name: Ripristina archivio capacità serbatoi ODbL
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python3 app/tools/build_tanks.py "$PROJ/assets"
+          set -euo pipefail
+          mkdir -p .tank-cache "$PROJ/assets"
+          if ! (cd .tank-cache && sha256sum --check --status checksums.sha256) 2>/dev/null; then
+            TMP=$(mktemp -d)
+            trap 'rm -rf "$TMP"' EXIT
+            gh release download v1.39 --pattern Rifornimento.apk --dir "$TMP"
+            echo "04b44018e52dbba3fcd1fbf9ed17658e839c85a6cd7dab1f64d02d1579371bb5  $TMP/Rifornimento.apk" | sha256sum --check
+            unzip -p "$TMP/Rifornimento.apk" assets/tanks.tsv > .tank-cache/tanks.tsv
+            unzip -p "$TMP/Rifornimento.apk" assets/tanks-license.txt > .tank-cache/tanks-license.txt
+            test "$(wc -l < .tank-cache/tanks.tsv)" -ge 1000
+            test -s .tank-cache/tanks-license.txt
+            (cd .tank-cache && sha256sum tanks.tsv tanks-license.txt > checksums.sha256)
+          fi
+          cp .tank-cache/tanks.tsv .tank-cache/tanks-license.txt "$PROJ/assets/"
+          test "$(wc -l < "$PROJ/assets/tanks.tsv")" -ge 1000
+          test -s "$PROJ/assets/tanks-license.txt"
+      - name: Test archivio capacità serbatoi
+        run: |
           mkdir -p /tmp/tank-test
           javac -encoding UTF-8 -classpath /usr/lib/android-sdk/platforms/android-23/android.jar -d /tmp/tank-test "$PROJ/src/com/mdovideo/rifornimento/VehicleCatalog.java" "$PROJ/src/com/mdovideo/rifornimento/TankCatalog.java" "$PROJ/tests/TankTest.java"
           java -cp /tmp/tank-test:/usr/lib/android-sdk/platforms/android-23/android.jar com.mdovideo.rifornimento.TankTest "$PROJ/assets/tanks.tsv"
