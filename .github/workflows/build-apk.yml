@@ -55,6 +55,11 @@ jobs:
           mkdir -p /tmp/tank-test
           javac -encoding UTF-8 -classpath /usr/lib/android-sdk/platforms/android-23/android.jar -d /tmp/tank-test "$PROJ/src/com/mdovideo/rifornimento/VehicleCatalog.java" "$PROJ/src/com/mdovideo/rifornimento/TankCatalog.java" "$PROJ/tests/TankTest.java"
           java -cp /tmp/tank-test:/usr/lib/android-sdk/platforms/android-23/android.jar com.mdovideo.rifornimento.TankTest "$PROJ/assets/tanks.tsv"
+      - name: Test lettura indicatore
+        run: |
+          mkdir -p /tmp/gauge-test
+          javac -encoding UTF-8 -d /tmp/gauge-test "$PROJ/src/com/mdovideo/rifornimento/GaugeReader.java" "$PROJ/tests/GaugeTest.java"
+          java -cp /tmp/gauge-test com.mdovideo.rifornimento.GaugeTest
       - name: Compila
         run: bash "$PROJ/build.sh"
       - name: Legge la versione dal manifest

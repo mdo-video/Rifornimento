@@ -1,6 +1,8 @@
-# Rifornimento 1.39
+# Rifornimento 1.40
 
-- Suggerimento capacità serbatoio dal catalogo tecnico offline per varianti benzina e diesel con corrispondenza esatta.
-- Conferma o correzione manuale durante la selezione del veicolo e al primo pieno.
-- Nessuna stima automatica per GPL, metano o dati ambigui.
-- Fonte: vehicle-makes-models / autoevolution.com, ODbL 1.0.
+- Foto del livello carburante dalla fotocamera o dalla galleria.
+- Lettura offline assistita delle barre digitali orizzontali illuminate da sinistra a destra: seleziona i due estremi interni della barra corretta.
+- Stima modificabile con conferma obbligatoria; letture ambigue o senza contrasto rifiutate.
+- Avviso con Riprova e Inserisci manualmente; cursore manuale da 0 a 100%.
+- Foto temporanea della fotocamera eliminata dopo la lettura; nessun invio a servizi esterni.
+- Indicatori analogici, numerici e barre completamente vuote/piene non riconosciuti automaticamente in questa versione.

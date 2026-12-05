@@ -85,6 +85,9 @@ public class MainActivity extends Activity {
     private boolean detailsExpanded;
     private boolean vehicleExpanded, statusExpanded, averagesExpanded;
     private boolean fullTank;
+    private static final int GAUGE_CAMERA=14001, GAUGE_GALLERY=14002;
+    private boolean gaugeFull;
+    private String gaugeProfile="";
     private String fullTankProfile="";
     private AlertDialog refreshDialog;
     private float pullX,pullY;
@@ -97,6 +100,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if(state!=null){gaugeFull=state.getBoolean("gaugeFull");gaugeProfile=state.getString("gaugeProfile","");}
         lm = (LocationManager) getSystemService(LOCATION_SERVICE);
         render();
     }
@@ -467,16 +471,128 @@ public class MainActivity extends Activity {
             Prefs.setTankCapacity(MainActivity.this,n);askLevel(full);
         }});
     }
+    private void applyLevel(boolean full,int level){
+        Prefs.setFillLevel(this,level);
+        if(full&&level<0){fullTank=false;Toast.makeText(this,"Per stimare il pieno serve il livello residuo.",Toast.LENGTH_LONG).show();}
+        else if(full){fullTank=true;fullTankProfile=fillProfile();}
+        else if(level<0)fullTank=false;
+        render();
+    }
+
     private void askLevel(final boolean full){
-        final int[] levels={0,10,25,50,75,90,100,-1};
-        String[] labels={"Quasi vuoto (0%)","Riserva (10%)","1/4 (25%)","Metà (50%)","3/4 (75%)","Quasi pieno (90%)","Pieno (100%)","Non lo so"};
-        new AlertDialog.Builder(this).setTitle("Quanto carburante rimane?").setItems(labels,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
-            int level=levels[n];Prefs.setFillLevel(MainActivity.this,level);
-            if(full&&level<0){fullTank=false;Toast.makeText(MainActivity.this,"Per stimare il pieno serve il livello residuo.",Toast.LENGTH_LONG).show();}
-            else if(full){fullTank=true;fullTankProfile=fillProfile();}
-            else if(level<0)fullTank=false;
-            render();
-        }}).setNegativeButton("Annulla",null).show();
+        new AlertDialog.Builder(this).setTitle("Quanto carburante rimane?")
+            .setItems(new String[]{"Scatta foto","Scegli foto","Inserisci manualmente"},new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
+                if(n==2)manualLevel(full);else openGaugePhoto(full,n==1);
+            }}).setNegativeButton("Annulla",null).show();
+    }
+    private void manualLevel(final boolean full){
+        final android.widget.SeekBar bar=new android.widget.SeekBar(this);
+        bar.setMax(100);
+        int existing=Prefs.fillLevel(this);bar.setProgress(existing<0?50:existing);
+        final TextView label=Ui.text(this,bar.getProgress()+"%",24,Ui.TEXT);
+        label.setGravity(Gravity.CENTER);
+        LinearLayout form=Ui.column(this);form.setPadding(Ui.dp(this,24),Ui.dp(this,8),Ui.dp(this,24),Ui.dp(this,8));
+        form.addView(label);form.addView(bar);
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(android.widget.SeekBar b,int n,boolean user){label.setText(n+"%");}
+            public void onStartTrackingTouch(android.widget.SeekBar b){}
+            public void onStopTrackingTouch(android.widget.SeekBar b){}
+        });
+        new AlertDialog.Builder(this).setTitle("Livello residuo").setView(form)
+            .setPositiveButton("Conferma",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){applyLevel(full,bar.getProgress());}})
+            .setNeutralButton("Non lo so",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){applyLevel(full,-1);}})
+            .setNegativeButton("Annulla",null).show();
+    }
+    private void openGaugePhoto(final boolean full,final boolean gallery){
+        gaugeFull=full;gaugeProfile=fillProfile();
+        try{
+            Intent intent;
+            if(gallery){intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.setType("image/*");intent.addCategory(Intent.CATEGORY_OPENABLE);}
+            else{
+                GaugePhotoProvider.file(this).delete();
+                intent=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+                intent.putExtra(android.provider.MediaStore.EXTRA_OUTPUT,GaugePhotoProvider.URI);
+                intent.setClipData(android.content.ClipData.newRawUri("Foto indicatore",GaugePhotoProvider.URI));
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            }
+            startActivityForResult(intent,gallery?GAUGE_GALLERY:GAUGE_CAMERA);
+        }catch(Exception e){gaugeFailure(full,"Fotocamera o galleria non disponibile.");}
+    }
+    @Override protected void onSaveInstanceState(Bundle out){
+        super.onSaveInstanceState(out);out.putBoolean("gaugeFull",gaugeFull);out.putString("gaugeProfile",gaugeProfile);
+    }
+    @Override protected void onActivityResult(int request,int result,Intent intent){
+        super.onActivityResult(request,result,intent);
+        if(request!=GAUGE_CAMERA&&request!=GAUGE_GALLERY)return;
+        final boolean full=gaugeFull;
+        if(request==GAUGE_CAMERA)revokeUriPermission(GaugePhotoProvider.URI,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        if(result!=RESULT_OK){GaugePhotoProvider.file(this).delete();return;}
+        if(!fillProfile().equals(gaugeProfile)){GaugePhotoProvider.file(this).delete();gaugeFailure(full,"Il profilo del veicolo è cambiato.");return;}
+        final Uri uri=request==GAUGE_CAMERA?GaugePhotoProvider.URI:intent==null?null:intent.getData();
+        final boolean camera=request==GAUGE_CAMERA;
+        new Thread(new Runnable(){public void run(){
+            android.graphics.Bitmap decoded=null;
+            try{
+                if(uri!=null){
+                    android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();o.inJustDecodeBounds=true;
+                    java.io.InputStream in=getContentResolver().openInputStream(uri);
+                    try{android.graphics.BitmapFactory.decodeStream(in,null,o);}finally{if(in!=null)in.close();}
+                    o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>2200)o.inSampleSize*=2;
+                    o.inJustDecodeBounds=false;in=getContentResolver().openInputStream(uri);
+                    try{decoded=android.graphics.BitmapFactory.decodeStream(in,null,o);}finally{if(in!=null)in.close();}
+                }
+                if(decoded!=null&&camera){
+                    android.media.ExifInterface exif=new android.media.ExifInterface(GaugePhotoProvider.file(MainActivity.this).getAbsolutePath());
+                    int orientation=exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1);
+                    int angle=orientation==6?90:orientation==3?180:orientation==8?270:0;
+                    if(angle!=0){android.graphics.Matrix matrix=new android.graphics.Matrix();matrix.postRotate(angle);decoded=android.graphics.Bitmap.createBitmap(decoded,0,0,decoded.getWidth(),decoded.getHeight(),matrix,true);}
+                }
+            }catch(Exception ignored){}
+            finally{if(camera)GaugePhotoProvider.file(MainActivity.this).delete();}
+            final android.graphics.Bitmap photo=decoded;
+            ui.post(new Runnable(){public void run(){if(isFinishing()||isDestroyed())return;if(photo==null)gaugeFailure(full,"Non riesco ad aprire la fotografia.");else gaugeSelect(full,photo);}});
+        }}).start();
+    }
+    private void gaugeSelect(final boolean full,final android.graphics.Bitmap photo){
+        final AlertDialog[] holder=new AlertDialog[1];
+        LinearLayout form=Ui.column(this);form.setPadding(Ui.dp(this,12),Ui.dp(this,8),Ui.dp(this,12),0);
+        form.addView(Ui.text(this,"A veicolo fermo: scegli la barra del carburante corretto. Tocca il centro del bordo interno sinistro (vuoto), poi quello destro (pieno).",14,Ui.MUTED));
+        GaugeSelection view=new GaugeSelection(this,photo,new GaugeSelection.Listener(){public void onEstimate(int percent){
+            holder[0].dismiss();
+            if(percent<0)gaugeFailure(full,"Indicatore non riconosciuto con sufficiente affidabilità.");else gaugeConfirm(full,percent);
+        }});
+        form.addView(view,new LinearLayout.LayoutParams(-1,Ui.dp(this,280)));
+        holder[0]=new AlertDialog.Builder(this).setTitle("Seleziona indicatore").setView(form)
+            .setPositiveButton("Ruota foto",null)
+            .setNeutralButton("Manuale",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){manualLevel(full);}})
+            .setNegativeButton("Annulla",null).create();
+        holder[0].show();
+        holder[0].getButton(-1).setOnClickListener(new View.OnClickListener(){public void onClick(View w){
+            android.graphics.Matrix matrix=new android.graphics.Matrix();matrix.postRotate(90);
+            android.graphics.Bitmap rotated=android.graphics.Bitmap.createBitmap(photo,0,0,photo.getWidth(),photo.getHeight(),matrix,true);
+            holder[0].dismiss();gaugeSelect(full,rotated);
+        }});
+    }
+    private void gaugeConfirm(final boolean full,final int estimate){
+        LinearLayout form=Ui.column(this);form.setPadding(Ui.dp(this,24),Ui.dp(this,8),Ui.dp(this,24),Ui.dp(this,8));
+        final TextView label=Ui.text(this,estimate+"%",26,Ui.TEXT);label.setGravity(Gravity.CENTER);form.addView(label);
+        final android.widget.SeekBar bar=new android.widget.SeekBar(this);bar.setMax(100);bar.setProgress(estimate);form.addView(bar);
+        form.addView(Ui.text(this,"Stima fotografica, non misura dei litri reali. Verifica e correggi prima di confermare.",13,Ui.MUTED));
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(android.widget.SeekBar b,int n,boolean user){label.setText(n+"%");}
+            public void onStartTrackingTouch(android.widget.SeekBar b){}
+            public void onStopTrackingTouch(android.widget.SeekBar b){}
+        });
+        new AlertDialog.Builder(this).setTitle("Livello stimato").setView(form)
+            .setPositiveButton("Conferma",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(fillProfile().equals(gaugeProfile))applyLevel(full,bar.getProgress());}})
+            .setNeutralButton("Riprova",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){askLevel(full);}})
+            .setNegativeButton("Annulla",null).show();
+    }
+    private void gaugeFailure(final boolean full,String reason){
+        new AlertDialog.Builder(this).setTitle("Lettura non riuscita").setMessage(reason+" Usa una foto nitida e ravvicinata della barra.")
+            .setPositiveButton("Riprova",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){askLevel(full);}})
+            .setNeutralButton("Inserisci manualmente",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){manualLevel(full);}})
+            .setNegativeButton("Annulla",null).show();
     }
 
     private void render() {
