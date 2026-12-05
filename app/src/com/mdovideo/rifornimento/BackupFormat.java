@@ -21,6 +21,7 @@ final class BackupFormat {
             if(key.equals("setup")||key.equals("live_prices")||key.equals("dynamic_saving"))return value instanceof Boolean;
             if(key.equals("trip_reserve"))return value instanceof Integer&&Arrays.asList(15,20,25,30).contains(value);
             if(key.equals("comparison_min_saving"))return bounded(value,0,500);
+            if(key.equals("comparison_detour_weight"))return bounded(value,0,.5);
             return false;
         }
         if(type==2){

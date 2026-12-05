@@ -178,6 +178,13 @@ final class Prefs {
         if(Double.isFinite(v)&&v>0&&v<=50)vp(c).edit().putFloat("cons",(float)v).putBoolean("cons_profiles_v1",true).putFloat("cons:"+tankKey(c),(float)v).putString("cons_source:"+tankKey(c),"Manuale").putBoolean("cons_checked:"+tankKey(c),true).putString("carSource","Manuale").apply();
     }
 
+    static double detourWeight(Context c){
+        float v=sp(c).getFloat("comparison_detour_weight",(float)Fuel.DEFAULT_DETOUR_WEIGHT);
+        return Float.isFinite(v)&&v>=0&&v<=.5?Math.round(v*100.0)/100.0:Fuel.DEFAULT_DETOUR_WEIGHT;
+    }
+    static void setDetourWeight(Context c,double value){
+        if(Double.isFinite(value)&&value>=0&&value<=.5)sp(c).edit().putFloat("comparison_detour_weight",(float)value).apply();
+    }
     static boolean dynamicSaving(Context c){
         return sp(c).getBoolean("dynamic_saving",true);
     }

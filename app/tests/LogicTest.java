@@ -23,6 +23,15 @@ public class LogicTest {
         check(both.get(0).mode==Fuel.SELF&&both.get(1).mode==Fuel.FULL,"actual mode");
         check(Fuel.recommended(both,.25)==both.get(1),"automatic cheaper mode");
         check(Fuel.recommended(both,5)==both.get(0),"minimum saving");
+        Fuel.Option near=new Fuel.Option(),balanced=new Fuel.Option(),cheap=new Fuel.Option();
+        near.km=.6;near.total=20.14;balanced.km=.9;balanced.total=19.88;cheap.km=1.5;cheap.total=19.86;
+        List<Fuel.Option> example=Arrays.asList(near,balanced,cheap);
+        check(Fuel.cheapest(example)==cheap,"absolute minimum");
+        check(Fuel.recommended(example,.20,.20)==balanced,"default distance compromise");
+        check(Fuel.recommended(example,.20,0)==cheap,"no distance weight");
+        check(Fuel.recommended(example,.30,0)==near,"minimum still applies");
+        check(Math.abs(Fuel.detourPenalty(cheap,near,.20)-.36)<1e-9,"virtual round trip penalty");
+        check(Math.abs(Fuel.recommendationScore(balanced,near,.20)-.14)<1e-9,"score");
         check(Fuel.cheapest(Fuel.options(d,0,Fuel.FULL,20,6)).s==second,"compare full");
         check(Fuel.cheapest(Fuel.options(d,0,Fuel.SELF,20,6)).s==st,"compare self");
         second.price[0][0]=1.6;

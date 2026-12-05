@@ -28,3 +28,6 @@ Usare dp della finestra, non risoluzione fisica. Modalità espansa se smallestSc
 
 ## Automobile 1.72.1
 Identità dell'auto attiva una sola volta nella categoria, CTA Garage separata, righe con icone semantiche e indicatore di apertura, parametri relativi al carburante in uso. Non applicare lo stile delle righe orizzontali ai riepiloghi verticali. Riutilizzare gli editor protetti VehicleParameters.
+
+## Raccomandazione 1.72.2
+Distinguere costo minimo assoluto e consigliato per risparmio, soglia e peso virtuale della distanza. Mostrare il costo carburante A/R nel totale e il peso virtuale solo come criterio di classifica. Evidenziare l'alternativa quando il costo totale è inferiore di almeno mezzo centesimo; non duplicarla nella lista. Distanze espresse in A/R per il confronto e a tratta singola per la posizione. Peso configurabile 0–0,50 €/km, default invariato 0,20.

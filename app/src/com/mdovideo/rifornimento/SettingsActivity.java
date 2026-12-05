@@ -140,8 +140,8 @@ public class SettingsActivity extends ThemedActivity {
         vehicleGroup(col);
         // ---- Convenienza ----
         col=group(right,"Convenienza","Risparmio e deviazioni",R.drawable.i_trend);
-        col.addView(Ui.settingRow(this, R.drawable.i_trend, "Convenienza automatica",
-                "Automatico confronta Self e Servito a parità di litri; tiene conto della deviazione stimata.",
+        col.addView(Ui.settingRow(this, R.drawable.i_trend, "Come scegliamo il distributore",
+                "Il costo totale include il carburante A/R. Il consigliato valuta anche distanza e soglia; il più economico considera solo il costo totale.",
                 0, null, null), Ui.wide(this, 0));
 
         col.addView(Ui.settingRow(this,R.drawable.i_euro,"Risparmio minimo per una deviazione",(Prefs.dynamicSaving(this)?"Dinamica · 1% del budget · ":"Manuale · ")+Fuel.e2(Prefs.minSaving(this))+" €",0,null,new View.OnClickListener(){public void onClick(View v){
@@ -151,6 +151,16 @@ public class SettingsActivity extends ThemedActivity {
             if(!Prefs.dynamicSaving(a))for(int i=1;i<values.length;i++)if(Math.abs(values[i]-Prefs.manualSaving(a))<.001)selected=i;
             new AlertDialog.Builder(a).setTitle("Quando vale la pena deviare?").setSingleChoiceItems(labels,selected,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){Prefs.setDynamicSaving(a,w==0);if(w>0)Prefs.setMinSaving(a,values[w]);d.dismiss();build();}}).setNegativeButton("Annulla",null).show();
         }}),Ui.wide(this,4));
+        double weight=Prefs.detourWeight(this);
+        col.addView(Ui.settingRow(this,R.drawable.i_route,"Priorità alla distanza",weight==0?"Nessuna penalizzazione · privilegia il costo":Fuel.e2(weight)+" €/km A/R aggiuntivo · peso virtuale",0,null,v->{
+            final double[] weights={0,.10,.20,.30,.50};
+            String[] labels={"Solo costo","Leggera","Equilibrata (predefinita)","Alta","Massima"};
+            String[] descriptions={"0 €/km · resta valida la soglia minima","0,10 €/km A/R aggiuntivo","0,20 €/km A/R aggiuntivo","0,30 €/km A/R aggiuntivo","0,50 €/km A/R aggiuntivo"};
+            int selected=-1;for(int i=0;i<weights.length;i++)if(Math.abs(Prefs.detourWeight(this)-weights[i])<.001)selected=i;
+            Ui.choiceSheet(this,"Quanto conta la distanza?","Peso virtuale per tempo e disagio, non una spesa reale né una tariffa ACI. Il carburante del tragitto è già incluso nel costo totale.",labels,descriptions,null,selected,(d,n)->{
+                Prefs.setDetourWeight(this,weights[n]);new Thread(()->FuelWidgets.refreshSaved(getApplicationContext())).start();build();
+            });
+        }),Ui.wide(this,4));
         col=group(right,"Prezzi carburante","Fonte e aggiornamento dei prezzi",R.drawable.i_fuel);
         col.addView(Ui.settingRow(this,R.drawable.i_trend,"Fonte prezzi MIMIT",Prefs.livePrices(this)?"Osservaprezzi + CSV · zona approssimata":"CSV giornaliero",0,null,new View.OnClickListener(){public void onClick(View w){
             Ui.choiceSheet(a,"Fonte prezzi","Il portale riceve solo le coordinate arrotondate della zona. Fonte: MIMIT Osservaprezzi.",new String[]{"Osservaprezzi + CSV","Solo CSV giornaliero"},new String[]{"Ricerca in primo piano, CSV di riserva","Nessun invio della posizione al portale"},new int[]{R.drawable.i_trend,R.drawable.i_fuel},Prefs.livePrices(a)?0:1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){Prefs.setLivePrices(a,n==0);build();}});

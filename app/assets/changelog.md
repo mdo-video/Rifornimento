@@ -1,6 +1,6 @@
-# Rifornimento 1.72.1 — sezione Automobile
+# Rifornimento 1.72.2 — convenienza trasparente
 
-- Impostazioni: identità dell'auto attiva mostrata una sola volta, pulsante Garage distinto, consumo e capacità con icone specifiche e separatori.
-- Per auto bifuel: alimentazione in uso selezionabile, unità e parametri riferiti al carburante corrente.
-- Dati mancanti e conflitti espliciti; riutilizzo degli editor veicolo con verifiche del profilo attivo. Nessuna modifica ai dati esistenti o al motore dei calcoli.
-- Layout adattivo tablet e temi conservati.
+- Consigliato e più economico distinti; l'alternativa mostra differenza di costo e km A/R rispetto al consigliato, con azioni di navigazione.
+- Risparmio rispetto al più vicino e costo totale A/R espliciti. Peso distanza virtuale separato dal carburante effettivo.
+- Priorità alla distanza configurabile in Impostazioni > Convenienza (0–0,50 €/km A/R aggiuntivo); predefinito invariato 0,20. La soglia minima resta attiva.
+- Home, confronto e widget utilizzano lo stesso criterio; preferenza inclusa nel backup. Test di regressione per l'esempio di confronto.

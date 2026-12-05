@@ -496,14 +496,24 @@ final class Fuel {
         return Math.round(Math.max(0,budget)*1.0)/100.0;
     }
 
+    static final double DEFAULT_DETOUR_WEIGHT=.20;
+    static double detourPenalty(Option option,Option nearest,double weight){
+        return weight*Math.max(0,2*(option.km-nearest.km));
+    }
+    static double recommendationScore(Option option,Option nearest,double weight){
+        return nearest.total-option.total-detourPenalty(option,nearest,weight);
+    }
     static Option recommended(List<Option> list,double minimumSaving){
+        return recommended(list,minimumSaving,DEFAULT_DETOUR_WEIGHT);
+    }
+    static Option recommended(List<Option> list,double minimumSaving,double weight){
         if(list.isEmpty())return null;
         Option nearest=list.get(0),best=nearest;
         double scoreBest=0;
         for(Option o:list){
             double saving=nearest.total-o.total;
-            double score=saving-0.20*Math.max(0,2*(o.km-nearest.km));
-            if(saving>=Math.max(.005,minimumSaving)&&score>scoreBest){scoreBest=score;best=o;}
+            double score=recommendationScore(o,nearest,weight);
+            if(saving>=Math.max(.005,minimumSaving)&&(score>scoreBest+1e-9||(Math.abs(score-scoreBest)<=1e-9&&score>0&&o.km<best.km))){scoreBest=score;best=o;}
         }
         return best;
     }
