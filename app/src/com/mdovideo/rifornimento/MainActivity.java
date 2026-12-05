@@ -1547,7 +1547,7 @@ public class MainActivity extends Activity {
         LinearLayout bottom=Ui.column(this);
         bottom.addView(b,new LinearLayout.LayoutParams(-1,-2));
         Ui.navigation(this,bottom,0);
-        page.bottom.setPadding(Ui.dp(this,12),Ui.dp(this,6),Ui.dp(this,12),Ui.dp(this,2));
+        page.bottom.setPadding(Ui.dp(this,12),Ui.dp(this,4),Ui.dp(this,12),Ui.dp(this,8));
         page.bottom.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
     }
 

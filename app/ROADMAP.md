@@ -73,3 +73,6 @@ Modalità predefinita per bifuel, scelta singola disponibile. Livelli separati i
 
 ### 1.70.6 — consolidamento bifuel
 Un serbatoio sotto riserva non blocca l'altro. Non viene consumato finché un rifornimento non lo rende utilizzabile sopra soglia; se rimane sotto riserva a fine viaggio, avviso esplicito, non dichiarazione di entrambe le riserve rispettate. Distanza/tempo rispetto al percorso base, ore/minuti, prezzi e dettagli sosta, punti di commutazione stimati. Test simmetrici serbatoio vuoto. Recupero città generiche, ricerca distributore pre-partenza, copertura e prestazioni ancora aperti. 1.71 e milestone successive invariate.
+
+### 1.70.7 — gerarchia visiva Viaggio
+Riepilogo principale con spesa, distanza, durata, soste; itinerario compatto diviso per direzione, dettagli espandibili, bilancio a serbatoi, ACI secondaria e dettagli tecnici. Footer condiviso con pannello arrotondato e indicatore viola come mockup approvato. Motore bifuel e monocarburante invariati; revisione grafica complessiva 1.90 resta prevista. Verifica Android su diverse larghezze e font necessaria.

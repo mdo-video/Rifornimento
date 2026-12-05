@@ -51,3 +51,6 @@ Mixed fuel mode is default for two-fuel profiles. Requires both tank capacities,
 
 ## 1.70.6
 Initial tank below reserve is valid data, but its usable range is zero until replenished. The other tank may be used. Refueling must reach reserve; unused initially deficient tanks may remain below reserve at arrival with explicit warning. No further consumption below reserve, no silent lowering of reserve. Both unusable tanks still require predeparture refueling. Consumption change events are recorded during exact distance replay and shown as approximate distances, not vehicle control. Synthetic tests include empty methane, empty petrol and both empty.
+
+## 1.70.7
+Presentation-only changes to mixed and multi-stop plans, no-stop summary and ACI panel. Fuel distances shown from existing replay events; no changes to route scoring, reserve or purchase logic. Navigation actions grouped by leg. Footer shared across primary tabs. Single-stop alternative details preserved. Visual/device validation pending.
