@@ -33,14 +33,18 @@ public class TripActivity extends Activity {
     private android.content.SharedPreferences config(){return getSharedPreferences("trip_private",MODE_PRIVATE);}
     private void refreshRoutingLabels(){
         boolean local=TripRouting.offline(this);
-        if(routingLabel!=null)routingLabel.setText("Motore percorsi: "+(local?"BRouter offline (beta)":TripRouting.BASE.equals(TripRouting.endpoint(this))?"OSRM online (beta)":"OSRM dedicato")+" ▾");
+        if(routingLabel!=null)routingLabel.setText("Motore percorsi: "+(local?(TripRouting.embedded(this)?"BRouter integrato (beta)":"BRouter offline (app esterna)"):TripRouting.BASE.equals(TripRouting.endpoint(this))?"OSRM online (beta)":"OSRM dedicato")+" ▾");
         if(routingAttribution!=null)routingAttribution.setText(TripRouting.attribution(this));
-        if(routingDetails!=null)routingDetails.setText(local?"BRouter locale · nessuna quota di routing online · mappe e profilo car-fast necessari":TripRouting.BASE.equals(TripRouting.endpoint(this))?"Beta pubblica: "+TripRouting.remaining(this)+"/60 richieste disponibili oggi":"Server OSRM dedicato configurato");
+        if(routingDetails!=null)routingDetails.setText(local?(TripRouting.embedded(this)?"Motore integrato · "+EmbeddedRouting.maps(this).length+" mappe importate · nessuna quota routing":"BRouter locale · app esterna e mappe necessarie"):TripRouting.BASE.equals(TripRouting.endpoint(this))?"Beta pubblica: "+TripRouting.remaining(this)+"/60 richieste disponibili oggi":"Server OSRM dedicato configurato");
     }
+    private void openMaps(){startActivity(new Intent(this,RoutingMapsActivity.class));}
+    @Override protected void onResume(){super.onResume();refreshRoutingLabels();}
     private void pickRouting(){
-        Ui.choiceSheet(this,"Motore percorsi","BRouter calcola sul telefono; serve l'app BRouter e i dati stradali. Nessun passaggio automatico al server online.",new String[]{"BRouter offline (sperimentale)","OSRM online","Apri o installa BRouter"},new String[]{"Profilo auto car-fast; nessuna quota giornaliera di routing","Server pubblico beta oppure dedicato","Scarica prima le zone stradali per andata e ritorno"},null,TripRouting.offline(this)?0:1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
-            if(n==2){openBRouter();return;}
-            config().edit().putBoolean("routing_brouter",n==0).apply();refreshRoutingLabels();results.removeAllViews();status.setText(n==0?"BRouter selezionato. Apri BRouter e scarica le mappe, poi calcola.":"OSRM selezionato. Ricalcola il viaggio.");
+        Ui.choiceSheet(this,"Motore percorsi","Motore integrato senza app esterna; importa prima le mappe stradali. Il motore companion resta disponibile per confronto.",new String[]{"BRouter integrato (sperimentale)","BRouter offline (app esterna)","OSRM online","Gestione mappe integrate"},new String[]{"Calcolo nel singolo APK","Mantiene la modalità già testata","Server pubblico beta oppure dedicato","Importa i file .rd5"},null,TripRouting.embedded(this)?0:TripRouting.offline(this)?1:2,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
+            if(n==3){openMaps();return;}
+            config().edit().putBoolean("routing_brouter",n!=2).putBoolean("routing_embedded",n==0).apply();refreshRoutingLabels();results.removeAllViews();
+            status.setText(n==0?"Motore integrato selezionato. Importa le mappe, se mancanti.":n==1?"BRouter esterno selezionato.":"OSRM selezionato.");
+            if(n==0&&EmbeddedRouting.maps(TripActivity.this).length==0)openMaps();
         }});
     }
     private void openBRouter(){
@@ -85,6 +89,7 @@ public class TripActivity extends Activity {
         final LinearLayout about=Ui.column(this);about.setVisibility(View.GONE);
         TextView info=Ui.text(this,"Informazioni e fonti ▾",12,Ui.MUTED);info.setGravity(Gravity.CENTER_VERTICAL);info.setMinHeight(Ui.dp(this,48));info.setOnClickListener(new View.OnClickListener(){public void onClick(View w){about.setVisibility(about.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}});c.addView(info,Ui.wide(this,8));
         routingDetails=Ui.text(this,"",11,Ui.MUTED);about.addView(routingDetails);
+        TextView mapsSetup=Ui.text(this,"Gestione mappe integrate",13,Ui.ACCENT);mapsSetup.setMinHeight(Ui.dp(this,44));mapsSetup.setGravity(Gravity.CENTER_VERTICAL);mapsSetup.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)openMaps();}});about.addView(mapsSetup);
         TextView localSetup=Ui.text(this,"Apri BRouter / scarica mappe",13,Ui.ACCENT);localSetup.setMinHeight(Ui.dp(this,44));localSetup.setGravity(Gravity.CENTER_VERTICAL);localSetup.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)openBRouter();}});about.addView(localSetup);
         TextView provider=Ui.text(this,"Configura server percorsi",13,Ui.ACCENT);provider.setMinHeight(Ui.dp(this,44));provider.setGravity(Gravity.CENTER_VERTICAL);provider.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)configureRouting();}});about.addView(provider);
         TextView fix=Ui.text(this,"Correggi la mappa",12,Ui.ACCENT);fix.setMinHeight(Ui.dp(this,44));fix.setGravity(Gravity.CENTER_VERTICAL);fix.setOnClickListener(new View.OnClickListener(){public void onClick(View w){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.openstreetmap.org/")));}catch(Exception ignored){}}});about.addView(fix);c.addView(about);

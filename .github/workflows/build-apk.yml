@@ -117,8 +117,15 @@ jobs:
           javac -encoding UTF-8 -d /tmp/stability-test "$PROJ/tests/fakes/android/content/Context.java" "$PROJ/tests/fakes/android/content/SharedPreferences.java" "$PROJ/tests/fakes/com/mdovideo/rifornimento/PlatformFakes.java" "$SRC/Fuel.java" "$SRC/History.java" "$SRC/TripLogic.java" "$SRC/TripMulti.java" "$SRC/Prefs.java" "$SRC/Garage.java" "$SRC/AciCatalog.java" "$SRC/ReleaseIntegrity.java" "$SRC/BackupFormat.java" "$SRC/BackupStore.java" "$PROJ/tests/StabilityTest.java" "$PROJ/tests/BackupTest.java"
           java -cp /tmp/stability-test com.mdovideo.rifornimento.StabilityTest
           java -cp /tmp/stability-test com.mdovideo.rifornimento.BackupTest
+      - name: Checkout BRouter 1.7.10 (pinned)
+        uses: actions/checkout@v5
+        with:
+          repository: abrensch/brouter
+          ref: 4d2639af77ea5ed9c30d3e400764eb6f9e8522da
+          path: _brouter
+          persist-credentials: false
       - name: Compila
-        run: bash "$PROJ/build.sh"
+        run: BROUTER_SOURCE="$GITHUB_WORKSPACE/_brouter" bash "$PROJ/build.sh"
       - name: Legge la versione dal manifest
         id: ver
         run: |

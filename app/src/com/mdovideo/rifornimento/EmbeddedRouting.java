@@ -1,0 +1,54 @@
+package com.mdovideo.rifornimento;
+import android.content.Context;
+import btools.router.*;
+import java.io.*;
+import java.util.*;
+import org.json.JSONObject;
+
+/** BRouter 1.7.10 engine, compiled into Rifornimento. */
+final class EmbeddedRouting {
+    static final String VERSION="1.7.10", PROFILE="car-fast";
+    private static final Object LOCK=new Object();
+    static File segments(Context c){return new File(c.getFilesDir(),"routing/segments4");}
+    static boolean segmentName(String s){return s!=null&&s.matches("[EW][0-9]{1,3}_[NS][0-9]{1,2}\\.rd5");}
+    static File[] maps(Context c){File[] files=segments(c).listFiles(new FilenameFilter(){public boolean accept(File d,String n){return segmentName(n)&&new File(d,n).isFile()&&new File(d,n).length()>0;}});return files==null?new File[0]:files;}
+    static String tile(TripLogic.Point p){int x=(int)Math.floor(p.lng/5)*5,y=(int)Math.floor(p.lat/5)*5;return (x<0?"W":"E")+Math.abs(x)+"_"+(y<0?"S":"N")+Math.abs(y)+".rd5";}
+    private static File profiles(Context c)throws IOException{
+        File dir=new File(c.getFilesDir(),"routing/profiles-"+VERSION);
+        if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("BRouter: spazio profili non disponibile.");
+        for(String name:new String[]{"lookups.dat",PROFILE+".brf"}){
+            File dest=new File(dir,name);
+            if(dest.isFile()&&dest.length()>0)continue;
+            File tmp=File.createTempFile("profile-",".tmp",dir);
+            try{
+                try(InputStream in=c.getAssets().open("brouter/"+name);OutputStream out=new FileOutputStream(tmp)){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}
+                if(!tmp.renameTo(dest))throw new IOException("BRouter: profilo non salvato.");
+            }finally{tmp.delete();}
+        }
+        return dir;
+    }
+    static JSONObject leg(Context c,TripLogic.Point a,TripLogic.Point b)throws Exception{
+        synchronized(LOCK){
+            if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+            File dir=segments(c);
+            for(TripLogic.Point p:new TripLogic.Point[]{a,b})if(!new File(dir,tile(p)).isFile())throw new IOException("BRouter: manca la mappa "+tile(p)+". Importala in Gestione mappe.");
+            File profile=new File(profiles(c),PROFILE+".brf");
+            RoutingContext rc=new RoutingContext();rc.localFunction=profile.getAbsolutePath();
+            rc.memoryclass=(int)Math.max(24,Math.min(96,Runtime.getRuntime().maxMemory()/1024/1024/3));
+            RoutingParamCollector collector=new RoutingParamCollector();
+            List<OsmNodeNamed> waypoints=collector.readPositions(new double[]{a.lng,b.lng},new double[]{a.lat,b.lat});
+            Map<String,String> params=new HashMap<String,String>();params.put("timode","0");collector.setParams(rc,waypoints,params);
+            final RoutingEngine engine=new RoutingEngine(null,null,dir,waypoints,rc);engine.quite=true;
+            final Thread caller=Thread.currentThread();
+            final java.util.concurrent.atomic.AtomicBoolean done=new java.util.concurrent.atomic.AtomicBoolean(false);
+            Thread monitor=new Thread(new Runnable(){public void run(){while(!done.get()){if(caller.isInterrupted()){engine.terminate();return;}try{Thread.sleep(150);}catch(InterruptedException e){return;}}}},"routing-cancel");monitor.setDaemon(true);monitor.start();
+            try{
+                engine.doRun(120000);
+                if(caller.isInterrupted())throw new InterruptedException();
+                OsmTrack track=engine.getFoundTrack();
+                if(engine.getErrorMessage()!=null||track==null)throw new IOException("BRouter: percorso non disponibile. Controlla tutte le mappe attraversate o prova una tappa più breve.");
+                return BRouterRouting.convert(new FormatJson(rc).format(track));
+            }finally{done.set(true);monitor.interrupt();}
+        }
+    }
+}

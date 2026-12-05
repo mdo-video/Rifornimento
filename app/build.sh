@@ -4,14 +4,31 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 JAR=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
-rm -rf build && mkdir -p build/classes build/gen
+rm -rf build && mkdir -p build/classes build/gen build/dex
+# Upstream pinned source is prepared by CI or supplied by the developer.
+BROUTER_SOURCE=${BROUTER_SOURCE:?Set BROUTER_SOURCE to pinned BRouter 1.7.10 checkout}
+test "$(git -C "$BROUTER_SOURCE" rev-parse HEAD)" = "4d2639af77ea5ed9c30d3e400764eb6f9e8522da"
+mkdir -p assets/brouter
+cp "$BROUTER_SOURCE/LICENSE" assets/brouter/LICENSE.txt
+cp "$BROUTER_SOURCE/misc/profiles2/lookups.dat" assets/brouter/
+sh "$BROUTER_SOURCE/misc/scripts/generate_profile_variants.sh"
+cp "$BROUTER_SOURCE/misc/profiles2/car-fast.brf" assets/brouter/
+test -s assets/brouter/car-fast.brf
+modules=(brouter-util brouter-codec brouter-expressions brouter-mapaccess brouter-core)
+: > build/brouter-sources.txt
+for module in "${modules[@]}"; do find "$BROUTER_SOURCE/$module/src/main/java" -name '*.java' >> build/brouter-sources.txt; done
+javac -nowarn -encoding UTF-8 --release 11 -d build/classes @build/brouter-sources.txt
 aapt package -f -m -J build/gen -M AndroidManifest.xml -S res -A assets -I "$JAR" \
   --min-sdk-version 26 --target-sdk-version 34 -F build/unsigned.apk
 # Niente lambda nel codice: dalvik-exchange non le converte.
 if grep -REn --include="*.java" -- "->|::" src; then echo "Lambda o method reference non supportata"; exit 1; fi
-javac -nowarn -encoding UTF-8 --release 8 -classpath "$JAR" -d build/classes src/com/mdovideo/rifornimento/*.java build/gen/com/mdovideo/rifornimento/R.java
-dalvik-exchange --dex --min-sdk-version=26 --output=build/classes.dex build/classes
-(cd build && zip -q unsigned.apk classes.dex)
+javac -nowarn -encoding UTF-8 --release 8 -classpath "$JAR:build/classes" -d build/classes src/com/mdovideo/rifornimento/*.java build/gen/com/mdovideo/rifornimento/R.java
+# D8 supports upstream Java 11 bytecode and language desugaring.
+D8=${D8:-$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -type f -name d8 | sort -V | tail -1)}
+test -x "$D8"
+jar cf build/classes.jar -C build/classes .
+"$D8" --min-api 26 --lib "$JAR" --output build/dex build/classes.jar
+(cd build/dex && zip -q ../unsigned.apk classes*.dex)
 zipalign -f 4 build/unsigned.apk build/aligned.apk
 # Gli aggiornamenti si installano solo se firmati con la stessa chiave: non va mai rigenerata.
 [ -f debug.keystore ] || { echo "Manca debug.keystore: ripristinalo dallo zip dei sorgenti"; exit 1; }
