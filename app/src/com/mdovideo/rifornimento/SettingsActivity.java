@@ -17,6 +17,7 @@ public class SettingsActivity extends Activity {
 
     static final String EXTRA_VEHICLE = "open_vehicle";
     private boolean quickVehicle,addingVehicle;
+    private final java.util.Set<String> expanded=new java.util.HashSet<String>();
 
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -37,14 +38,20 @@ public class SettingsActivity extends Activity {
         if(quickVehicle)finish();else build();
     }
 
+    private LinearLayout group(LinearLayout root,final String title,final String subtitle,int icon){
+        final LinearLayout body=Ui.column(this);boolean open=expanded.contains(title);body.setVisibility(open?View.VISIBLE:View.GONE);
+        final android.widget.TextView arrow=Ui.text(this,open?"▴":"▾",18,Ui.MUTED);
+        root.addView(Ui.settingRow(this,icon,title,subtitle,0,arrow,new View.OnClickListener(){public void onClick(View v){boolean show=body.getVisibility()!=View.VISIBLE;body.setVisibility(show?View.VISIBLE:View.GONE);arrow.setText(show?"▴":"▾");if(show)expanded.add(title);else expanded.remove(title);}}),Ui.wide(this,6));
+        root.addView(body);return body;
+    }
     private void build() {
         final Activity a = this;
         Ui.Page page = Ui.page(this, "Impostazioni", true);
-        LinearLayout col = page.content;
-        col.setPadding(Ui.dp(this, 12), Ui.dp(this, 0), Ui.dp(this, 12), Ui.dp(this, 24));
+        LinearLayout root = page.content;
+        root.setPadding(Ui.dp(this, 12), Ui.dp(this, 0), Ui.dp(this, 12), Ui.dp(this, 24));
 
         // ---- Rifornimento ----
-        Ui.section(col, "Rifornimento");
+        LinearLayout col=group(root,"Rifornimento","Budget, spesa media e registro",R.drawable.i_fuel);
         col.addView(Ui.settingRow(this, R.drawable.i_euro, "Spesa media per il pieno",
                 Fuel.e2(Prefs.budget(this)) + " € · " + Prefs.budgetSource(this), 0, null,
                 new View.OnClickListener() {
@@ -90,12 +97,13 @@ public class SettingsActivity extends Activity {
                     }
                 }), Ui.wide(this, 4));
 
-        Ui.section(col,"Viaggio");
+        col=group(root,"Viaggio","Riserva, rimborsi e mappe",R.drawable.i_route);
+        col.addView(Ui.settingRow(this,R.drawable.i_location,"Mappe offline",EmbeddedRouting.maps(this).length+" zone disponibili",0,null,new View.OnClickListener(){public void onClick(View v){startActivity(new Intent(SettingsActivity.this,RoutingMapsActivity.class));}}),Ui.wide(this,4));
         col.addView(Ui.settingRow(this,R.drawable.i_fuel,"Riserva minima",Prefs.tripReserve(this)+"% · prima delle soste e a destinazione",0,null,new View.OnClickListener(){public void onClick(View v){TripOptions.reserve(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
         col.addView(Ui.settingRow(this,R.drawable.i_euro,"Tariffa rimborso ACI",TripOptions.rate(this)>0?TripOptions.format(TripOptions.rate(this))+" €/km · "+TripOptions.source(this):"Da configurare per il veicolo",0,null,new View.OnClickListener(){public void onClick(View v){TripOptions.aci(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
         // ---- Auto ----
         VehicleParameters.fillMissing(this);
-        Ui.section(col, "Auto");
+        col=group(root,"Automobile","Garage, consumi e serbatoio",R.drawable.i_car);
         col.addView(Ui.settingRow(this, R.drawable.i_car, "Garage",
                 Prefs.carModel(this).isEmpty() ? "Inserisci marca, modello, cilindrata e anno" : Prefs.carModel(this) + " · "+Garage.ids(this).size()+"/"+Garage.slots(this)+" auto", 0, null,
                 new View.OnClickListener() { public void onClick(View v) { garage(); } }), Ui.wide(this, 4));
@@ -117,7 +125,7 @@ public class SettingsActivity extends Activity {
         col.addView(Ui.settingRow(this,R.drawable.i_car,"Capacità serbatoio",Prefs.tankCapacity(this)>0?Fuel.n1(Prefs.tankCapacity(this))+(Prefs.fuel(this)==3?" kg":" L"):"Da verificare · cerca variante",0,null,new View.OnClickListener(){public void onClick(View v){VehicleParameters.tank(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
         col.addView(Ui.settingRow(this,R.drawable.i_car,"Dati del veicolo","Serbatoio e tariffa ACI · "+Prefs.carModel(this),0,null,new View.OnClickListener(){public void onClick(View v){VehicleParameters.review(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
         // ---- Convenienza ----
-        Ui.section(col, "Convenienza");
+        col=group(root,"Convenienza","Risparmio e deviazioni",R.drawable.i_trend);
         col.addView(Ui.settingRow(this, R.drawable.i_trend, "Convenienza automatica",
                 "Automatico confronta Self e Servito a parità di litri; tiene conto della deviazione stimata.",
                 0, null, null), Ui.wide(this, 0));
@@ -129,14 +137,14 @@ public class SettingsActivity extends Activity {
             if(!Prefs.dynamicSaving(a))for(int i=1;i<values.length;i++)if(Math.abs(values[i]-Prefs.manualSaving(a))<.001)selected=i;
             new AlertDialog.Builder(a).setTitle("Quando vale la pena deviare?").setSingleChoiceItems(labels,selected,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){Prefs.setDynamicSaving(a,w==0);if(w>0)Prefs.setMinSaving(a,values[w]);d.dismiss();build();}}).setNegativeButton("Annulla",null).show();
         }}),Ui.wide(this,4));
-        Ui.section(col,"Dati carburanti");
+        col=group(root,"Prezzi carburante","Fonte e aggiornamento dei prezzi",R.drawable.i_fuel);
         col.addView(Ui.settingRow(this,R.drawable.i_trend,"Fonte prezzi MIMIT",Prefs.livePrices(this)?"Osservaprezzi + CSV · zona approssimata":"CSV giornaliero",0,null,new View.OnClickListener(){public void onClick(View w){
             Ui.choiceSheet(a,"Fonte prezzi","Il portale riceve solo le coordinate arrotondate della zona. Fonte: MIMIT Osservaprezzi.",new String[]{"Osservaprezzi + CSV","Solo CSV giornaliero"},new String[]{"Ricerca in primo piano, CSV di riserva","Nessun invio della posizione al portale"},new int[]{R.drawable.i_trend,R.drawable.i_fuel},Prefs.livePrices(a)?0:1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){Prefs.setLivePrices(a,n==0);build();}});
         }}),Ui.wide(this,4));
-        Ui.section(col,"Dati personali");
+        col=group(root,"Dati personali","Backup e ripristino",R.drawable.i_history);
         col.addView(Ui.settingRow(this,R.drawable.i_history,"Backup e ripristino","Esporta o trasferisci garage, storico e preferenze",0,null,new View.OnClickListener(){public void onClick(View v){startActivity(new Intent(SettingsActivity.this,BackupActivity.class));}}),Ui.wide(this,4));
         // ---- App ----
-        Ui.section(col, "App");
+        col=group(root,"Applicazione","Aggiornamenti e diagnostica",R.drawable.i_settings);
         col.addView(Ui.settingRow(this,R.drawable.i_update,"Notifiche aggiornamenti",UpdateJob.allowed(this)?"Attive · controllo ogni 15 min circa":"Disattivate · tocca per abilitarle",0,null,new View.OnClickListener(){public void onClick(View v){Intent i=new Intent("android.settings.APP_NOTIFICATION_SETTINGS");i.putExtra("android.provider.extra.APP_PACKAGE",getPackageName());try{startActivity(i);}catch(Exception e){startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));}}}),Ui.wide(this,4));
         col.addView(Ui.settingRow(this, R.drawable.i_update, "Cerca aggiornamenti",
                 "Versione " + Updater.installed(this), 0, null, new View.OnClickListener() {

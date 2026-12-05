@@ -774,7 +774,7 @@ public class MainActivity extends Activity {
         String subtitle = car.isEmpty() ? "Tocca per scegliere il veicolo" :
                 (details.replaceFirst("^.*?((?:19|20)[0-9]{2}).*$", "$1") + " · ") + Fuel.NAMES[fuel] + " · "
                 + Fuel.n1(Prefs.consumption(this)) + (fuel == 3 ? " kg/100 km" : " L/100 km");
-        TextView arrow = Ui.text(this, "›", 26, Ui.MUTED);
+        TextView arrow = Ui.text(this, "Cambia ›", 13, Ui.ACCENT);
         final LinearLayout vehicle = Ui.settingRow(this, R.drawable.i_car,
                 car.isEmpty() ? "Seleziona automobile" : shortCar, subtitle, 0, arrow,
                 new View.OnClickListener() {
@@ -792,18 +792,12 @@ public class MainActivity extends Activity {
             vm.setPadding(Ui.dp(this,8),0,Ui.dp(this,4),0);
             for(int i=0;i<vm.getChildCount();i++)if(vm.getChildAt(i) instanceof TextView){TextView tv=(TextView)vm.getChildAt(i);tv.setSingleLine(true);tv.setEllipsize(android.text.TextUtils.TruncateAt.END);tv.setTextSize(i==0?14:11);}
         }
-        if (!car.isEmpty()) try { CarPhoto.load(this, vehicle, car, details); arrow.setText("Colore ▾"); arrow.setTextSize(12); arrow.setPadding(Ui.dp(this,8),Ui.dp(this,12),Ui.dp(this,4),Ui.dp(this,12)); arrow.setOnClickListener(new View.OnClickListener(){public void onClick(View v){vehicle.getChildAt(0).performClick();}}); } catch(RuntimeException e) { android.util.Log.w("Rifornimento","Vehicle photo unavailable",e); }
+        if (!car.isEmpty()) try { CarPhoto.load(this, vehicle, car, details); arrow.setPadding(Ui.dp(this,8),Ui.dp(this,12),Ui.dp(this,4),Ui.dp(this,12)); } catch(RuntimeException e) { android.util.Log.w("Rifornimento","Vehicle photo unavailable",e); }
         Ui.clickable(vehicle);
         vehicle.setFocusable(true);
         LinearLayout.LayoutParams vehicleLp = Ui.wide(this, 0);
         vehicleLp.bottomMargin = Ui.dp(this, 4);
-        final LinearLayout vehicleDetails=Ui.column(this);
-        vehicleDetails.addView(vehicle,vehicleLp);
-        vehicleDetails.setVisibility(vehicleExpanded||car.isEmpty()?View.VISIBLE:View.GONE);
-        final TextView vehicleToggle=Ui.text(this,car.isEmpty()?"Configura automobile":"Auto · "+shortCar+(vehicleExpanded?" ▴":" ▾"),12,Ui.MUTED);
-        vehicleToggle.setGravity(Gravity.CENTER_VERTICAL);vehicleToggle.setMinHeight(Ui.dp(this,32));vehicleToggle.setFocusable(true);
-        vehicleToggle.setOnClickListener(new View.OnClickListener(){public void onClick(View w){vehicleExpanded=!vehicleExpanded;render();}});
-        if(!car.isEmpty())col.addView(vehicleToggle);col.addView(vehicleDetails);
+        col.addView(vehicle,vehicleLp);
 
         addRefreshStatus(col);
 
@@ -1000,7 +994,7 @@ public class MainActivity extends Activity {
         }
         if(data!=null)info.addView(Ui.text(this,Fuel.stationsInZone(data)+" distributori entro "+(int)Fuel.ZONE_KM+" km",11,Ui.MUTED),Ui.wide(this,3));
         boolean warning=locating||pricesRefreshing||latestFix==null||stale||status.length()>0||priceStatus.length()>0||Fuel.cacheDue(getFilesDir(),System.currentTimeMillis());
-        String summary=(data==null?"Stato dati":Fuel.stationsInZone(data)+" distributori · "+(data.livePrices>0&&Prefs.livePrices(this)?"Portale + CSV":"CSV "+(data.date.isEmpty()?"salvati":data.date)))+(warning||!liveStatus.isEmpty()?" · verifica stato":"");
+        String summary=(data==null?"Stato dati":"Prezzi "+(data.date.isEmpty()?"salvati":"del "+data.date))+(warning||!liveStatus.isEmpty()?" · verifica aggiornamento":"");
         TextView toggle=Ui.text(this,summary+(statusExpanded?" ▴":" ▾"),12,warning?AMBER:Ui.MUTED);
         toggle.setGravity(Gravity.CENTER_VERTICAL);toggle.setMinHeight(Ui.dp(this,32));toggle.setFocusable(true);
         toggle.setOnClickListener(new View.OnClickListener(){public void onClick(View w){statusExpanded=!statusExpanded;render();}});

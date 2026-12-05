@@ -13,7 +13,8 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 
 public class HistoryActivity extends Activity {
-    private int shown=30;
+    private int shown=15;
+    private boolean statisticsExpanded;
     @Override protected void onCreate(Bundle state){super.onCreate(state);}
     @Override protected void onResume(){super.onResume();build();}
 
@@ -38,9 +39,12 @@ public class HistoryActivity extends Activity {
         LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,-1,1);mlp.leftMargin=Ui.dp(this,8);
         metrics.addView(metric("Totale registrato",Fuel.e2(History.sum(entries))+" €",entries.size()+" rifornimenti"),mlp);
         c.addView(metrics,Ui.wide(this,0));
-        c.addView(metric("Budget di riferimento",Fuel.e2(Prefs.budget(this))+" €",Prefs.budgetSource(this)),Ui.wide(this,8));
+        final LinearLayout stats=Ui.column(this);stats.setVisibility(statisticsExpanded?View.VISIBLE:View.GONE);
+        final android.widget.Button details=Ui.button(this,statisticsExpanded?"Nascondi statistiche":"Mostra statistiche",Ui.TEXT_ONLY);c.addView(details,Ui.wide(this,6));c.addView(stats);
+        details.setOnClickListener(new View.OnClickListener(){public void onClick(View v){statisticsExpanded=!statisticsExpanded;stats.setVisibility(statisticsExpanded?View.VISIBLE:View.GONE);details.setText(statisticsExpanded?"Nascondi statistiche":"Mostra statistiche");}});
+        stats.addView(metric("Budget di riferimento",Fuel.e2(Prefs.budget(this))+" €",Prefs.budgetSource(this)),Ui.wide(this,8));
         if(known>0){
-            c.addView(Ui.label(this,"Spesa negli ultimi sei mesi"),Ui.wide(this,8));
+            stats.addView(Ui.label(this,"Spesa negli ultimi sei mesi"),Ui.wide(this,8));
             LinearLayout chart=Ui.card(this);
             double[] values=new double[6];double max=1;
             for(int i=0;i<6;i++){values[i]=History.month(entries,now,i-5);max=Math.max(max,values[i]);}
@@ -56,7 +60,7 @@ public class HistoryActivity extends Activity {
                 row.addView(val,new LinearLayout.LayoutParams(Ui.dp(this,87),-2));
                 chart.addView(row,Ui.wide(this,8));
             }
-            c.addView(chart);
+            stats.addView(chart);
         }
         if(known<entries.size())c.addView(Ui.text(this,"I rifornimenti delle versioni precedenti non hanno una data: sono inclusi nel totale, non nelle statistiche mensili.",13,Ui.MUTED),Ui.wide(this,12));
         c.addView(Ui.label(this,"Rifornimenti registrati"),Ui.wide(this,8));

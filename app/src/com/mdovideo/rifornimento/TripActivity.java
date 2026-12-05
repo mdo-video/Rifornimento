@@ -19,7 +19,8 @@ public class TripActivity extends Activity {
     private TextView status;
     private LinearLayout results;
     private boolean round=true,full,automatic=true,busy;
-    private LinearLayout tripForm;
+    private LinearLayout tripForm,tripOptions;
+    private TextView optionsLabel,mapStatus;
     private Button editTrip;
     private TextView reserveLabel,routingLabel,routingAttribution,routingDetails;
     private int plannedReserve=15;
@@ -34,6 +35,7 @@ public class TripActivity extends Activity {
     private void refreshRoutingLabels(){
         boolean local=TripRouting.offline(this);
         if(routingLabel!=null)routingLabel.setText("Motore percorsi: "+(local?(TripRouting.embedded(this)?"BRouter integrato (beta)":"BRouter offline (app esterna)"):TripRouting.BASE.equals(TripRouting.endpoint(this))?"OSRM online (beta)":"OSRM dedicato")+" ▾");
+        if(mapStatus!=null)mapStatus.setText(TripRouting.embedded(this)?(EmbeddedRouting.maps(this).length>0?"Mappe offline · "+EmbeddedRouting.maps(this).length+" zone disponibili":"Scarica le mappe offline"):"Modalità percorsi alternativa attiva");
         if(routingAttribution!=null)routingAttribution.setText(TripRouting.attribution(this));
         if(routingDetails!=null)routingDetails.setText(local?(TripRouting.embedded(this)?"Motore integrato · "+EmbeddedRouting.maps(this).length+" mappe importate · nessuna quota routing":"BRouter locale · app esterna e mappe necessarie"):TripRouting.BASE.equals(TripRouting.endpoint(this))?"Beta pubblica: "+TripRouting.remaining(this)+"/60 richieste disponibili oggi":"Server OSRM dedicato configurato");
     }
@@ -73,24 +75,28 @@ public class TripActivity extends Activity {
         amount=new EditText(this);amount.setSingleLine(true);amount.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);amount.setText(Fuel.e2(Prefs.budget(this)));
         LinearLayout modes=Ui.row(this);
         roundButton=tripChip(round?"Andata e ritorno ▾":"Solo andata ▾",true);fullButton=tripChip(budgetLabel(),false);
-        modes.addView(roundButton,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=Ui.dp(this,8);modes.addView(fullButton,lp);tripForm.addView(modes,Ui.wide(this,14));
+        modes.addView(roundButton,new LinearLayout.LayoutParams(-1,-2));tripForm.addView(modes,Ui.wide(this,14));
         roundButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)Ui.choiceSheet(TripActivity.this,"Tipo di viaggio",null,new String[]{"Andata e ritorno","Solo andata"},new String[]{"Calcola anche il rientro alla partenza","Calcola una sola tappa; il rientro sarà un nuovo viaggio"},null,round?0:1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){round=n==0;roundButton.setText(round?"Andata e ritorno ▾":"Solo andata ▾");results.removeAllViews();status.setText("");}});}});
         fullButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)editBudget();}});
         int fuel=Prefs.fuel(this),level=Prefs.fillLevel(this),rangeKm=Prefs.rangeKm(this);
         String vehicle=Prefs.carModel(this).isEmpty()?"Veicolo non configurato":Prefs.carModel(this).replaceFirst("(?i)\\s+\\d+(?:MT|AT|DCT).*","");
         tripForm.addView(Ui.text(this,vehicle+" · "+Fuel.NAMES[fuel]+(level>=0?" · "+level+"%":"")+(rangeKm>=0?" · "+(Prefs.manualRange(this)>=0?"":"≈ ")+rangeKm+" km":""),13,Ui.MUTED),Ui.wide(this,14));
-        reserveLabel=Ui.text(this,"Riserva minima "+Prefs.tripReserve(this)+"% ▾",13,Ui.ACCENT);reserveLabel.setMinHeight(Ui.dp(this,44));reserveLabel.setGravity(Gravity.CENTER_VERTICAL);reserveLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)TripOptions.reserve(TripActivity.this,new Runnable(){public void run(){reserveLabel.setText("Riserva minima "+Prefs.tripReserve(TripActivity.this)+"% ▾");results.removeAllViews();status.setText("");}});}});tripForm.addView(reserveLabel);
-        routingLabel=Ui.text(this,"",13,Ui.ACCENT);routingLabel.setMinHeight(Ui.dp(this,44));routingLabel.setGravity(Gravity.CENTER_VERTICAL);routingLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)pickRouting();}});tripForm.addView(routingLabel);
-        calculate=Ui.button(this,"Calcola convenienza",Ui.FILLED);calculate.setTextSize(16);calculate.setMinimumHeight(Ui.dp(this,52));calculate.setMinHeight(Ui.dp(this,52));tripForm.addView(calculate,Ui.wide(this,16));
+        optionsLabel=Ui.text(this,"Opzioni viaggio ▾",14,Ui.ACCENT);optionsLabel.setMinHeight(Ui.dp(this,44));optionsLabel.setGravity(Gravity.CENTER_VERTICAL);tripForm.addView(optionsLabel);
+        tripOptions=Ui.column(this);tripOptions.setVisibility(View.GONE);tripForm.addView(tripOptions);tripOptions.addView(fullButton,Ui.wide(this,4));
+        optionsLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(busy)return;boolean open=tripOptions.getVisibility()!=View.VISIBLE;tripOptions.setVisibility(open?View.VISIBLE:View.GONE);optionsLabel.setText(open?"Opzioni viaggio ▴":"Opzioni viaggio ▾");}});
+        reserveLabel=Ui.text(this,"Riserva minima "+Prefs.tripReserve(this)+"% ▾",13,Ui.ACCENT);reserveLabel.setMinHeight(Ui.dp(this,44));reserveLabel.setGravity(Gravity.CENTER_VERTICAL);reserveLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)TripOptions.reserve(TripActivity.this,new Runnable(){public void run(){reserveLabel.setText("Riserva minima "+Prefs.tripReserve(TripActivity.this)+"% ▾");results.removeAllViews();status.setText("");}});}});tripOptions.addView(reserveLabel);
+        routingLabel=Ui.text(this,"",13,Ui.ACCENT);routingLabel.setMinHeight(Ui.dp(this,44));routingLabel.setGravity(Gravity.CENTER_VERTICAL);routingLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)pickRouting();}});tripOptions.addView(routingLabel);
+        calculate=Ui.button(this,"Pianifica viaggio",Ui.FILLED);calculate.setTextSize(16);calculate.setMinimumHeight(Ui.dp(this,52));calculate.setMinHeight(Ui.dp(this,52));tripForm.addView(calculate,Ui.wide(this,12));
+        mapStatus=Ui.text(this,"",12,Ui.MUTED);mapStatus.setGravity(Gravity.CENTER);mapStatus.setMinHeight(Ui.dp(this,44));mapStatus.setOnClickListener(new View.OnClickListener(){public void onClick(View v){if(!busy)openMaps();}});tripForm.addView(mapStatus);
         editTrip=Ui.button(this,"Modifica viaggio",Ui.TEXT_ONLY);editTrip.setVisibility(View.GONE);c.addView(editTrip);
         editTrip.setOnClickListener(new View.OnClickListener(){public void onClick(View w){tripForm.setVisibility(View.VISIBLE);editTrip.setVisibility(View.GONE);}});
         status=Ui.text(this,"",13,Ui.MUTED);c.addView(status,Ui.wide(this,12));
         results=Ui.column(this);c.addView(results,Ui.wide(this,4));
         final LinearLayout about=Ui.column(this);about.setVisibility(View.GONE);
-        TextView info=Ui.text(this,"Informazioni e fonti ▾",12,Ui.MUTED);info.setGravity(Gravity.CENTER_VERTICAL);info.setMinHeight(Ui.dp(this,48));info.setOnClickListener(new View.OnClickListener(){public void onClick(View w){about.setVisibility(about.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}});c.addView(info,Ui.wide(this,8));
+        TextView info=Ui.text(this,"Informazioni e impostazioni avanzate ▾",12,Ui.MUTED);info.setGravity(Gravity.CENTER_VERTICAL);info.setMinHeight(Ui.dp(this,48));info.setOnClickListener(new View.OnClickListener(){public void onClick(View w){about.setVisibility(about.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}});c.addView(info,Ui.wide(this,8));
         routingDetails=Ui.text(this,"",11,Ui.MUTED);about.addView(routingDetails);
         TextView mapsSetup=Ui.text(this,"Gestione mappe integrate",13,Ui.ACCENT);mapsSetup.setMinHeight(Ui.dp(this,44));mapsSetup.setGravity(Gravity.CENTER_VERTICAL);mapsSetup.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)openMaps();}});about.addView(mapsSetup);
-        TextView localSetup=Ui.text(this,"Apri BRouter / scarica mappe",13,Ui.ACCENT);localSetup.setMinHeight(Ui.dp(this,44));localSetup.setGravity(Gravity.CENTER_VERTICAL);localSetup.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)openBRouter();}});about.addView(localSetup);
+        TextView localSetup=Ui.text(this,"BRouter esterno (avanzate)",13,Ui.ACCENT);localSetup.setMinHeight(Ui.dp(this,44));localSetup.setGravity(Gravity.CENTER_VERTICAL);localSetup.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)openBRouter();}});about.addView(localSetup);
         TextView provider=Ui.text(this,"Configura server percorsi",13,Ui.ACCENT);provider.setMinHeight(Ui.dp(this,44));provider.setGravity(Gravity.CENTER_VERTICAL);provider.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)configureRouting();}});about.addView(provider);
         TextView fix=Ui.text(this,"Correggi la mappa",12,Ui.ACCENT);fix.setMinHeight(Ui.dp(this,44));fix.setGravity(Gravity.CENTER_VERTICAL);fix.setOnClickListener(new View.OnClickListener(){public void onClick(View w){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.openstreetmap.org/")));}catch(Exception ignored){}}});about.addView(fix);c.addView(about);
         // Attribution stays visible even when technical details are collapsed.
@@ -120,7 +126,7 @@ public class TripActivity extends Activity {
             Ui.askNumber(TripActivity.this,"Budget",null,"Euro",amount.getText().toString(),500,new Ui.NumberCallback(){public void onNumber(double value){if(!Double.isFinite(value))return;full=false;automatic=false;amount.setText(Fuel.e2(value));fullButton.setText(budgetLabel());results.removeAllViews();status.setText("");}});
         }});
     }
-    private void setBusy(boolean b){busy=b;calculate.setText(b?"Annulla calcolo":"Calcola convenienza");origin.setEnabled(!b);destination.setEnabled(!b);amount.setEnabled(!b);roundButton.setEnabled(!b);fullButton.setEnabled(!b);reserveLabel.setEnabled(!b);}
+    private void setBusy(boolean b){busy=b;calculate.setText(b?"Annulla calcolo":"Pianifica viaggio");origin.setEnabled(!b);destination.setEnabled(!b);amount.setEnabled(!b);roundButton.setEnabled(!b);fullButton.setEnabled(!b);reserveLabel.setEnabled(!b);}
     private void cancel(){generation++;if(worker!=null)worker.interrupt();stopLocation();setBusy(false);status.setText("Calcolo annullato.");}
     private void fail(int token,String message){if(token!=generation||isDestroyed())return;stopLocation();setBusy(false);status.setText(message);}
     private void begin(){
@@ -129,6 +135,7 @@ public class TripActivity extends Activity {
         double budget=0;try{budget=Double.parseDouble(amount.getText().toString().trim().replace(',','.'));}catch(Exception ignored){}
         if(!full&&!automatic&&!(budget>0&&budget<=500)){amount.setError("Importo non valido");return;}
         if((full||automatic)&&(Prefs.tankCapacity(this)<=0||Prefs.fillLevel(this)<0)){status.setText("Imposta capacità e livello del serbatoio dalla Home.");return;}
+        if(TripRouting.embedded(this)&&EmbeddedRouting.maps(this).length==0){status.setText("Scarica le mappe per pianificare il viaggio.");openMaps();return;}
         if(!TripRouting.offline(this)&&!config().getBoolean("routing_beta_consent",false)){
             Ui.choiceSheet(this,"Calcolo del viaggio","Per calcolare il percorso, gli indirizzi vengono cercati tramite il servizio Android e le coordinate vengono inviate a OSRM / FOSSGIS. Il servizio pubblico può registrare le richieste. Nessun account o chiave.",
                 new String[]{"Continua","Non ora"},null,new int[]{R.drawable.i_route,0},-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(n==0){config().edit().putBoolean("routing_beta_consent",true).apply();begin();}}});return;
@@ -259,8 +266,8 @@ public class TripActivity extends Activity {
         final boolean round=back!=null;status.setText(Fuel.n1(plan.km)+" km · "+(Math.round(plan.minutes)/60)+" h "+Math.round(plan.minutes)%60+" min stimati");results.removeAllViews();collapseForm();
         FuelWidgets.saveTrip(this,origin.getText().toString(),destination.getText().toString(),b.label,plan.km,round);
         results.addView(Ui.text(this,a.label+" – "+b.label+(round?" · A/R":""),13,Ui.MUTED),Ui.wide(this,4));
-        LinearLayout summary=Ui.card(this);summary.addView(Ui.text(this,plan.purchases.size()+" "+(plan.purchases.size()==1?"sosta prevista":"soste previste"),20,Ui.TEXT));
-        summary.addView(Ui.text(this,Fuel.e2(plan.pump)+" € · spesa totale alla pompa",19,Ui.ACCENT),Ui.wide(this,6));
+        LinearLayout summary=Ui.card(this);summary.addView(Ui.text(this,Fuel.e2(plan.pump)+" €",28,Ui.ACCENT));
+        summary.addView(Ui.text(this,"Rifornimenti previsti · "+plan.purchases.size()+" "+(plan.purchases.size()==1?"sosta":"soste"),14,Ui.TEXT),Ui.wide(this,4));
         if(!fill&&!auto&&plan.pump>euros+.005)summary.addView(Ui.text(this,"Budget insufficiente: "+Fuel.e2(plan.pump-euros)+" € in più rispetto ai "+Fuel.e2(euros)+" € previsti.",14,Ui.DANGER),Ui.wide(this,6));
         else if(!fill&&!auto)summary.addView(Ui.text(this,"Piano entro il budget. Acquista solo quanto necessario; non occorre spendere tutto.",13,Ui.MUTED),Ui.wide(this,6));
         if(!plan.fresh)summary.addView(Ui.text(this,"Alcuni prezzi sono da verificare. Piano indicativo, non raccomandazione definitiva.",13,Ui.DANGER),Ui.wide(this,6));
@@ -269,8 +276,11 @@ public class TripActivity extends Activity {
         int n=0;for(TripMulti.Purchase p:plan.purchases){
             LinearLayout card=Ui.card(this);card.addView(Ui.text(this,"Sosta "+(++n)+" · "+(p.stop.leg==0?"Andata":"Ritorno")+" · dopo "+Fuel.n1(p.km)+" km",13,Ui.ACCENT));
             card.addView(Ui.text(this,p.stop.station.title,18,Ui.TEXT),Ui.wide(this,4));card.addView(Ui.text(this,p.stop.station.address,12,Ui.MUTED));
-            card.addView(Ui.text(this,Fuel.n1(p.quantity)+unit+" · "+Fuel.e2(p.cost)+" € · "+Fuel.p3(p.stop.price)+" "+Fuel.UNITS[fuel]+" · "+Fuel.NAMES[fuel],15,Ui.TEXT),Ui.wide(this,6));
-            card.addView(Ui.text(this,"Prima "+Fuel.n1(p.before)+unit+" · dopo "+Fuel.n1(p.after)+unit+(!p.stop.fresh?" · prezzo da verificare":""),12,Ui.MUTED),Ui.wide(this,4));results.addView(card,Ui.wide(this,6));
+            card.addView(Ui.text(this,Fuel.e2(p.cost)+" € · "+Fuel.n1(p.quantity)+unit,18,Ui.TEXT),Ui.wide(this,6));
+            card.addView(Ui.text(this,Fuel.p3(p.stop.price)+" "+Fuel.UNITS[fuel]+" · "+Fuel.NAMES[fuel],12,Ui.MUTED),Ui.wide(this,3));
+            if(!p.stop.fresh)card.addView(Ui.text(this,"Prezzo da verificare",12,Ui.DANGER),Ui.wide(this,4));
+            final TextView fuelDetail=Ui.text(this,"Prima "+Fuel.n1(p.before)+unit+" · dopo "+Fuel.n1(p.after)+unit,12,Ui.MUTED);fuelDetail.setVisibility(View.GONE);
+            final Button more=Ui.button(this,"Dettagli sosta",Ui.TEXT_ONLY);more.setOnClickListener(new View.OnClickListener(){public void onClick(View w){boolean show=fuelDetail.getVisibility()!=View.VISIBLE;fuelDetail.setVisibility(show?View.VISIBLE:View.GONE);more.setText(show?"Nascondi dettagli":"Dettagli sosta");}});card.addView(more);card.addView(fuelDetail);results.addView(card,Ui.wide(this,6));
         }
         results.addView(balance(plan.initial,Double.NaN,plan.arrival,plan.range,cap,fuel),Ui.wide(this,6));
         addAci(out.km+(back==null?0:back.km));
@@ -352,12 +362,11 @@ public class TripActivity extends Activity {
         card.removeAllViews();
         double rate=TripOptions.rate(this);
         card.addView(Ui.text(this,"Rimborso chilometrico ACI",15,Ui.TEXT));
-        card.addView(Ui.text(this,Prefs.carModel(this),12,Ui.MUTED));
         if(rate>0){
             card.addView(Ui.text(this,Fuel.e2(km*rate)+" €",22,Ui.ACCENT),Ui.wide(this,4));
             card.addView(Ui.text(this,Fuel.n1(km)+" km × "+TripOptions.format(rate)+" €/km · "+TripOptions.source(this),12,Ui.MUTED),Ui.wide(this,4));
         }else card.addView(Ui.text(this,"Tariffa da configurare per questo veicolo",13,Ui.MUTED),Ui.wide(this,4));
-        card.addView(Ui.text(this,"Stima sul percorso base; esclusi pedaggi e parcheggi. Conferma tariffa e km effettivi.",11,Ui.MUTED),Ui.wide(this,4));
+        card.addView(Ui.text(this,"Stima sul percorso base, esclusi pedaggi e parcheggi. Verifica tariffa e km effettivi.",11,Ui.MUTED),Ui.wide(this,4));
         Button button=Ui.button(this,rate>0?"Verifica tariffa":"Trova tariffa ACI",Ui.TEXT_ONLY);button.setOnClickListener(new View.OnClickListener(){public void onClick(View w){TripOptions.aci(TripActivity.this,new Runnable(){public void run(){renderAci(card,km);}});}});card.addView(button);
     }
     private void collapseForm(){tripForm.setVisibility(View.GONE);editTrip.setVisibility(View.VISIBLE);((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(destination.getWindowToken(),0);}

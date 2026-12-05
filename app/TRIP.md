@@ -27,3 +27,6 @@ Pin upstream 1.7.10 commit 4d2639af77ea5ed9c30d3e400764eb6f9e8522da; compile fiv
 
 ## 1.65 — integrated map downloads
 User-initiated Italy tile groups or single 5x5-degree segments, one sequential HTTPS transfer at a time, explicit confirmation, no background fetch or auto retry. Beta source https://brouter.de/brouter/segments4/ as documented upstream; maintainer explicitly limits third-party use to testing without service guarantees (https://github.com/abrensch/brouter/issues/1002). No commercial deployment on community infrastructure. File-size and free-space bounds, temp file then upstream lookup version and internal checksum verification before atomic replacement, map-cache generation changed on writes/deletions. Existing imports remain available. Full file refresh, no differential updates or background transfers. Device and network tests pending.
+
+## 1.66
+Progressive disclosure across the app. Integrated engine is the default for new preferences only; explicit previous selections remain unchanged. No maps opens map manager; no automatic geographic tile detection yet. Trip budget/reserve/engine under options, warnings and source attribution retained. No route algorithm changes.

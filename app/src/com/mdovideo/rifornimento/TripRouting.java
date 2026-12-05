@@ -27,8 +27,8 @@ final class TripRouting {
     private final String base;
     private final boolean offline,embedded;
     TripRouting(Context c){context=c.getApplicationContext();base=endpoint(c);offline=offline(c);embedded=embedded(c);}
-    static boolean embedded(Context c){return offline(c)&&c.getSharedPreferences("trip_private",Context.MODE_PRIVATE).getBoolean("routing_embedded",false);}
-    static boolean offline(Context c){return c.getSharedPreferences("trip_private",Context.MODE_PRIVATE).getBoolean("routing_brouter",false);}
+    static boolean embedded(Context c){return offline(c)&&c.getSharedPreferences("trip_private",Context.MODE_PRIVATE).getBoolean("routing_embedded",true);}
+    static boolean offline(Context c){return c.getSharedPreferences("trip_private",Context.MODE_PRIVATE).getBoolean("routing_brouter",true);}
     static String attribution(Context c){return embedded(c)?"Percorsi: BRouter integrato · © OpenStreetMap contributors":offline(c)?"Percorsi: BRouter offline · © OpenStreetMap contributors":BASE.equals(endpoint(c))?"Percorsi: "+CREDIT:"Percorsi: OSRM dedicato · © OpenStreetMap contributors";}
     static String endpoint(Context c){String saved=c.getSharedPreferences("trip_private",Context.MODE_PRIVATE).getString("routing_endpoint","");try{return saved.isEmpty()?BASE:validateEndpoint(saved);}catch(Exception e){return BASE;}}
     static String validateEndpoint(String value)throws Exception{
@@ -59,7 +59,7 @@ final class TripRouting {
         try{
             c.setConnectTimeout(12000);c.setReadTimeout(18000);c.setInstanceFollowRedirects(false);c.setUseCaches(false);
             c.setRequestProperty("Accept","application/json");
-            c.setRequestProperty("User-Agent","Rifornimento/1.65 (+https://github.com/mdo-video/Rifornimento)");
+            c.setRequestProperty("User-Agent","Rifornimento/1.66 (+https://github.com/mdo-video/Rifornimento)");
             int code=c.getResponseCode();
             if(code==429||code==403){backoff();throw new IOException("Limite richieste del servizio raggiunto. Riprova più tardi.");}
             if(code!=200&&code!=400)throw new IOException("Servizio percorso non disponibile (HTTP "+code+").");
