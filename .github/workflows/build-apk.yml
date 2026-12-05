@@ -141,8 +141,15 @@ jobs:
           # Do not publish a data-only update with lower per-fuel counts.
           if gh release view catalog-2026 >/dev/null 2>&1; then
             mkdir "$TMP/previous"
-            gh release download catalog-2026 --pattern catalogs.zip --dir "$TMP/previous"
-            python3 app/tools/check_catalog_update.py "$TMP" "$TMP/previous/catalogs.zip"
+            if gh release download catalog-2026 --pattern catalogs.zip --dir "$TMP/previous"; then
+              if ! python3 app/tools/check_catalog_update.py "$TMP" "$TMP/previous/catalogs.zip"; then
+                echo "Cataloghi precedenti conservati: verifica copertura non superata"
+                exit 0
+              fi
+            else
+              echo "Pacchetto precedente non recuperabile: non sovrascrivo la release dati"
+              exit 0
+            fi
           else
             python3 app/tools/check_catalog_update.py "$TMP"
             gh release create catalog-2026 --target "$GITHUB_SHA" --prerelease --latest=false --title "Cataloghi Rifornimento 2026 (beta)" --notes "Dati tecnici ODbL con attribuzione inclusa; ACI tabelle annuali convenzionali 2026. Copertura parziale. Non è il servizio ACI dei rimborsi settimanali."

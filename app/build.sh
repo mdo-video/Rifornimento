@@ -24,8 +24,7 @@ for module in "${modules[@]}"; do find "$BROUTER_SOURCE/$module/src/main/java" -
 javac -nowarn -encoding UTF-8 --release 11 -d build/classes @build/brouter-sources.txt
 aapt package -f -m -J build/gen -M AndroidManifest.xml -S res -A assets -I "$JAR" \
   --min-sdk-version 26 --target-sdk-version 34 -F build/unsigned.apk
-# Niente lambda nel codice: dalvik-exchange non le converte.
-if grep -REn --include="*.java" -- "->|::" src; then echo "Lambda o method reference non supportata"; exit 1; fi
+# Java 8 lambdas are supported by D8 desugaring (min API 26).
 javac -nowarn -encoding UTF-8 --release 8 -classpath "$JAR:build/classes" -d build/classes src/com/mdovideo/rifornimento/*.java build/gen/com/mdovideo/rifornimento/R.java
 # D8 supports upstream Java 11 bytecode and language desugaring.
 D8=${D8:-$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -type f -name d8 | sort -V | tail -1)}
