@@ -18,25 +18,26 @@ final class Prefs {
         return c.getSharedPreferences("rifornimento", Context.MODE_PRIVATE);
     }
 
+    static SharedPreferences vp(Context c){return Garage.current(c);}
     static boolean livePrices(Context c){return sp(c).getBoolean("live_prices",false);}
     static boolean liveChoiceMade(Context c){return sp(c).contains("live_prices");}
     static void setLivePrices(Context c,boolean enabled){sp(c).edit().putBoolean("live_prices",enabled).apply();if(!enabled)LivePrices.clear(c.getFilesDir());}
 
     static int fuel(Context c) {
-        return Math.max(0,Math.min(3,sp(c).getInt("fuel", 0)));
+        return Math.max(0,Math.min(3,vp(c).getInt("fuel", 0)));
     }
 
     static void setFuel(Context c, int v) {
-        sp(c).edit().putInt("fuel", Math.max(0,Math.min(3,v))).apply();
+        vp(c).edit().putInt("fuel", Math.max(0,Math.min(3,v))).apply();
     }
 
     static int mode(Context c) {
-        int value=sp(c).getInt("comparison_mode",Fuel.AUTO);
+        int value=vp(c).getInt("comparison_mode",Fuel.AUTO);
         return value>=0&&value<=Fuel.AUTO?value:Fuel.AUTO;
     }
 
     static void setMode(Context c, int v) {
-        sp(c).edit().putInt("comparison_mode",Math.max(0,Math.min(Fuel.AUTO,v))).apply();
+        vp(c).edit().putInt("comparison_mode",Math.max(0,Math.min(Fuel.AUTO,v))).apply();
     }
 
     static boolean setupDone(Context c) {
@@ -49,59 +50,64 @@ final class Prefs {
 
     /** Spesa media per un pieno, in euro, scritta a mano. */
     static double manualEuros(Context c) {
-        return sp(c).getFloat("euros", 40f);
+        return vp(c).getFloat("euros", 40f);
     }
 
     static void setManualEuros(Context c, double v) {
-        sp(c).edit().putFloat("euros", (float) v).apply();
+        vp(c).edit().putFloat("euros", (float) v).apply();
     }
 
-    static boolean saveVehicle(Context c,String name,String details,int fuel,double consumption,String source) {
+    static boolean saveVehicle(Context c,String name,String details,int fuel,double consumption,String source){return saveVehicle(c,name,details,fuel,consumption,source,false);}
+    static boolean saveVehicle(Context c,String name,String details,int fuel,double consumption,String source,boolean add) {
         if(name==null||name.trim().isEmpty()||fuel<0||fuel>3||!(consumption>0&&consumption<=50))return false;
-        return sp(c).edit().putString("car",name.trim()).putString("carDetails",details).putInt("fuel",fuel).putFloat("cons",(float)consumption).putString("carSource",source).commit();
+        if(add&&!carModel(c).isEmpty())return Garage.create(c,name,details,fuel,consumption,source);
+        return vp(c).edit().putString("car",name.trim()).putString("carDetails",details).putInt("fuel",fuel).putFloat("cons",(float)consumption).putString("carSource",source).commit();
     }
     static int tripReserve(Context c){return TripLogic.reservePercent(sp(c).getInt("trip_reserve",15));}
     static void setTripReserve(Context c,int n){sp(c).edit().putInt("trip_reserve",TripLogic.reservePercent(n)).apply();}
-    static double aciRate(Context c){return sp(c).getFloat("aci_rate:"+tankKey(c),0);}
-    static int aciYear(Context c){return sp(c).getInt("aci_year:"+tankKey(c),0);}
-    static void setAciRate(Context c,double rate){sp(c).edit().putFloat("aci_rate:"+tankKey(c),(float)rate).putInt("aci_year:"+tankKey(c),java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)).apply();}
+    static double aciRate(Context c){return vp(c).getFloat("aci_rate:"+tankKey(c),0);}
+    static double aciReference(Context c){return vp(c).getFloat("aci_ref:"+tankKey(c),0);}
+    static String aciReferenceName(Context c){return vp(c).getString("aci_ref_name:"+tankKey(c),"");}
+    static void setAciReference(Context c,double rate,String name){vp(c).edit().putFloat("aci_ref:"+tankKey(c),(float)rate).putString("aci_ref_name:"+tankKey(c),name).apply();}
+    static int aciYear(Context c){return vp(c).getInt("aci_year:"+tankKey(c),0);}
+    static void setAciRate(Context c,double rate){vp(c).edit().putFloat("aci_rate:"+tankKey(c),(float)rate).putInt("aci_year:"+tankKey(c),java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)).apply();}
     private static String tankKey(Context c){return "tank:"+carModel(c)+":"+carDetails(c)+":"+fuel(c);}
-    static double tankCapacity(Context c){return sp(c).getFloat(tankKey(c),0);}
-    static void setTankCapacity(Context c,double n){sp(c).edit().putFloat(tankKey(c),(float)n).apply();}
+    static double tankCapacity(Context c){return vp(c).getFloat(tankKey(c),0);}
+    static void setTankCapacity(Context c,double n){vp(c).edit().putFloat(tankKey(c),(float)n).apply();}
     static String fillKey(Context c){return "fill:"+tankKey(c);}
-    static int fillLevel(Context c){return sp(c).getInt(fillKey(c),-1);}
-    static void setFillLevel(Context c,int level){sp(c).edit().putInt(fillKey(c),level).remove("range:"+tankKey(c)).apply();FuelWidgets.redraw(c);}
-    static int manualRange(Context c){return sp(c).getInt("range:"+tankKey(c),-1);}
-    static void setManualRange(Context c,int km){if(km<0)sp(c).edit().remove("range:"+tankKey(c)).apply();else sp(c).edit().putInt("range:"+tankKey(c),km).apply();}
+    static int fillLevel(Context c){return vp(c).getInt(fillKey(c),-1);}
+    static void setFillLevel(Context c,int level){vp(c).edit().putInt(fillKey(c),level).remove("range:"+tankKey(c)).apply();FuelWidgets.redraw(c);}
+    static int manualRange(Context c){return vp(c).getInt("range:"+tankKey(c),-1);}
+    static void setManualRange(Context c,int km){if(km<0)vp(c).edit().remove("range:"+tankKey(c)).apply();else vp(c).edit().putInt("range:"+tankKey(c),km).apply();}
     static int rangeKm(Context c){int manual=manualRange(c);return manual>=0?manual:Fuel.rangeKm(tankCapacity(c),fillLevel(c),consumption(c));}
     static String carModel(Context c) {
-        return sp(c).getString("car", "");
+        return vp(c).getString("car", "");
     }
 
     static void setCarModel(Context c, String v) {
-        sp(c).edit().putString("car", v).apply();
+        vp(c).edit().putString("car", v).apply();
     }
 
-    static int carColor(Context c) { return sp(c).getInt("color:"+carModel(c),0); }
-    static void setCarColor(Context c,int n) { sp(c).edit().putInt("color:"+carModel(c),n).apply(); }
-    static String carDetails(Context c) { return sp(c).getString("carDetails", ""); }
-    static void setCarDetails(Context c, String v) { sp(c).edit().putString("carDetails", v).apply(); }
-    static String carSource(Context c) { return sp(c).getString("carSource", "Manuale"); }
-    static void setCarSource(Context c, String v) { sp(c).edit().putString("carSource", v).apply(); }
+    static int carColor(Context c) { return vp(c).getInt("color:"+carModel(c),0); }
+    static void setCarColor(Context c,int n) { vp(c).edit().putInt("color:"+carModel(c),n).apply(); }
+    static String carDetails(Context c) { return vp(c).getString("carDetails", ""); }
+    static void setCarDetails(Context c, String v) { vp(c).edit().putString("carDetails", v).apply(); }
+    static String carSource(Context c) { return vp(c).getString("carSource", "Manuale"); }
+    static void setCarSource(Context c, String v) { vp(c).edit().putString("carSource", v).apply(); }
     static boolean auto(Context c) {
-        return sp(c).getBoolean("auto", true);
+        return vp(c).getBoolean("auto", true);
     }
 
     static void setAuto(Context c, boolean v) {
-        sp(c).edit().putBoolean("auto", v).apply();
+        vp(c).edit().putBoolean("auto", v).apply();
     }
 
     static double consumption(Context c) {
-        return sp(c).getFloat("cons", 5.5f);
+        return vp(c).getFloat("cons", 5.5f);
     }
 
     static void setConsumption(Context c, double v) {
-        sp(c).edit().putFloat("cons", (float) v).apply();
+        vp(c).edit().putFloat("cons", (float) v).apply();
     }
 
     static boolean dynamicSaving(Context c){
@@ -133,7 +139,7 @@ final class Prefs {
 
     static List<Double> log(Context c) {
         List<Double> out = new ArrayList<Double>();
-        String s = sp(c).getString("elog", "");
+        String s = vp(c).getString("elog", "");
         if (s.length() == 0) return out;
         for (String part : s.split(",")) {
             try {
@@ -146,7 +152,7 @@ final class Prefs {
     }
 
     static synchronized List<History.Entry> history(Context c) {
-        SharedPreferences store=sp(c);
+        SharedPreferences store=vp(c);
         if(store.contains("history_v1"))return History.decode(store.getString("history_v1",""));
         List<History.Entry> entries=History.migrate(log(c));
         store.edit().putString("history_v1",History.encode(entries)).apply();
@@ -159,11 +165,11 @@ final class Prefs {
         entries.add(new History.Entry(System.currentTimeMillis(),euros,fuel(c)));
         List<Double> l=log(c);l.add(euros);
         while(l.size()>KEEP)l.remove(0);
-        sp(c).edit().putString("elog",encodeLog(l)).putString("history_v1",History.encode(entries)).apply();FuelWidgets.redraw(c);
+        vp(c).edit().putString("elog",encodeLog(l)).putString("history_v1",History.encode(entries)).apply();FuelWidgets.redraw(c);
     }
 
     static synchronized void clearLog(Context c) {
-        sp(c).edit().remove("elog").putString("history_v1","").apply();FuelWidgets.redraw(c);
+        vp(c).edit().remove("elog").putString("history_v1","").apply();FuelWidgets.redraw(c);
     }
 
     private static String encodeLog(List<Double> l) {

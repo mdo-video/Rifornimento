@@ -16,7 +16,7 @@ import android.widget.Toast;
 public class SettingsActivity extends Activity {
 
     static final String EXTRA_VEHICLE = "open_vehicle";
-    private boolean quickVehicle;
+    private boolean quickVehicle,addingVehicle;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -25,10 +25,11 @@ public class SettingsActivity extends Activity {
         super.onCreate(state);
         quickVehicle = getIntent().getBooleanExtra(EXTRA_VEHICLE, false);
         build();
-        if (quickVehicle) vehicle();
+        if (quickVehicle) garage();
     }
 
     private void vehicleSaved() {
+        addingVehicle=false;FuelWidgets.redraw(this);
         if (quickVehicle) finish();
         else build();
     }
@@ -91,9 +92,9 @@ public class SettingsActivity extends Activity {
         col.addView(Ui.settingRow(this,R.drawable.i_euro,"Tariffa rimborso ACI",TripOptions.rate(this)>0?TripOptions.format(TripOptions.rate(this))+" €/km · "+TripOptions.source(this):"Da configurare per il veicolo",0,null,new View.OnClickListener(){public void onClick(View v){TripOptions.aci(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
         // ---- Auto ----
         Ui.section(col, "Auto");
-        col.addView(Ui.settingRow(this, R.drawable.i_car, "Profilo veicolo",
-                Prefs.carModel(this).isEmpty() ? "Inserisci marca, modello, cilindrata e anno" : Prefs.carModel(this) + " · " + Prefs.carDetails(this), 0, null,
-                new View.OnClickListener() { public void onClick(View v) { vehicle(); } }), Ui.wide(this, 4));
+        col.addView(Ui.settingRow(this, R.drawable.i_car, "Garage",
+                Prefs.carModel(this).isEmpty() ? "Inserisci marca, modello, cilindrata e anno" : Prefs.carModel(this) + " · "+Garage.ids(this).size()+"/"+Garage.slots(this)+" auto", 0, null,
+                new View.OnClickListener() { public void onClick(View v) { garage(); } }), Ui.wide(this, 4));
         col.addView(Ui.settingRow(this, R.drawable.i_car, "Consumo",
                 Fuel.n1(Prefs.consumption(this)) + (Prefs.fuel(this) == 3 ? " kg/100 km · " : " L/100 km · ") + Prefs.carSource(this), 0, null,
                 new View.OnClickListener() {
@@ -148,6 +149,37 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    private void garage(){
+        addingVehicle=false;
+        if(Prefs.carModel(this).isEmpty()){vehicle();return;}
+        final java.util.List<String> ids=Garage.ids(this);final int size=ids.size(),slots=Garage.slots(this);
+        java.util.List<String> labels=new java.util.ArrayList<String>(),details=new java.util.ArrayList<String>();
+        for(String id:ids){labels.add(Garage.title(this,id));details.add(Garage.detail(this,id));}
+        labels.add("Aggiungi automobile");details.add(size<slots?"Posti liberi: "+(slots-size):slots<Garage.MAX_SLOTS?"Amplia il garage per aggiungere altre auto":"Limite di 20 auto raggiunto");
+        labels.add("Modifica auto attiva");details.add("Correggi il profilo esistente");
+        labels.add("Amplia garage");details.add(slots+" posti disponibili · massimo 20");
+        if(size>1){labels.add("Rimuovi auto");details.add("Rimuovi un veicolo dall'elenco");}
+        Ui.choiceSheet(this,"Garage",size+" auto · "+slots+" posti",labels.toArray(new String[labels.size()]),details.toArray(new String[details.size()]),null,ids.indexOf(Garage.active(this)),new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
+            if(n<size){Garage.select(SettingsActivity.this,ids.get(n));vehicleSaved();}
+            else if(n==size){if(size<slots){addingVehicle=true;vehicle();}else if(slots<Garage.MAX_SLOTS)expandGarage(true);else Toast.makeText(SettingsActivity.this,"Garage completo",Toast.LENGTH_SHORT).show();}
+            else if(n==size+1){addingVehicle=false;vehicle();}
+            else if(n==size+2)expandGarage(false);
+            else removeVehicle(ids);
+        }});
+    }
+    private void expandGarage(final boolean add){
+        final int current=Garage.slots(this);java.util.List<Integer> choices=new java.util.ArrayList<Integer>();for(int n:new int[]{5,10,15,20})if(n>current)choices.add(n);
+        if(choices.isEmpty()){Toast.makeText(this,"Garage già al massimo",Toast.LENGTH_SHORT).show();return;}
+        final Integer[] values=choices.toArray(new Integer[choices.size()]);String[] names=new String[values.length];for(int i=0;i<values.length;i++)names[i]=values[i]+" posti";
+        Ui.choiceSheet(this,"Amplia garage","Fino a 20 auto, senza costi.",names,null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(Garage.expand(SettingsActivity.this,values[n])){if(add){addingVehicle=true;vehicle();}else{build();garage();}}}});
+    }
+    private void removeVehicle(final java.util.List<String> ids){
+        String[] names=new String[ids.size()];for(int i=0;i<names.length;i++)names[i]=Garage.title(this,ids.get(i));
+        Ui.choiceSheet(this,"Rimuovi automobile","Il veicolo e il suo storico non saranno più visibili nel garage.",names,null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,final int n){
+            Ui.choiceSheet(SettingsActivity.this,"Rimuovere "+namesFor(ids.get(n))+"?","L'operazione non è reversibile dall'app.",new String[]{"Rimuovi","Annulla"},null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int choice){if(choice==0){Garage.remove(SettingsActivity.this,ids.get(n));build();garage();}}});
+        }});
+    }
+    private String namesFor(String id){return Garage.title(this,id);}
     private void vehicle() {
         final LinearLayout form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(Ui.dp(this,24),Ui.dp(this,12),Ui.dp(this,24),Ui.dp(this,8));
         final android.widget.EditText query=new android.widget.EditText(this); query.setHint("Es. Fiat Panda 2014"); query.setSingleLine(true); query.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12)); form.addView(Ui.field(this,"Marca, modello e anno",query,null),Ui.wide(this,0));
@@ -189,7 +221,7 @@ public class SettingsActivity extends Activity {
         final android.widget.EditText cons=new android.widget.EditText(this);
         cons.setInputType(8194); cons.setHint("Es. 6,0");
         final boolean hasCatalog=car.consumption>0;
-        final double initial=hasCatalog?car.consumption:Prefs.consumption(this);
+        final double initial=hasCatalog?car.consumption:addingVehicle?0:Prefs.consumption(this);
         if(initial>0 && (hasCatalog || f==Prefs.fuel(this))) cons.setText(Fuel.n1(initial));
         final android.widget.TextView note=Ui.text(this,hasCatalog?"Consumo misto da catalogo. Puoi correggerlo.":"Consumo non presente nel catalogo. Verifica il valore prima di salvare.",14,Ui.MUTED);
         form.addView(note,Ui.wide(this,16));
@@ -197,7 +229,7 @@ public class SettingsActivity extends Activity {
         final String tankDetails=car.cc+" / "+car.year+" · "+car.power+" CV";
         final android.widget.EditText tank=new android.widget.EditText(this);
         tank.setInputType(8194);tank.setHint("Facoltativo");
-        final double existing=Prefs.carModel(this).equals(car.name)&&Prefs.carDetails(this).equals(tankDetails)&&Prefs.fuel(this)==f?Prefs.tankCapacity(this):0;
+        final double existing=!addingVehicle&&Prefs.carModel(this).equals(car.name)&&Prefs.carDetails(this).equals(tankDetails)&&Prefs.fuel(this)==f?Prefs.tankCapacity(this):0;
         final double suggested=existing>0?existing:TankCatalog.lookup(this,car.name,tankDetails,f);
         if(suggested>0)tank.setText(Fuel.n1(suggested));
         form.addView(Ui.field(this,f==3?"Capacità serbatoio (kg)":"Capacità serbatoio (L)",tank,null),Ui.wide(this,12));
@@ -205,7 +237,7 @@ public class SettingsActivity extends Activity {
         final android.widget.ScrollView scroll=new android.widget.ScrollView(this); scroll.addView(form);
         final AlertDialog dialog=new AlertDialog.Builder(this).setTitle(car.name).setView(scroll).setNegativeButton("Annulla",null).setPositiveButton("Salva",null).create();
         form.setFocusableInTouchMode(true); form.requestFocus();
-        dialog.setOnShowListener(new DialogInterface.OnShowListener(){public void onShow(DialogInterface d){dialog.getButton(-1).setOnClickListener(new View.OnClickListener(){public void onClick(View v){double value;try{value=Double.parseDouble(cons.getText().toString().replace(',','.'));}catch(Exception e){value=0;}if(!(value>0&&value<=50)){cons.setError("Inserisci un consumo valido");return;} double capacity=0;String rawTank=tank.getText().toString().trim();if(!rawTank.isEmpty()){try{capacity=Double.parseDouble(rawTank.replace(',','.'));}catch(Exception e){capacity=0;}if(!(capacity>0&&capacity<=250)){tank.setError("Inserisci una capacità valida");return;}} if(!Prefs.saveVehicle(SettingsActivity.this,car.name,tankDetails,f,value,hasCatalog && Math.abs(value-car.consumption)<0.051?"Catalogo · consumo misto":"Manuale · veicolo da catalogo offline")){cons.setError("Salvataggio non riuscito");return;}if(capacity>0)Prefs.setTankCapacity(SettingsActivity.this,capacity);dialog.dismiss();vehicleSaved();}});}});dialog.show();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener(){public void onShow(DialogInterface d){dialog.getButton(-1).setOnClickListener(new View.OnClickListener(){public void onClick(View v){double value;try{value=Double.parseDouble(cons.getText().toString().replace(',','.'));}catch(Exception e){value=0;}if(!(value>0&&value<=50)){cons.setError("Inserisci un consumo valido");return;} double capacity=0;String rawTank=tank.getText().toString().trim();if(!rawTank.isEmpty()){try{capacity=Double.parseDouble(rawTank.replace(',','.'));}catch(Exception e){capacity=0;}if(!(capacity>0&&capacity<=250)){tank.setError("Inserisci una capacità valida");return;}} if(!Prefs.saveVehicle(SettingsActivity.this,car.name,tankDetails,f,value,hasCatalog && Math.abs(value-car.consumption)<0.051?"Catalogo · consumo misto":"Manuale · veicolo da catalogo offline",addingVehicle)){cons.setError("Salvataggio non riuscito");return;}if(capacity>0)Prefs.setTankCapacity(SettingsActivity.this,capacity);dialog.dismiss();vehicleSaved();}});}});dialog.show();
     }
 
     private void vehicleManual() {
@@ -213,16 +245,16 @@ public class SettingsActivity extends Activity {
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(Ui.dp(this,20),0,Ui.dp(this,20),0);
         final android.widget.EditText model = new android.widget.EditText(this);
-        model.setHint("Marca e modello (es. Fiat Panda)"); model.setText(Prefs.carModel(this)); form.addView(model);
+        model.setHint("Marca e modello (es. Fiat Panda)"); model.setText(addingVehicle?"":Prefs.carModel(this)); form.addView(model);
         final android.widget.EditText cc = new android.widget.EditText(this);
         cc.setHint("Cilindrata in cm³"); cc.setInputType(2); form.addView(cc);
         final android.widget.EditText year = new android.widget.EditText(this);
         year.setHint("Anno"); year.setInputType(2); form.addView(year);
         String[] old = Prefs.carDetails(this).split(" / ");
-        if (old.length == 2) { cc.setText(old[0]); year.setText(old[1]); }
+        if (!addingVehicle&&old.length == 2) { cc.setText(old[0]); year.setText(old[1]); }
         final android.widget.Spinner fuel = new android.widget.Spinner(this);
         fuel.setAdapter(new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, Fuel.NAMES));
-        fuel.setSelection(Prefs.fuel(this)); form.addView(fuel);
+        fuel.setSelection(addingVehicle?0:Prefs.fuel(this)); form.addView(fuel);
         final AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Profilo veicolo").setView(form)
             .setNegativeButton("Annulla", null).setPositiveButton("Stima consumo", null).create();
         dialog.setOnShowListener(new DialogInterface.OnShowListener() { public void onShow(DialogInterface d) {
@@ -236,7 +268,7 @@ public class SettingsActivity extends Activity {
                 new AlertDialog.Builder(SettingsActivity.this).setTitle("Stima indicativa: "+Fuel.n1(estimate)+(f==3?" kg/100 km":" L/100 km"))
                     .setMessage("Stima generica da cilindrata, anno e carburante. Non è un dato omologato del modello; correggila con il consumo reale nelle impostazioni.")
                     .setNegativeButton("Annulla",null).setPositiveButton("Usa stima",new DialogInterface.OnClickListener(){ public void onClick(DialogInterface d,int w){
-                        if(!Prefs.saveVehicle(SettingsActivity.this,name,details,f,estimate,"Stima indicativa")){Toast.makeText(SettingsActivity.this,"Salvataggio non riuscito",Toast.LENGTH_LONG).show();return;} dialog.dismiss(); vehicleSaved();
+                        if(!Prefs.saveVehicle(SettingsActivity.this,name,details,f,estimate,"Stima indicativa",addingVehicle)){Toast.makeText(SettingsActivity.this,"Salvataggio non riuscito",Toast.LENGTH_LONG).show();return;} dialog.dismiss(); vehicleSaved();
                     }}).show();
             }});
         }}); dialog.show();

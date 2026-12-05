@@ -529,7 +529,7 @@ public class MainActivity extends Activity {
         return super.dispatchTouchEvent(e);
     }
 
-    private String fillProfile(){return Prefs.carModel(this)+"|"+Prefs.carDetails(this)+"|"+Prefs.fuel(this);}
+    private String fillProfile(){return Garage.active(this)+"|"+Prefs.carModel(this)+"|"+Prefs.carDetails(this)+"|"+Prefs.fuel(this);}
     private boolean isFullTank(){return fullTank&&fullTankProfile.equals(fillProfile())&&Prefs.tankCapacity(this)>0&&Prefs.fillLevel(this)>=0;}
     private String fuelUnit(){return Prefs.fuel(this)==3?"kg":"L";}
     private void budgetDialog(){showFuelEditor(null);}

@@ -322,12 +322,13 @@ public class TripActivity extends Activity {
         card.removeAllViews();
         double rate=TripOptions.rate(this);
         card.addView(Ui.text(this,"Rimborso chilometrico ACI",15,Ui.TEXT));
+        card.addView(Ui.text(this,Prefs.carModel(this),12,Ui.MUTED));
         if(rate>0){
             card.addView(Ui.text(this,Fuel.e2(km*rate)+" €",22,Ui.ACCENT),Ui.wide(this,4));
             card.addView(Ui.text(this,Fuel.n1(km)+" km × "+TripOptions.format(rate)+" €/km · "+TripOptions.source(this),12,Ui.MUTED),Ui.wide(this,4));
         }else card.addView(Ui.text(this,"Tariffa da configurare per questo veicolo",13,Ui.MUTED),Ui.wide(this,4));
         card.addView(Ui.text(this,"Stima sul percorso base; esclusi pedaggi e parcheggi. Conferma tariffa e km effettivi.",11,Ui.MUTED),Ui.wide(this,4));
-        Button button=Ui.button(this,rate>0?"Verifica tariffa":"Imposta tariffa",Ui.TEXT_ONLY);button.setOnClickListener(new View.OnClickListener(){public void onClick(View w){TripOptions.aci(TripActivity.this,new Runnable(){public void run(){renderAci(card,km);}});}});card.addView(button);
+        Button button=Ui.button(this,rate>0?"Verifica tariffa":"Trova tariffa ACI",Ui.TEXT_ONLY);button.setOnClickListener(new View.OnClickListener(){public void onClick(View w){TripOptions.aci(TripActivity.this,new Runnable(){public void run(){renderAci(card,km);}});}});card.addView(button);
     }
     private void collapseForm(){tripForm.setVisibility(View.GONE);editTrip.setVisibility(View.VISIBLE);((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(destination.getWindowToken(),0);}
     private LinearLayout balance(double initial,double after,double arrival,double km,double cap,int fuel){

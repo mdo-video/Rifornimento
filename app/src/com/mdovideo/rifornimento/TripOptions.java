@@ -5,11 +5,14 @@ import android.net.Uri;
 import java.util.*;
 final class TripOptions {
     private static final String ACI="https://aci.gov.it/servizio/costi-chilometrici-di-esercizio/";
-    private static final String TABLE="https://www.gazzettaufficiale.it/eli/id/2025/12/23/25A06822/SG";
+    private static final String TABLE="https://aci.gov.it/servizio/fringe-benefit/";
     static int year(){return Calendar.getInstance().get(Calendar.YEAR);}
     static String format(double rate){return String.format(Locale.ITALY,"%.4f",rate);}
     static double suggestion(Activity a){
-        if(year()!=2026||Prefs.fuel(a)!=0)return 0;
+        if(year()!=2026)return 0;
+        if(Prefs.aciReference(a)>0)return Prefs.aciReference(a);
+        AciCatalog.Entry exact=AciCatalog.exact(AciCatalog.match(a));if(exact!=null)return exact.rate;
+        if(Prefs.fuel(a)!=0)return 0;
         String name=(Prefs.carModel(a)+" "+Prefs.carDetails(a)).toLowerCase(Locale.ROOT);
         if(name.contains("fiat")&&name.contains("panda")&&name.contains("twinair")&&(name.contains("0.9")||name.contains("0,9"))&&(name.contains("85 hp")||name.contains("85 cv")||name.contains("85cv"))&&name.contains("fwd")&&!name.contains("4x4")&&!name.contains("cross"))return .3540;
         return 0;
@@ -20,11 +23,20 @@ final class TripOptions {
         final int[] levels={15,20,25,30};
         Ui.choiceSheet(a,"Riserva minima","Da conservare prima di ogni sosta e a destinazione.",new String[]{"15%","20%","25%","30%"},new String[]{"Minimo consigliato","Margine aggiuntivo","Margine ampio","Massimo margine"},null,(Prefs.tripReserve(a)-15)/5,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){Prefs.setTripReserve(a,levels[n]);changed.run();}});
     }
+    private static void chooseReference(final Activity a,final Runnable changed){
+        final List<AciCatalog.Entry> matches=year()==2026?AciCatalog.match(a):new ArrayList<AciCatalog.Entry>();
+        if(matches.isEmpty()){
+            Ui.choiceSheet(a,"Nessuna corrispondenza","Modello non trovato nell'archivio convenzionale disponibile. Non viene stimata una tariffa per un'auto diversa.",new String[]{"Consulta tabelle ACI","Annulla"},null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(n==0)try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(TABLE)));}catch(Exception ignored){}}});return;
+        }
+        String[] names=new String[matches.size()],details=new String[matches.size()];for(int i=0;i<names.length;i++){names[i]=matches.get(i).name;details[i]=format(matches.get(i).rate)+" €/km";}
+        Ui.choiceSheet(a,"Corrispondenze ACI 2026","Conferma la versione esatta. Tariffe annuali convenzionali, non costi settimanali.",names,details,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){AciCatalog.Entry e=matches.get(n);Prefs.setAciReference(a,e.rate,e.name);changed.run();}});
+    }
     static void aci(final Activity a,final Runnable changed){
         double current=rate(a);
-        Ui.choiceSheet(a,"Tariffa chilometrica","Il servizio ACI per le trasferte aggiorna i costi settimanalmente. Verifica modello, percorrenza annua e accordi. La tabella annuale fringe benefit è solo un riferimento convenzionale.",new String[]{"Inserisci tariffa €/km","Consulta costi ACI","Tabella Gazzetta Ufficiale 2026"},new String[]{current>0?format(current)+" €/km · "+source(a):"Usa il costo del veicolo verificato","Servizio ufficiale per i rimborsi","Riferimento annuale convenzionale"},null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
-            if(n==0){Ui.askNumber(a,"Tariffa ACI","Inserisci il costo chilometrico verificato per il veicolo. Verrà salvato per l'anno corrente.","€/km",rate(a)>0?format(rate(a)):"",20,new Ui.NumberCallback(){public void onNumber(double value){if(!Double.isFinite(value)||value<=0)return;Prefs.setAciRate(a,value);changed.run();}});}
-            else try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(n==1?ACI:TABLE)));}catch(Exception ignored){}
+        Ui.choiceSheet(a,"Tariffa chilometrica","Il servizio ACI per le trasferte aggiorna i costi settimanalmente. Verifica modello, percorrenza annua e accordi. La tabella annuale fringe benefit è solo un riferimento convenzionale.",new String[]{"Trova il veicolo in tabella ACI","Inserisci tariffa €/km","Consulta costi ACI","Tabelle annuali 2026"},new String[]{Prefs.carModel(a),"Costo effettivo verificato per la trasferta","Servizio ufficiale per i rimborsi","Riferimento annuale convenzionale"},null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
+            if(n==0){chooseReference(a,changed);return;}
+            if(n==1){Ui.askNumber(a,"Tariffa ACI","Inserisci il costo chilometrico verificato per il veicolo. Verrà salvato per l'anno corrente.","€/km",rate(a)>0?format(rate(a)):"",20,new Ui.NumberCallback(){public void onNumber(double value){if(!Double.isFinite(value)||value<=0)return;Prefs.setAciRate(a,value);changed.run();}});}
+            else try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(n==2?ACI:TABLE)));}catch(Exception ignored){}
         }});
     }
 }

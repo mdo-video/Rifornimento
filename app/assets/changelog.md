@@ -1,5 +1,6 @@
-# Rifornimento 1.55
+# Rifornimento 1.56
 
-- Riserva minima viaggio configurabile 15% (default), 20%, 25%, 30%; applicata prima di ogni sosta e alla fine del viaggio. Se il livello iniziale è inferiore, avviso di rifornire prima della partenza.
-- Rimborso chilometrico stimato sui km del percorso base, separato dal carburante. Tariffa manuale per veicolo e anno, link al servizio ACI. Per Fiat Panda 0.9 TwinAir 85 CV FWD benzina riconosciuta, riferimento convenzionale 2026 0,3540 €/km da confermare.
-- Test riserva minima e massima; autonomia e consumi sempre stimati. Nessun accesso automatico al servizio ACI autenticato, nessun catalogo completo o calcolo fiscale.
+- Garage con 3 posti iniziali, ampliabile gratuitamente fino a 20 auto; selezione dalla Home e dalle Impostazioni.
+- Prima auto e registro precedenti conservati senza migrazione distruttiva. Ogni nuova auto dispone di consumi, capacità, livello, autonomia, budget, storico, modalità e tariffa ACI separati. Ultimo viaggio separato per auto.
+- Ricerca di corrispondenze ACI dal profilo già noto: archivio annuale convenzionale 2026 da fogli ufficiali benzina, gasolio e GPL/metano (generato in CI se le fonti rispondono). Solo corrispondenze esatte univoche usate automaticamente; altrimenti conferma della versione. Nessuna tariffa inventata; inserimento manuale e riferimento Panda restano disponibili.
+- Tariffa settimanale per trasferta richiede accesso al servizio ACI; tabella annuale distinta e dichiarata come convenzionale.

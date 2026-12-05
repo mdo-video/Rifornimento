@@ -21,7 +21,7 @@ public class FuelWidgets extends AppWidgetProvider {
     private static final long AGE=6L*60*60*1000;
     private static final int LILAC=0xffd0bcff,GREEN=0xff81c995,WHITE=0xfff2f2f2;
     private static android.content.SharedPreferences store(Context c){return c.getSharedPreferences("widget_snapshot",Context.MODE_PRIVATE);}
-    private static String profile(Context c){return Prefs.carModel(c)+"|"+Prefs.carDetails(c)+"|"+Prefs.fuel(c)+"|"+Prefs.mode(c)+"|"+Prefs.budget(c)+"|"+Prefs.fillLevel(c)+"|"+Prefs.tankCapacity(c)+"|"+Prefs.consumption(c)+"|"+Prefs.minSaving(c)+"|"+Prefs.livePrices(c);}
+    private static String profile(Context c){return Garage.active(c)+"|"+Prefs.carModel(c)+"|"+Prefs.carDetails(c)+"|"+Prefs.fuel(c)+"|"+Prefs.mode(c)+"|"+Prefs.budget(c)+"|"+Prefs.fillLevel(c)+"|"+Prefs.tankCapacity(c)+"|"+Prefs.consumption(c)+"|"+Prefs.minSaving(c)+"|"+Prefs.livePrices(c);}
     private static boolean present(Context c){
         AppWidgetManager manager=AppWidgetManager.getInstance(c);if(manager==null)return false;
         for(Class<?> type:TYPES)if(manager.getAppWidgetIds(new ComponentName(c,type)).length>0)return true;
@@ -59,12 +59,13 @@ public class FuelWidgets extends AppWidgetProvider {
             snapshot(c,d,pos,q,Prefs.consumption(c),full);redraw(c);
         }catch(Exception e){android.util.Log.w("Rifornimento","Widget dati salvati",e);redraw(c);}
     }
+    private static android.content.SharedPreferences tripStore(Context c){return Garage.LEGACY.equals(Garage.active(c))?store(c):c.getSharedPreferences("widget_trip_"+Garage.active(c),Context.MODE_PRIVATE);}
     static void saveTrip(Context c,String origin,String destination,String label,double km,boolean round){
-        store(c).edit().putString("trip_origin",origin).putString("trip_destination",destination).putString("trip_label",label).putString("trip_km",Fuel.n1(km)+" km").putBoolean("trip_round",round).apply();redraw(c);
+        tripStore(c).edit().putString("trip_origin",origin).putString("trip_destination",destination).putString("trip_label",label).putString("trip_km",Fuel.n1(km)+" km").putBoolean("trip_round",round).apply();redraw(c);
     }
-    static String lastTripOrigin(Context c){return store(c).getString("trip_origin","");}
-    static String lastTripDestination(Context c){return store(c).getString("trip_destination","");}
-    static boolean lastTripRound(Context c){return store(c).getBoolean("trip_round",true);}
+    static String lastTripOrigin(Context c){return tripStore(c).getString("trip_origin","");}
+    static String lastTripDestination(Context c){return tripStore(c).getString("trip_destination","");}
+    static boolean lastTripRound(Context c){return tripStore(c).getBoolean("trip_round",true);}
     static void redraw(Context c){
         try{AppWidgetManager manager=AppWidgetManager.getInstance(c);if(manager==null)return;
             for(int i=0;i<TYPES.length;i++){int[] ids=manager.getAppWidgetIds(new ComponentName(c,TYPES[i]));if(ids.length>0)manager.updateAppWidget(ids,views(c,i));}
@@ -116,7 +117,7 @@ public class FuelWidgets extends AppWidgetProvider {
         else if(kind==1){title="Convenienza";icon=R.drawable.i_location;color=GREEN;value=station?p.getString("price",""):"Da aggiornare";sub=station?p.getString("station","")+" · "+p.getString("distance","")+" · "+stamp:"Apri Rifornimento";}
         else if(kind==2){title="Prezzi in zona · "+stamp;icon=R.drawable.i_trend;value=valid?Fuel.NAMES[fuel]+" "+p.getString("avg"+fuel,"—"):"Da aggiornare";sub=valid?"B "+p.getString("avg0","—")+" · D "+p.getString("avg1","—")+" · GPL "+p.getString("avg2","—")+" · M "+p.getString("avg3","—"):"€/L · Metano €/kg";}
         else if(kind==3){title="Spesa del mese";icon=R.drawable.i_history;activity=HistoryActivity.class;List<com.mdovideo.rifornimento.History.Entry> entries=Prefs.history(c);long now=System.currentTimeMillis();value=Fuel.e2(com.mdovideo.rifornimento.History.month(entries,now,0))+" €";Calendar cal=Calendar.getInstance();cal.setTimeInMillis(now);cal.set(Calendar.DAY_OF_MONTH,1);cal.set(Calendar.HOUR_OF_DAY,0);cal.set(Calendar.MINUTE,0);cal.set(Calendar.SECOND,0);cal.set(Calendar.MILLISECOND,0);long start=cal.getTimeInMillis();cal.add(Calendar.MONTH,1);int n=0;for(com.mdovideo.rifornimento.History.Entry e:entries)if(e.time>=start&&e.time<cal.getTimeInMillis())n++;sub=n+" rifornimenti";}
-        else if(kind==4){title="Ultimo viaggio";icon=R.drawable.i_route;activity=TripActivity.class;value=p.getString("trip_label","Nuovo viaggio");sub=p.getString("trip_km","Imposta destinazione")+(p.getBoolean("trip_round",false)?" · A/R":"");}
+        else if(kind==4){title="Ultimo viaggio";icon=R.drawable.i_route;activity=TripActivity.class;value=tripStore(c).getString("trip_label","Nuovo viaggio");sub=tripStore(c).getString("trip_km","Imposta destinazione")+(tripStore(c).getBoolean("trip_round",false)?" · A/R":"");}
         v.setTextViewText(R.id.widget_title,title);v.setTextViewText(R.id.widget_value,value);v.setTextColor(R.id.widget_value,color);v.setTextViewText(R.id.widget_subtitle,sub);v.setImageViewResource(R.id.widget_icon,icon);
         v.setOnClickPendingIntent(R.id.widget_root,launch(c,activity,action,10+kind));return v;
     }

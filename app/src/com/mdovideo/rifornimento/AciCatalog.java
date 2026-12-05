@@ -1,0 +1,34 @@
+package com.mdovideo.rifornimento;
+import android.content.Context;
+import java.io.*;
+import java.util.*;
+import java.text.Normalizer;
+final class AciCatalog {
+    static final int YEAR=2026;
+    static final class Entry{String name;double rate;int score;public String toString(){return name;}}
+    static String norm(String x){return Normalizer.normalize(x==null?"":x,Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replace(',','.').replaceAll("[^a-z0-9.]+"," ").trim().replaceAll(" +"," ");}
+    static List<Entry> match(Context c){
+        try{return match(c.getAssets().open("aci2026.tsv"),Prefs.carModel(c),Prefs.carDetails(c),Prefs.fuel(c));}catch(Exception e){return new ArrayList<Entry>();}
+    }
+    static List<Entry> match(InputStream input,String model,String details,int fuel)throws IOException{
+        List<Entry> found=new ArrayList<Entry>();Set<String> seen=new HashSet<String>();
+        String query=norm(model),info=norm(model+" "+details);String[] q=query.split(" ");
+        if(q.length<2){input.close();return found;}
+        Set<String> tokens=new HashSet<String>(Arrays.asList(info.split(" ")));
+        try(BufferedReader br=new BufferedReader(new InputStreamReader(input,"UTF-8"))){
+            String line;while((line=br.readLine())!=null){
+                String[] row=line.split("\t",-1);if(row.length!=3)continue;
+                int f;double rate;try{f=Integer.parseInt(row[0]);rate=Double.parseDouble(row[2]);}catch(Exception e){continue;}
+                if(f!=fuel||!(rate>0&&rate<20))continue;
+                String name=norm(row[1]);Set<String> words=new HashSet<String>(Arrays.asList(name.split(" ")));
+                if(!words.contains(q[0])||!words.contains(q[1]))continue;
+                int score=0;for(String word:words)if(tokens.contains(word))score+=word.matches("[0-9]+(\\.[0-9]+)?")?4:2;
+                if(name.equals(query))score+=100;
+                if(seen.add(name+"|"+rate)){Entry e=new Entry();e.name=row[1];e.rate=rate;e.score=score;found.add(e);}
+            }
+        }
+        Collections.sort(found,new Comparator<Entry>(){public int compare(Entry a,Entry b){int n=Integer.compare(b.score,a.score);return n!=0?n:a.name.compareTo(b.name);}});
+        return found.size()>12?new ArrayList<Entry>(found.subList(0,12)):found;
+    }
+    static Entry exact(List<Entry> matches){if(matches.isEmpty()||matches.get(0).score<100)return null;Entry first=matches.get(0);for(Entry e:matches)if(e!=first&&e.score>=100&&Math.abs(e.rate-first.rate)>.00001)return null;return first;}
+}

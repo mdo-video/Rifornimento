@@ -89,6 +89,24 @@ jobs:
           mkdir -p /tmp/trip-test
           javac -encoding UTF-8 -d /tmp/trip-test "$PROJ/src/com/mdovideo/rifornimento/Fuel.java" "$PROJ/src/com/mdovideo/rifornimento/TripLogic.java" "$PROJ/src/com/mdovideo/rifornimento/TripMulti.java" "$PROJ/tests/TripTest.java"
           java -cp /tmp/trip-test com.mdovideo.rifornimento.TripTest
+      - name: Cache tabelle ACI annuali
+        uses: actions/cache@v5
+        with:
+          path: .aci-cache
+          key: aci-2026-xlsx-v1
+      - name: Archivio ACI convenzionale
+        run: |
+          mkdir -p .aci-cache "$PROJ/assets"
+          if [ ! -s .aci-cache/aci2026.tsv ]; then
+            if sudo apt-get install -y python3-openpyxl; then
+              /usr/bin/python3 app/tools/build_aci.py .aci-cache || true
+            fi
+          fi
+          if [ -s .aci-cache/aci2026.tsv ]; then
+            cp .aci-cache/aci2026.tsv "$PROJ/assets/"
+          else
+            echo "Archivio ACI non disponibile: resta l'inserimento manuale"
+          fi
       - name: Compila
         run: bash "$PROJ/build.sh"
       - name: Legge la versione dal manifest
