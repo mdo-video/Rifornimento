@@ -16,7 +16,7 @@ public class BackupActivity extends Activity {
     @Override public void onCreate(Bundle state){super.onCreate(state);build();}
     private void build(){
         Ui.Page page=Ui.page(this,"Backup e ripristino",true);col=page.content;col.setPadding(Ui.dp(this,16),0,Ui.dp(this,16),Ui.dp(this,16));
-        col.addView(Ui.text(this,"I tuoi dati, al sicuro",22,Ui.TEXT),Ui.wide(this,8));
+        col.addView(Ui.heading(this,"I tuoi dati, al sicuro",24),Ui.wide(this,8));
         col.addView(Ui.text(this,"Garage, storico, consumi, autonomia, tariffe ACI, preferenze e ultimo viaggio di ogni auto.",14,Ui.MUTED),Ui.wide(this,6));
         col.addView(Ui.text(this,"Il file contiene anche gli indirizzi salvati dei viaggi. Non è cifrato: conservalo in uno spazio privato. Posizione GPS, foto, cache prezzi e APK non sono inclusi.",13,Ui.MUTED),Ui.wide(this,8));
         export=Ui.button(this,"Esporta backup",Ui.FILLED);restore=Ui.button(this,"Ripristina da file",Ui.OUTLINED);undo=Ui.button(this,"Ripristina copia precedente",Ui.TEXT_ONLY);

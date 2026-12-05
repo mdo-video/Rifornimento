@@ -524,7 +524,7 @@ public class TripActivity extends Activity {
     }
     // Shared presentation components: cost first, itinerary second, technical details last.
     private int fuelColor(int fuel){return android.graphics.Color.parseColor(fuel==0?"#D6A557":fuel==1?"#A8C7FA":fuel==2?"#B9A5E8":"#81B9A1");}
-    private TextView heading(String label,int size){TextView v=Ui.text(this,label,size,Ui.TEXT);v.setTypeface(Ui.medium());return v;}
+    private TextView heading(String label,int size){return Ui.heading(this,label,size);}
     private String duration(double min){long m=Math.round(min);return (m>=60?m/60+" h ":"")+m%60+" min";}
     private void section(String title){results.addView(heading(title,22),Ui.wide(this,22));}
     private void separator(LinearLayout parent,int top){View v=new View(this);v.setBackgroundColor(Ui.OUTLINE_VARIANT);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.dp(this,1));lp.topMargin=Ui.dp(this,top);parent.addView(v,lp);}
@@ -546,7 +546,7 @@ public class TripActivity extends Activity {
     }
     private LinearLayout tripHero(TripRouting.Place a,TripRouting.Place b,boolean round,double cost,double km,double minutes,int stops,String reserveText,boolean safe,boolean fresh){
         status.setText("");tripTitle(b,round);
-        LinearLayout hero=Ui.card(this);hero.setBackground(Ui.shape(this,android.graphics.Color.parseColor("#29262F"),24));
+        LinearLayout hero=Ui.hero(this);
         hero.addView(Ui.text(this,"Spesa prevista per i rifornimenti",14,Ui.MUTED));
         TextView money=Ui.text(this,Fuel.e2(cost)+" €",40,Ui.ACCENT);money.setTypeface(Ui.medium());hero.addView(money,Ui.wide(this,8));
         LinearLayout metrics=Ui.row(this);metrics.setGravity(Gravity.TOP);metric(metrics,Fuel.n1(km)+" km","Distanza");metric(metrics,duration(minutes),"Durata");metric(metrics,String.valueOf(stops),"Soste");hero.addView(metrics,Ui.wide(this,16));

@@ -232,12 +232,18 @@ final class Ui {
 
     /** Titolo di sezione. */
     static TextView label(Context c, String s) {
-        TextView t = text(c, s, 14, ACCENT);
+        TextView t = text(c, s, 20, TEXT);
         t.setTypeface(medium());
-        t.setPadding(dp(c, 4), dp(c, 10), 0, dp(c, 6));
+        t.setPadding(0, dp(c, 16), 0, dp(c, 8));
         return t;
     }
 
+    // Shared roles, not screen-specific decoration. Navigation deliberately unchanged.
+    static TextView heading(Context c,String title,int sp){TextView v=text(c,title,sp,TEXT);v.setTypeface(medium());return v;}
+    static TextView value(Context c,String value,boolean primary){TextView v=text(c,value,primary?36:24,primary?ACCENT:TEXT);v.setTypeface(medium());return v;}
+    static LinearLayout hero(Context c){LinearLayout l=card(c);l.setBackground(shape(c,Color.parseColor("#29262F"),24));return l;}
+    static void rule(LinearLayout parent,int top){Context c=parent.getContext();View v=new View(c);v.setBackgroundColor(OUTLINE_VARIANT);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(c,1));lp.topMargin=dp(c,top);parent.addView(v,lp);}
+    static void plainRow(LinearLayout r){Context c=r.getContext();r.setBackground(ripple(null,shape(c,Color.WHITE,12)));r.setMinimumHeight(dp(c,56));r.setPadding(dp(c,8),dp(c,10),dp(c,8),dp(c,10));}
     static GradientDrawable shape(Context c, int color, int radiusDp) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
@@ -376,7 +382,7 @@ final class Ui {
     /** Titolo di sezione delle impostazioni. */
     static void section(LinearLayout parent, String title) {
         TextView t = label(parent.getContext(), title);
-        t.setPadding(dp(parent.getContext(), 16), dp(parent.getContext(), 20), 0, dp(parent.getContext(), 8));
+        t.setPadding(0, dp(parent.getContext(), 24), 0, dp(parent.getContext(), 8));
         parent.addView(t);
     }
 
@@ -393,14 +399,14 @@ final class Ui {
         }
         ImageView i = new ImageView(c);
         i.setImageResource(icon);
-        i.setColorFilter(tint == DANGER ? DANGER : ON_SECONDARY_CONTAINER);
+        i.setColorFilter(tint == DANGER ? DANGER : MUTED);
         i.setScaleType(ImageView.ScaleType.CENTER);
-        i.setBackground(shape(c, tint == DANGER ? Color.parseColor("#5C2B27") : SECONDARY_CONTAINER, 20));
+        i.setBackground(shape(c, tint == DANGER ? Color.parseColor("#5C2B27") : CONTAINER_HIGHEST, 20));
         r.addView(i, new LinearLayout.LayoutParams(dp(c, 40), dp(c, 40)));
         LinearLayout mid = column(c);
         mid.setPadding(dp(c, 16), 0, dp(c, 8), 0);
         TextView h = text(c, headline, 16, tint == DANGER ? DANGER : TEXT);
-        mid.addView(h);
+        h.setTypeface(medium());mid.addView(h);
         if (supporting != null && supporting.length() > 0) {
             TextView sp = text(c, supporting, 13, MUTED);
             sp.setPadding(0, dp(c, 2), 0, 0);
@@ -449,10 +455,10 @@ final class Ui {
             final int choice=i;boolean active=i==selected;
             LinearLayout item=row(a);
             item.setMinimumHeight(dp(a,details==null?56:72));item.setPadding(dp(a,14),dp(a,10),dp(a,14),dp(a,10));
-            item.setBackground(ripple(shape(a,active?SECONDARY_CONTAINER:CONTAINER,16),shape(a,Color.WHITE,16)));
+            item.setBackground(ripple(active?shape(a,SECONDARY_CONTAINER,16):null,shape(a,Color.WHITE,16)));
             int fg=active?ON_SECONDARY_CONTAINER:TEXT;
             if(icons!=null&&i<icons.length&&icons[i]!=0){
-                ImageView icon=new ImageView(a);icon.setImageResource(icons[i]);icon.setColorFilter(active?ON_SECONDARY_CONTAINER:ACCENT);
+                ImageView icon=new ImageView(a);icon.setImageResource(icons[i]);icon.setColorFilter(active?ON_SECONDARY_CONTAINER:MUTED);
                 LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(a,24),dp(a,24));ip.rightMargin=dp(a,14);item.addView(icon,ip);
             }
             LinearLayout labels=column(a);TextView name=text(a,names[i],16,fg);name.setTypeface(medium());labels.addView(name);
@@ -461,7 +467,7 @@ final class Ui {
             TextView arrow=text(a,active?"✓":"›",23,active?ON_SECONDARY_CONTAINER:MUTED);arrow.setPadding(dp(a,8),0,0,0);item.addView(arrow);
             item.setFocusable(true);item.setContentDescription(names[i]+(active?", selezionato":""));
             item.setOnClickListener(new View.OnClickListener(){public void onClick(View w){d.dismiss();callback.onClick(d,choice);}});
-            items.addView(item,wide(a,6));
+            if(i>0)rule(items,0);items.addView(item,wide(a,0));
         }
         ScrollView list=new ScrollView(a);list.setFillViewport(false);list.addView(items);
         int heightLimit=Math.round(a.getResources().getDisplayMetrics().heightPixels*.48f);

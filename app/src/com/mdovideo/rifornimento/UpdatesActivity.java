@@ -35,7 +35,7 @@ public class UpdatesActivity extends Activity {
     private void build(){
         Ui.Page page=Ui.page(this,"Aggiornamenti",true);
         LinearLayout col=page.content;
-        LinearLayout card=Ui.card(this);
+        LinearLayout card=Ui.hero(this);
         card.setPadding(Ui.dp(this,18),Ui.dp(this,18),Ui.dp(this,18),Ui.dp(this,18));
         ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.i_update);icon.setColorFilter(Ui.ACCENT);
         LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48));ip.gravity=Gravity.CENTER;card.addView(icon,ip);

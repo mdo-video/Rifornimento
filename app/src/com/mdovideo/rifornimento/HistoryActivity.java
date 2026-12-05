@@ -27,18 +27,15 @@ public class HistoryActivity extends Activity {
         return c;
     }
     private void build(){
-        Ui.Page page=Ui.page(this,"Storico",true);
+        Ui.Page page=Ui.page(this,"Storico",false);
         LinearLayout c=page.content;
         c.addView(Ui.text(this,Ui.shortVehicle(Prefs.carModel(this)),13,Ui.MUTED),Ui.wide(this,6));
         List<History.Entry> entries=Prefs.history(this);
         long now=System.currentTimeMillis();
         double month=History.month(entries,now,0);
         int known=0;for(History.Entry e:entries)if(e.time>0)known++;
-        LinearLayout metrics=Ui.row(this);
-        metrics.addView(metric("Questo mese",Fuel.e2(month)+" €",known==0?"Nessuna data disponibile":"Importi con data"),new LinearLayout.LayoutParams(0,-1,1));
-        LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,-1,1);mlp.leftMargin=Ui.dp(this,8);
-        metrics.addView(metric("Totale registrato",Fuel.e2(History.sum(entries))+" €",entries.size()+" rifornimenti"),mlp);
-        c.addView(metrics,Ui.wide(this,0));
+        LinearLayout metrics=Ui.hero(this);metrics.addView(Ui.text(this,"Spesa questo mese",14,Ui.MUTED));metrics.addView(Ui.value(this,Fuel.e2(month)+" €",true),Ui.wide(this,6));metrics.addView(Ui.text(this,known==0?"Nessuna data disponibile":"Importi con data",13,Ui.MUTED));Ui.rule(metrics,14);
+        metrics.addView(Ui.heading(this,Fuel.e2(History.sum(entries))+" €",20),Ui.wide(this,10));metrics.addView(Ui.text(this,"Totale registrato · "+entries.size()+" rifornimenti",13,Ui.MUTED));c.addView(metrics,Ui.wide(this,12));
         final LinearLayout stats=Ui.column(this);stats.setVisibility(statisticsExpanded?View.VISIBLE:View.GONE);
         final android.widget.Button details=Ui.button(this,statisticsExpanded?"Nascondi statistiche":"Mostra statistiche",Ui.TEXT_ONLY);c.addView(details,Ui.wide(this,6));c.addView(stats);
         details.setOnClickListener(new View.OnClickListener(){public void onClick(View v){statisticsExpanded=!statisticsExpanded;stats.setVisibility(statisticsExpanded?View.VISIBLE:View.GONE);details.setText(statisticsExpanded?"Nascondi statistiche":"Mostra statistiche");}});
@@ -67,13 +64,13 @@ public class HistoryActivity extends Activity {
         if(entries.isEmpty())c.addView(Ui.text(this,"Non hai ancora registrato rifornimenti. Usa il pulsante in Home.",14,Ui.MUTED),Ui.wide(this,8));
         SimpleDateFormat fmt=new SimpleDateFormat("dd MMM yyyy · HH:mm",Locale.ITALY);
         for(int i=entries.size()-1;i>=Math.max(0,entries.size()-shown);i--){
-            History.Entry e=entries.get(i);LinearLayout row=Ui.row(this);row.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));row.setBackground(Ui.shape(this,Ui.CONTAINER,16));
+            History.Entry e=entries.get(i);LinearLayout row=Ui.row(this);row.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));row.setBackgroundColor(Ui.SURFACE);
             LinearLayout left=Ui.column(this);
             left.addView(Ui.text(this,e.time>0?fmt.format(new Date(e.time)):"Data non disponibile",15,Ui.TEXT));
             left.addView(Ui.text(this,e.fuel>=0?Fuel.NAMES[e.fuel]:"Carburante non registrato",12,Ui.MUTED),Ui.wide(this,3));
             row.addView(left,new LinearLayout.LayoutParams(0,-2,1));
             TextView price=Ui.text(this,Fuel.e2(e.euros)+" €",18,Ui.TEXT);price.setTypeface(Ui.medium());row.addView(price);
-            c.addView(row,Ui.wide(this,4));
+            Ui.rule(c,0);c.addView(row,Ui.wide(this,0));
         }
         if(entries.size()>shown){android.widget.Button more=Ui.button(this,"Mostra altri",Ui.OUTLINED);more.setOnClickListener(new View.OnClickListener(){public void onClick(View v){shown+=30;build();}});c.addView(more,Ui.wide(this,8));}
         LinearLayout bottom=Ui.column(this);Ui.navigation(this,bottom,1);page.bottom.setVisibility(View.VISIBLE);page.bottom.addView(bottom,new LinearLayout.LayoutParams(-1,-2));

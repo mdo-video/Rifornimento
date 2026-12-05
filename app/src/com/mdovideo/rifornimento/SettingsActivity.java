@@ -42,16 +42,40 @@ public class SettingsActivity extends Activity {
 
     private LinearLayout group(LinearLayout root,final String title,final String subtitle,int icon){
         final LinearLayout body=Ui.column(this);boolean open=expanded.contains(title);body.setVisibility(open?View.VISIBLE:View.GONE);
-        final android.widget.TextView arrow=Ui.text(this,open?"▴":"▾",18,Ui.MUTED);
-        root.addView(Ui.settingRow(this,icon,title,subtitle,0,arrow,new View.OnClickListener(){public void onClick(View v){boolean show=body.getVisibility()!=View.VISIBLE;body.setVisibility(show?View.VISIBLE:View.GONE);arrow.setText(show?"▴":"▾");if(show)expanded.add(title);else expanded.remove(title);}}),Ui.wide(this,6));
-        root.addView(body);return body;
+        body.setPadding(Ui.dp(this,12),Ui.dp(this,4),Ui.dp(this,4),Ui.dp(this,10));
+        android.graphics.drawable.GradientDrawable bg=Ui.shape(this,Ui.CONTAINER,12);body.setBackground(bg);
+        final android.widget.TextView arrow=Ui.text(this,open?"▴":"▾",20,Ui.MUTED);
+        LinearLayout header=Ui.settingRow(this,icon,title,subtitle,0,arrow,null);
+        Ui.plainRow(header);header.setMinimumHeight(Ui.dp(this,72));
+        if(header.getChildCount()>1&&header.getChildAt(1) instanceof LinearLayout){
+            LinearLayout mid=(LinearLayout)header.getChildAt(1);if(mid.getChildCount()>0&&mid.getChildAt(0) instanceof android.widget.TextView)((android.widget.TextView)mid.getChildAt(0)).setTextSize(20);
+        }
+        header.setFocusable(true);header.setContentDescription(title+", "+subtitle+(open?", aperto":", chiuso"));
+        header.setOnClickListener(v->{boolean show=body.getVisibility()!=View.VISIBLE;body.setVisibility(show?View.VISIBLE:View.GONE);arrow.setText(show?"▴":"▾");header.setContentDescription(title+", "+subtitle+(show?", aperto":", chiuso"));if(show)expanded.add(title);else expanded.remove(title);});
+        if(root.getChildCount()>0)Ui.rule(root,12);
+        root.addView(header,Ui.wide(this,0));root.addView(body);return body;
+    }
+    private void styleGroups(LinearLayout root){
+        for(int i=0;i<root.getChildCount();i++){
+            View v=root.getChildAt(i);
+            if(!(v instanceof LinearLayout))continue;
+            LinearLayout body=(LinearLayout)v;
+            if(body.getOrientation()!=LinearLayout.VERTICAL)continue;
+            for(int j=0;j<body.getChildCount();j++){
+                View child=body.getChildAt(j);
+                if(child instanceof LinearLayout){LinearLayout row=(LinearLayout)child;Ui.plainRow(row);
+                    if(row.getChildCount()>0&&row.getChildAt(0) instanceof android.widget.ImageView){android.widget.ImageView icon=(android.widget.ImageView)row.getChildAt(0);icon.setBackground(null);icon.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this,24),Ui.dp(this,24)));}
+                }
+            }
+        }
     }
     private void build() {
         final Activity a = this;
-        Ui.Page page = Ui.page(this, "Impostazioni", true);
+        Ui.Page page = Ui.page(this, "Impostazioni", quickVehicle);
         LinearLayout root = page.content;
         root.setPadding(Ui.dp(this, 12), Ui.dp(this, 0), Ui.dp(this, 12), Ui.dp(this, 24));
 
+        root.addView(Ui.text(this,"Personalizza il funzionamento dell’app.",14,Ui.MUTED),Ui.wide(this,6));
         // ---- Rifornimento ----
         LinearLayout col=group(root,"Rifornimento","Budget, spesa media e registro",R.drawable.i_fuel);
         col.addView(Ui.settingRow(this, R.drawable.i_euro, "Spesa media per il pieno",
@@ -107,7 +131,7 @@ public class SettingsActivity extends Activity {
         VehicleParameters.fillMissing(this);
         col=group(root,"Automobile","Garage, consumi e serbatoio",R.drawable.i_car);
         col.addView(Ui.settingRow(this, R.drawable.i_car, "Garage",
-                Prefs.carModel(this).isEmpty() ? "Inserisci marca, modello, cilindrata e anno" : Prefs.carModel(this) + " · "+Garage.ids(this).size()+"/"+Garage.slots(this)+" auto", 0, null,
+                Prefs.carModel(this).isEmpty() ? "Inserisci marca, modello, cilindrata e anno" : Ui.shortVehicle(Prefs.carModel(this)) + " · "+Garage.ids(this).size()+"/"+Garage.slots(this)+" auto", 0, null,
                 new View.OnClickListener() { public void onClick(View v) { startActivity(new Intent(SettingsActivity.this,GarageActivity.class)); } }), Ui.wide(this, 4));
         col.addView(Ui.settingRow(this, R.drawable.i_car, "Consumo",
                 Fuel.n1(Prefs.consumption(this)) + (Prefs.fuel(this) == 3 ? " kg/100 km · " : " L/100 km · ") + Prefs.carSource(this), 0, null,
@@ -155,6 +179,7 @@ public class SettingsActivity extends Activity {
                     }
                 }), Ui.wide(this, 4));
         col.addView(Ui.settingRow(this,R.drawable.i_history,"Diagnostica locale",CrashLog.hasReport(this)?"Ultimo errore disponibile":"Nessun errore registrato",0,null,new View.OnClickListener(){public void onClick(View v){CrashLog.show(SettingsActivity.this);}}),Ui.wide(this,4));
+        styleGroups(root);
         if(!quickVehicle){
             LinearLayout nav=Ui.column(this);
             Ui.navigation(this,nav,2);

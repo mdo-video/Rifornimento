@@ -91,3 +91,6 @@ Pulsante Ho fatto rifornimento centrato, larghezza adattata al contenuto, area t
 
 ### 1.70.12 — standard icone footer
 Vettori outline dedicati ricostruiti dal riferimento approvato, stroke e dimensioni comuni, cerchio attivo invariato. Specifica permanente in NAVIGATION-DESIGN.md. Nessun divisore, nessun cambio al motore o al pulsante Home. Verifica visiva Android necessaria. Prossima milestone 1.71 invariata.
+
+### 1.70.13 — revisione gerarchica trasversale
+Impostazioni, Home, Garage, Storico, Viaggio, Aggiornamenti, Backup, Mappe e sheet condivisi. Ruoli grafici centralizzati, footer invariato. Registro dettagliato 1.71 e miglioramenti funzionali autonomia Home/costo bifuel rimangono separati. Test visivi e compilazione da verificare.
