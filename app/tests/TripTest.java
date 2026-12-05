@@ -38,6 +38,14 @@ public class TripTest{
         check(TripLogic.validRouteShape(2,1,20,45.8,43),"direct OSRM route: two points one leg");
         check(TripLogic.validRouteShape(3,2,20,46.2,45),"waypoint route: three points two legs");
         check(!TripLogic.validRouteShape(2,2,20,45.8,43),"reject inconsistent leg count");
+        double need=TripMulti.needed(1149.5,4.2,37.1,70,-1);
+        check(need>24&&need<25,"round trip minimum fuel");
+        TripMulti.Stop s1=new TripMulti.Stop();s1.price=1.879;s1.fresh=true;
+        TripMulti.Stop s2=new TripMulti.Stop();s2.price=1.879;s2.fresh=true;
+        TripMulti.Plan mp=TripMulti.evaluate(Arrays.asList(s1,s2),new double[]{450,900},1149.5,710,1149.5,710,37.1,70,4.2,-1,false);
+        check(mp!=null&&mp.purchases.size()==2&&mp.pump>45&&mp.arrival>=TripLogic.reserve(37.1),"two stop round trip");
+        check(TripMulti.evaluate(Arrays.asList(s1),new double[]{700},1149.5,710,1149.5,710,37.1,70,4.2,-1,false)==null,"unreachable first stop");
+        check(TripMulti.evaluate(Arrays.asList(s1),new double[]{450},1450,900,1450,900,37.1,70,4.2,-1,false)==null,"unreachable second leg");
         System.out.println("Trip logic tests OK");
     }
 }

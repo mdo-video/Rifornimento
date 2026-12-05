@@ -1,0 +1,82 @@
+package com.mdovideo.rifornimento;
+import java.util.*;
+/** Bounded fallback: select corridor stops, then validate actual road legs before displaying. */
+final class TripMulti {
+    static final int MAX_STOPS=3;
+    static final class Stop {
+        Fuel.Station station;int leg;double progress,offset,price;
+        boolean fresh;
+    }
+    static final class Purchase {
+        Stop stop;double km,before,quantity,after,cost;
+    }
+    static final class Plan {
+        final List<Purchase> purchases=new ArrayList<Purchase>();
+        double km,minutes,pump,extraKm,extraMinutes,initial,arrival,range,burn,reserve;
+        boolean fresh=true;
+    }
+    static double burn(double consumption,double initial,int manual){
+        return Math.max(consumption/100,manual>0?initial/manual:0);
+    }
+    static double reserve(double cap,double initial,int manual){
+        return Math.max(TripLogic.reserve(cap),manual>=0?initial*.10:0);
+    }
+    static double needed(double km,double consumption,double cap,int level,int manual){
+        if(cap<=0||level<0||level>100||consumption<=0)return Double.NaN;
+        double initial=cap*level/100.0;
+        return Math.max(0,km*burn(consumption,initial,manual)+reserve(cap,initial,manual)-initial);
+    }
+    static List<Stop> choose(Fuel.Dataset d,TripLogic.Corridor out,TripLogic.Corridor back,int fuel,int mode,double cap,int level,double consumption,int manual,double fraction,long now){
+        List<Stop> all=new ArrayList<Stop>(),selected=new ArrayList<Stop>();
+        double initial=cap*level/100.0,burn=burn(consumption,initial,manual),reserve=reserve(cap,initial,manual);
+        if(!(cap>0)||level<0||level>100||!(burn>0)||manual==0||initial<reserve)return selected;
+        double base=out.km+(back==null?0:back.km),reach=(initial-reserve)/burn,fullReach=(cap-reserve)/burn;
+        for(Fuel.Station s:d.stations){
+            double price=s.priceFor(fuel,mode);if(!(price>0)||!Double.isFinite(price))continue;
+            for(int leg=0;leg<(back==null?1:2);leg++){
+                TripLogic.Projection p=(leg==0?out:back).project(s.lat,s.lng);
+                if(p.distance>TripLogic.CORRIDOR)continue;
+                Stop stop=new Stop();stop.station=s;stop.leg=leg;stop.progress=p.progress+(leg==0?0:out.km);stop.offset=p.distance;stop.price=price;stop.fresh=TripLogic.fresh(s,fuel,mode,now);all.add(stop);
+            }
+        }
+        double cursor=0;
+        while(base-cursor>reach-.001){
+            if(selected.size()>=MAX_STOPS)return new ArrayList<Stop>();
+            double target=cursor+reach*fraction;
+            Stop best=null;double score=Double.POSITIVE_INFINITY;
+            for(Stop s:all){
+                double delta=s.progress-cursor,detour=2*s.offset*1.6;
+                if(delta<Math.min(3,reach*.05)||delta+detour>reach*.95||s.progress>=base-.1)continue;
+                if(delta<reach*.40&&reach>30)continue;
+                double rank=Math.abs(s.progress-target)*.025+s.offset*.65+s.price*5+(s.fresh?0:1000);
+                if(rank<score){score=rank;best=s;}
+            }
+            if(best==null)return new ArrayList<Stop>();
+            selected.add(best);cursor=best.progress;reach=fullReach-2*best.offset*1.6;
+        }
+        return selected;
+    }
+    static Plan evaluate(List<Stop> stops,double[] positions,double total,double minutes,double base,double baseMinutes,double cap,int level,double consumption,int manual,boolean full){
+        if(stops.isEmpty()||positions.length!=stops.size()||cap<=0||level<0||level>100||consumption<=0||manual==0||total<base-.5)return null;
+        Plan plan=new Plan();plan.km=total;plan.minutes=minutes;plan.extraKm=Math.max(0,total-base);plan.extraMinutes=Math.max(0,minutes-baseMinutes);
+        plan.initial=cap*level/100.0;plan.burn=burn(consumption,plan.initial,manual);plan.reserve=reserve(cap,plan.initial,manual);
+        double fuel=plan.initial,cursor=0;
+        for(int i=0;i<stops.size();i++){
+            double at=positions[i],next=i+1<positions.length?positions[i+1]:total;
+            if(!Double.isFinite(at)||at<cursor||next<at||next>total+.001)return null;
+            fuel-=(at-cursor)*plan.burn;
+            if(fuel+1e-6<plan.reserve)return null;
+            double required=(next-at)*plan.burn+plan.reserve;
+            if(required>cap+1e-6)return null;
+            double qty=full?cap-fuel:Math.min(cap-fuel,Math.max(0,Math.ceil((required-fuel)*10-1e-8)/10));
+            if(qty>.001){
+                Purchase p=new Purchase();p.stop=stops.get(i);p.km=at;p.before=fuel;p.quantity=qty;p.after=fuel+qty;p.cost=qty*p.stop.price;
+                plan.pump+=p.cost;plan.purchases.add(p);plan.fresh&=p.stop.fresh;
+            }
+            fuel+=qty;cursor=at;
+        }
+        plan.arrival=fuel-(total-cursor)*plan.burn;
+        if(plan.arrival+1e-6<plan.reserve||plan.purchases.isEmpty())return null;
+        plan.range=plan.arrival/plan.burn;return plan;
+    }
+}

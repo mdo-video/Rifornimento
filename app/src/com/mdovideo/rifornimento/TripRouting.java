@@ -44,7 +44,7 @@ final class TripRouting {
         try{
             c.setConnectTimeout(12000);c.setReadTimeout(18000);c.setInstanceFollowRedirects(false);c.setUseCaches(false);
             c.setRequestProperty("Accept","application/json");
-            c.setRequestProperty("User-Agent","Rifornimento/1.49 (+https://github.com/mdo-video/Rifornimento)");
+            c.setRequestProperty("User-Agent","Rifornimento/1.52 (+https://github.com/mdo-video/Rifornimento)");
             int code=c.getResponseCode();
             if(code==429||code==403){backoff();throw new IOException("Limite richieste del servizio raggiunto. Riprova più tardi.");}
             if(code!=200&&code!=400)throw new IOException("Servizio percorso non disponibile (HTTP "+code+").");
@@ -108,7 +108,7 @@ final class TripRouting {
     }
     private static String coordinate(TripLogic.Point p){return String.format(Locale.US,"%.6f,%.6f",p.lng,p.lat);}
     TripLogic.Route route(TripLogic.Point... points)throws Exception{
-        if(points.length<2||points.length>3)throw new IOException("Percorso non valido");
+        if(points.length<2||points.length>5)throw new IOException("Percorso non valido");
         StringBuilder coords=new StringBuilder(),radii=new StringBuilder();
         for(int i=0;i<points.length;i++){
             if(!italy(points[i].lat,points[i].lng))throw new IOException("Percorso non valido");

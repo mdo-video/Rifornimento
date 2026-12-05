@@ -6,3 +6,6 @@ Maximum 6 candidates per plan; 7-day price recency policy, reference fastest ver
 
 ## 1.49
 Local beta quota counts actual network requests (60/day), not plans; cached routes do not count. Private Android cache directory stores route responses up to 6h, 40 files/32MB; no background requests. Automatic mode targets reserve, one stop maximum. Existing rate spacing and server backoff maintained.
+
+## 1.52
+Fallback up to three corridor stops, two bounded candidate plans; verify each leg with OSRM and simulate fuel before/after stops. Budget is total; insufficient amount is explicitly flagged. Not global optimum. Existing 1200 km ceiling and service quota remain.
