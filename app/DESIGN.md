@@ -55,3 +55,6 @@ Autorizzare il dominio ufficiale thumb.wikimedia.org e verificare ogni redirect.
 
 ## Colore foto 1.73.4
 Colore richiesto sempre nella query e nei metadati; v7 separa cache specifica da vecchie foto indicative. Nessun fallback silenzioso. Stato foto visibile in Home, Garage, Impostazioni. Foto personale prevale; verifica testuale non equivale a verifica visiva.
+
+## Foto 1.73.5
+Categoria Commons del modello e categorie del file incluse nella ricerca; priorità esatta, poi solo grigio/argento con etichetta tonalità vicina. Cache v8. Nessuna garanzia di verifica visiva.

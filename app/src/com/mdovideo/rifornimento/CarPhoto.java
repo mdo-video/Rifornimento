@@ -18,9 +18,9 @@ final class CarPhoto {
  private static final Map<String,String> failures=Collections.synchronizedMap(new HashMap<String,String>());
  private static String safeError(Exception e){return e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
  private static final String COMMONS="https://commons.wikimedia.org/w/api.php";
- private static final String INFO="&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=330&iiextmetadatafilter=LicenseShortName%7CArtist%7CLicenseUrl%7CImageDescription%7CCategories";
+ private static final String INFO="&prop=imageinfo%7Ccategories&cllimit=40&iiprop=url%7Cextmetadata&iiurlwidth=330&iiextmetadatafilter=LicenseShortName%7CArtist%7CLicenseUrl%7CImageDescription%7CCategories";
  static String colorName(int color){return PhotoColor.label(color);}
- private static String cacheKey(int color,String car,String details){return key((color==0?"v6 ":"v7 ")+color+" "+car+" "+details);}
+ private static String cacheKey(int color,String car,String details){return key((color==0?"v6 ":"v8 ")+color+" "+car+" "+details);}
  private static String key(String value){return UUID.nameUUIDFromBytes(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();}
  private static File personal(android.content.Context c,String id,String car,String details){return new File(c.getFilesDir(),"car-photo-"+key(id+" "+car+" "+details)+".jpg");}
  static boolean hasPersonal(android.content.Context c,String id,String car,String details){return personal(c,id,car,details).isFile();}
@@ -62,7 +62,7 @@ final class CarPhoto {
     String[] lines=pair.length==1?new String[]{"Foto personale · salvata sul dispositivo"}:new String(read(new FileInputStream(pair[1]),20000),"UTF-8").split("\n",3);
     boolean own=pair.length==1;
     boolean verified=color>0&&!own&&pair[0].getName().equals(cacheKey(color,car,details)+".jpg");
-    String message=own?"Foto personale":color==0?"":verified?"Colore: "+colorName(color)+" · da descrizione foto":"Colore: "+colorName(color)+" · foto indicativa";
+    String message=own?"Foto personale":color==0?"":verified?"Colore: "+colorName(color)+(lines[0].contains("tonalità vicina")?" · tonalità vicina":" · da descrizione foto"):"Colore: "+colorName(color)+" · foto indicativa";
     if(color>0&&!own&&!verified)lines[0]+=" · colore scelto non verificato ("+colorName(color)+")";
     display(a,view,token,bmp,lines);
     photoStatus(a,view,token,status,message);
@@ -75,7 +75,7 @@ final class CarPhoto {
  }
  private static File[] resolve(android.content.Context ctx,String id,String car,String details,int color,boolean force){
   File own=personal(ctx,id,car,details);if(own.isFile())return new File[]{own};
-  String key=cacheKey(color,car,details),previous=key((color==0?"v5 ":"v6 ")+color+" "+car+" "+details);
+  String key=cacheKey(color,car,details),previous=key((color==0?"v5 ":"v7 ")+color+" "+car+" "+details);
   File image=new File(ctx.getCacheDir(),key+".jpg"),credit=new File(ctx.getCacheDir(),key+".txt");
   File oldImage=new File(ctx.getCacheDir(),previous+".jpg"),oldCredit=new File(ctx.getCacheDir(),previous+".txt");
   synchronized(locks[(key.hashCode()&0x7fffffff)%locks.length]){
@@ -97,7 +97,7 @@ final class CarPhoto {
    if(image.isFile()&&credit.isFile())return new File[]{image,credit};
    if(oldImage.isFile()&&oldCredit.isFile())return new File[]{oldImage,oldCredit};
    if(color>0){
-    for(String version:new String[]{"v5 "+color+" ","v6 0 ","v5 0 "}){
+    for(String version:new String[]{"v6 "+color+" ","v5 "+color+" ","v6 0 ","v5 0 "}){
      String fallback=key(version+car+" "+details);
      File f=new File(ctx.getCacheDir(),fallback+".jpg"),creditFallback=new File(ctx.getCacheDir(),fallback+".txt");
      if(f.isFile()&&creditFallback.isFile())return new File[]{f,creditFallback};
@@ -124,29 +124,43 @@ final class CarPhoto {
      // attempted with the existing search first, rather than silently ignoring them.
      if(generation.isEmpty()&&color==0)saved=articlePhoto(model,image,credit);
      String[] queries=generation.isEmpty()?new String[]{model+" "+year+" front",model+" "+year,model+" front",model}:new String[]{model+" "+generation+" front",model+" "+generation,model+" "+year};
-     for(String query:queries){
+     // Exact color first; gray/silver only as an explicitly labelled second pass.
+     for(int wanted:PhotoColor.priorities(color)){
       if(saved)break;
-      try{
-       String url=COMMONS+"?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit="+(color==0?15:35)+INFO+"&gsrsearch="+URLEncoder.encode(PhotoColor.query(query,color)+" filetype:bitmap","UTF-8");
-       JSONObject pages=pages(url);
-       ArrayList<JSONObject> results=new ArrayList<JSONObject>();
-       for(Iterator<String> it=pages.keys();it.hasNext();)results.add(pages.getJSONObject(it.next()));
-       Collections.sort(results,(x,y)->Integer.compare(x.optInt("index",999),y.optInt("index",999)));
-       for(JSONObject page:results){
-        try{
-         JSONObject info=page.getJSONArray("imageinfo").getJSONObject(0),meta=info.getJSONObject("extmetadata");
-         String title=page.optString("title").toLowerCase(Locale.ROOT);
-         if(title.matches(".*\\b(interior|engine|logo|dashboard|wheel|brochure|badge)\\b.*"))continue;
-         String evidence=(title+" "+val(meta,"ImageDescription")+" "+val(meta,"Categories")).toLowerCase(Locale.ROOT);
-         boolean match=true;
-         for(String word:model.toLowerCase(Locale.ROOT).split("\\s+"))if(!java.util.regex.Pattern.compile("(?<![a-z0-9])"+java.util.regex.Pattern.quote(word)+"(?![a-z0-9])").matcher(evidence).find()){match=false;break;}
-         if(!match)continue;
-         if(!generation.isEmpty()&&!java.util.regex.Pattern.compile("\\b"+generation+"\\b").matcher(evidence).find())continue;
-         if(!PhotoColor.matches(color,title+" "+val(meta,"ImageDescription")+" "+val(meta,"Categories")))continue;
-         if(saveLicensed(info,image,credit)){saved=true;break;}
-        }catch(Exception ex){if(ex instanceof IOException)networkFailure=ex;}
-       }
-      }catch(Exception ex){if(ex instanceof IOException)networkFailure=ex;}
+      List<String> urls=new ArrayList<String>();
+      for(String query:queries){
+       urls.add(COMMONS+"?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit="+(color==0?15:35)+INFO+"&gsrsearch="+URLEncoder.encode(PhotoColor.query(query,wanted)+" filetype:bitmap","UTF-8"));
+      }
+      if(wanted>0){
+       // A model's Commons category includes images with color only in categories,
+       // not in the file title or full-text search index.
+       urls.add(0,COMMONS+"?action=query&format=json&generator=categorymembers&gcmnamespace=6&gcmtype=file&gcmlimit=50"+INFO+"&gcmtitle="+URLEncoder.encode("Category:"+model,"UTF-8"));
+      }
+      for(String url:urls){
+       if(saved)break;
+       try{
+        JSONObject pages=pages(url);
+        ArrayList<JSONObject> results=new ArrayList<JSONObject>();
+        for(Iterator<String> it=pages.keys();it.hasNext();)results.add(pages.getJSONObject(it.next()));
+        Collections.sort(results,(x,y)->Integer.compare(x.optInt("index",999),y.optInt("index",999)));
+        for(JSONObject page:results){
+         try{
+          JSONObject info=page.getJSONArray("imageinfo").getJSONObject(0),meta=info.getJSONObject("extmetadata");
+          String title=page.optString("title").toLowerCase(Locale.ROOT);
+          if(title.matches(".*\\b(interior|engine|logo|dashboard|wheel|brochure|badge|rear|wordmark)\\b.*"))continue;
+          String evidence=(title+" "+val(meta,"ImageDescription")+" "+val(meta,"Categories")).toLowerCase(Locale.ROOT);
+          JSONArray categories=page.optJSONArray("categories");
+          if(categories!=null)for(int i=0;i<categories.length();i++){JSONObject cat=categories.optJSONObject(i);if(cat!=null)evidence+=" "+cat.optString("title").toLowerCase(Locale.ROOT);}
+          boolean match=true;
+          for(String word:model.toLowerCase(Locale.ROOT).split("\\s+"))if(!java.util.regex.Pattern.compile("(?<![a-z0-9])"+java.util.regex.Pattern.quote(word)+"(?![a-z0-9])").matcher(evidence).find()){match=false;break;}
+          if(!match)continue;
+          if(!generation.isEmpty()&&!java.util.regex.Pattern.compile("\\b"+generation+"\\b").matcher(evidence).find())continue;
+          if(!PhotoColor.matches(wanted,evidence))continue;
+          if(saveLicensed(info,image,credit,wanted!=color?" · tonalità vicina ("+PhotoColor.label(wanted)+")":"")){saved=true;break;}
+         }catch(Exception ex){if(ex instanceof IOException)networkFailure=ex;}
+        }
+       }catch(Exception ex){if(ex instanceof IOException)networkFailure=ex;}
+      }
      }
      // Never use an unfiltered article image as a verified color match.
      if(!saved&&networkFailure!=null)throw networkFailure;
@@ -211,7 +225,8 @@ final class CarPhoto {
    }catch(Exception ignored){}
   }return false;
  }
- private static boolean saveLicensed(JSONObject info,File image,File credit)throws Exception{
+ private static boolean saveLicensed(JSONObject info,File image,File credit)throws Exception{return saveLicensed(info,image,credit,"");}
+ private static boolean saveLicensed(JSONObject info,File image,File credit,String note)throws Exception{
   JSONObject meta=info.getJSONObject("extmetadata");
   String license=val(meta,"LicenseShortName"),author=val(meta,"Artist"),licenseUrl=val(meta,"LicenseUrl");
   if(!(license.matches("CC BY(?:-SA)? [1-4]\\.[05](?: .*)?")||license.equals("CC0")||license.equals("Public domain")))return false;
@@ -221,7 +236,7 @@ final class CarPhoto {
   File temp=File.createTempFile("car-image-",".tmp",image.getParentFile()),attribution=File.createTempFile("car-credit-",".tmp",image.getParentFile());
   try{
    try(FileOutputStream f=new FileOutputStream(temp)){if(!bmp.compress(Bitmap.CompressFormat.JPEG,90,f))return false;}
-   try(FileOutputStream f=new FileOutputStream(attribution)){f.write((author+" · "+license+" · Wikimedia Commons · immagine indicativa, miniatura ridimensionata\n"+info.getString("descriptionurl")+"\n"+licenseUrl).getBytes("UTF-8"));}
+   try(FileOutputStream f=new FileOutputStream(attribution)){f.write((author+" · "+license+" · Wikimedia Commons · immagine indicativa, miniatura ridimensionata"+note+"\n"+info.getString("descriptionurl")+"\n"+licenseUrl).getBytes("UTF-8"));}
    if(!temp.renameTo(image)||!attribution.renameTo(credit)){image.delete();credit.delete();return false;}
    return true;
   }finally{temp.delete();attribution.delete();bmp.recycle();}
