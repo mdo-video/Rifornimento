@@ -70,6 +70,22 @@ public class TripTest{
             if(joined.km!=25||joined.minutes!=21||joined.legKm.length!=2||joined.legKm[1]!=13)throw new AssertionError("offline legs");
             try{TripLogic.joinLegs(java.util.Arrays.asList(a1,a1));throw new AssertionError("disconnected legs");}catch(java.io.IOException expected){}
         }catch(java.io.IOException e){throw new AssertionError(e);}
+        TripMulti.Plan close=new TripMulti.Plan(),detour=new TripMulti.Plan();
+        close.pump=65;close.arrival=10;close.reserve=10;close.extraMinutes=2;close.extraKm=1;
+        detour.pump=63.67;detour.arrival=10;detour.reserve=10;detour.extraMinutes=40;detour.extraKm=42.1;
+        check(TripMulti.select(Arrays.asList(detour,close),1.9,TripLogic.BALANCED,.25,Double.POSITIVE_INFINITY)==close,"balanced rejects costly time detour");
+        check(TripMulti.select(Arrays.asList(close,detour),1.9,TripLogic.ECONOMY,.25,Double.POSITIVE_INFINITY)==detour,"economy favors cash saving");
+        check(TripMulti.select(Arrays.asList(close,detour),1.9,TripLogic.FAST,.25,Double.POSITIVE_INFINITY)==close,"fast favors shortest time");
+        check(TripMulti.select(Arrays.asList(close,detour),1.9,TripLogic.BALANCED,.25,64)==detour,"honor feasible budget");
+        detour.fresh=false;check(TripMulti.select(Arrays.asList(detour,close),1.9,TripLogic.ECONOMY,.25,Double.POSITIVE_INFINITY)==close,"recent prices first");
+        check(Math.abs(TripLogic.comparable(70,15,10,2)-60)<1e-8,"equal residual fuel");
+        check(TripLogic.profile(TripLogic.AVOID_TOLLS).equals("car-fast-avoid-tolls"),"explicit toll profile");
+        Fuel.Dataset corridorData=new Fuel.Dataset();
+        for(int i=1;i<=9;i++){
+            Fuel.Station s=new Fuel.Station();s.id=""+i;s.lat=42+i*.01;s.lng=14;s.price[0][0]=1.8;s.communicated[0][0]=now;corridorData.stations.add(s);
+        }
+        List<TripMulti.Stop> projected=TripMulti.candidates(corridorData,cor,null,0,0,now);
+        check(projected.size()==9,"reuse projected corridor");
         System.out.println("Trip logic tests OK");
     }
 }

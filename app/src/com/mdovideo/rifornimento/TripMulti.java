@@ -28,10 +28,10 @@ final class TripMulti {
     }
     static List<Stop> choose(Fuel.Dataset d,TripLogic.Corridor out,TripLogic.Corridor back,int fuel,int mode,double cap,int level,double consumption,int manual,double fraction,long now){return choose(d,out,back,fuel,mode,cap,level,consumption,manual,fraction,now,TripLogic.DEFAULT_RESERVE);}
     static List<Stop> choose(Fuel.Dataset d,TripLogic.Corridor out,TripLogic.Corridor back,int fuel,int mode,double cap,int level,double consumption,int manual,double fraction,long now,int percent){
-        List<Stop> all=new ArrayList<Stop>(),selected=new ArrayList<Stop>();
-        double initial=cap*level/100.0,burn=burn(consumption,initial,manual),reserve=reserve(cap,initial,manual,percent);
-        if(!(cap>0)||level<0||level>100||!(burn>0)||manual==0||initial<reserve)return selected;
-        double base=out.km+(back==null?0:back.km),reach=(initial-reserve)/burn,fullReach=(cap-reserve)/burn;
+        return chooseFrom(candidates(d,out,back,fuel,mode,now),out.km+(back==null?0:back.km),cap,level,consumption,manual,fraction,percent,-1,TripLogic.CORRIDOR);
+    }
+    static List<Stop> candidates(Fuel.Dataset d,TripLogic.Corridor out,TripLogic.Corridor back,int fuel,int mode,long now){
+        List<Stop> all=new ArrayList<Stop>();
         for(Fuel.Station s:d.stations){
             double price=s.priceFor(fuel,mode);if(!(price>0)||!Double.isFinite(price))continue;
             for(int leg=0;leg<(back==null?1:2);leg++){
@@ -40,23 +40,57 @@ final class TripMulti {
                 Stop stop=new Stop();stop.station=s;stop.leg=leg;stop.progress=p.progress+(leg==0?0:out.km);stop.offset=p.distance;stop.price=price;stop.fresh=TripLogic.fresh(s,fuel,mode,now);all.add(stop);
             }
         }
-        double cursor=0;
+        return all;
+    }
+    static List<Stop> chooseFrom(List<Stop> all,double base,double cap,int level,double consumption,int manual,double fraction,int percent,int policy,double maxOffset){
+        List<Stop> selected=new ArrayList<Stop>();
+        double initial=cap*level/100.0,burn=burn(consumption,initial,manual),reserve=reserve(cap,initial,manual,percent);
+        if(!(cap>0)||level<0||level>100||!(burn>0)||manual==0||initial<reserve)return selected;
+        double reach=(initial-reserve)/burn,fullReach=(cap-reserve)/burn,cursor=0;
         while(base-cursor>reach-.001){
             if(selected.size()>=MAX_STOPS)return new ArrayList<Stop>();
             double target=cursor+reach*fraction;
             Stop best=null;double score=Double.POSITIVE_INFINITY;
             for(Stop s:all){
+                if(s.offset>maxOffset)continue;
                 double delta=s.progress-cursor,detour=2*s.offset*1.6;
                 if(delta<Math.min(3,reach*.05)||delta+detour>reach*.95||s.progress>=base-.1)continue;
                 // Earlier stops can be useful on long routes with sparse station coverage.
                 if(delta<reach*.25&&reach>30)continue;
-                double rank=Math.abs(s.progress-target)*.025+s.offset*.65+s.price*5+(s.fresh?0:1000);
+                double qty=Math.min(cap-reserve,Math.max(3,fullReach*burn*.65));
+                double rank=policy<0?Math.abs(s.progress-target)*.025+s.offset*.65+s.price*5:
+                  Math.abs(s.progress-target)*(policy==TripLogic.ECONOMY?.012:.018)+s.offset*(policy==TripLogic.FAST?8:policy==TripLogic.ECONOMY?2.0:5.0)+s.price*qty*(policy==TripLogic.FAST?.25:1);
+                rank+=s.fresh?0:1000;
                 if(rank<score){score=rank;best=s;}
             }
             if(best==null)return new ArrayList<Stop>();
             selected.add(best);cursor=best.progress;reach=fullReach-2*best.offset*1.6;
         }
         return selected;
+    }
+    static String signature(List<Stop> stops){
+        StringBuilder s=new StringBuilder();for(Stop stop:stops)s.append(stop.leg).append(':').append(stop.station.id).append(':').append(stop.station.lat).append(':').append(stop.station.lng).append(';');return s.toString();
+    }
+    static double score(Plan p,double reference,int policy){
+        return TripLogic.comparable(p.pump,p.arrival,p.reserve,reference)+p.extraMinutes*TripLogic.minuteValue(policy)+p.purchases.size()*TripLogic.stopPenalty(policy);
+    }
+    static Plan select(List<Plan> plans,double reference,int policy,double minimum,double budget){
+        Plan best=null,baseline=null;
+        boolean fresh=false,within=false;
+        for(Plan p:plans)if(p.fresh)fresh=true;
+        for(Plan p:plans)if((!fresh||p.fresh)&&p.pump<=budget+.005)within=true;
+        for(Plan p:plans){
+            if(fresh&&!p.fresh||within&&p.pump>budget+.005)continue;
+            if(baseline==null||p.extraMinutes<baseline.extraMinutes-.01||Math.abs(p.extraMinutes-baseline.extraMinutes)<=.01&&p.extraKm<baseline.extraKm-.01)baseline=p;
+        }
+        if(baseline==null||policy==TripLogic.FAST)return baseline;
+        best=baseline;double baseCost=TripLogic.comparable(baseline.pump,baseline.arrival,baseline.reserve,reference);
+        for(Plan p:plans){
+            if(fresh&&!p.fresh||within&&p.pump>budget+.005)continue;
+            double saving=baseCost-TripLogic.comparable(p.pump,p.arrival,p.reserve,reference);
+            if((p.extraMinutes<=baseline.extraMinutes+.1&&p.extraKm<=baseline.extraKm+.1||saving>=minimum)&&score(p,reference,policy)<score(best,reference,policy)-.00001)best=p;
+        }
+        return best;
     }
     static Plan evaluate(List<Stop> stops,double[] positions,double total,double minutes,double base,double baseMinutes,double cap,int level,double consumption,int manual,boolean full){return evaluate(stops,positions,total,minutes,base,baseMinutes,cap,level,consumption,manual,full,TripLogic.DEFAULT_RESERVE);}
     static Plan evaluate(List<Stop> stops,double[] positions,double total,double minutes,double base,double baseMinutes,double cap,int level,double consumption,int manual,boolean full,int percent){

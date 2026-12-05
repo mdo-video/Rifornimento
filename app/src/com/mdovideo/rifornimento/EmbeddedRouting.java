@@ -13,10 +13,10 @@ final class EmbeddedRouting {
     static boolean segmentName(String s){return s!=null&&s.matches("[EW][0-9]{1,3}_[NS][0-9]{1,2}\\.rd5");}
     static File[] maps(Context c){File[] files=segments(c).listFiles(new FilenameFilter(){public boolean accept(File d,String n){return segmentName(n)&&new File(d,n).isFile()&&new File(d,n).length()>0;}});return files==null?new File[0]:files;}
     static String tile(TripLogic.Point p){int x=(int)Math.floor(p.lng/5)*5,y=(int)Math.floor(p.lat/5)*5;return (x<0?"W":"E")+Math.abs(x)+"_"+(y<0?"S":"N")+Math.abs(y)+".rd5";}
-    private static File profiles(Context c)throws IOException{
+    private static File profiles(Context c,String profile)throws IOException{
         File dir=new File(c.getFilesDir(),"routing/profiles-"+VERSION);
         if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("BRouter: spazio profili non disponibile.");
-        for(String name:new String[]{"lookups.dat",PROFILE+".brf"}){
+        for(String name:new String[]{"lookups.dat",profile+".brf"}){
             File dest=new File(dir,name);
             if(dest.isFile()&&dest.length()>0)continue;
             File tmp=File.createTempFile("profile-",".tmp",dir);
@@ -27,12 +27,13 @@ final class EmbeddedRouting {
         }
         return dir;
     }
-    static JSONObject leg(Context c,TripLogic.Point a,TripLogic.Point b)throws Exception{
+    static JSONObject leg(Context c,TripLogic.Point a,TripLogic.Point b,String routeProfile)throws Exception{
+        if(!Arrays.asList("car-fast","car-eco","car-fast-avoid-tolls").contains(routeProfile))throw new IOException("Profilo non supportato");
         synchronized(LOCK){
             if(Thread.currentThread().isInterrupted())throw new InterruptedException();
             File dir=segments(c);
             for(TripLogic.Point p:new TripLogic.Point[]{a,b})if(!new File(dir,tile(p)).isFile())throw new IOException("BRouter: manca la mappa "+tile(p)+". Scaricala in Gestione mappe.");
-            File profile=new File(profiles(c),PROFILE+".brf");
+            File profile=new File(profiles(c,routeProfile),routeProfile+".brf");
             RoutingContext rc=new RoutingContext();rc.localFunction=profile.getAbsolutePath();
             rc.memoryclass=(int)Math.max(24,Math.min(96,Runtime.getRuntime().maxMemory()/1024/1024/3));
             RoutingParamCollector collector=new RoutingParamCollector();

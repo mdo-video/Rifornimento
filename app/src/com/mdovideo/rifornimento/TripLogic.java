@@ -6,6 +6,23 @@ final class TripLogic {
     static boolean singleStopPossible(double need,double capacity,int reservePercent){return !Double.isFinite(need)||!(capacity>0)||need<=capacity-reserve(capacity,reservePercent)+1e-6;}
     static boolean validRouteShape(int points,int legs,int geometry,double km,double minutes){return points>=2&&legs==points-1&&geometry>=2&&Double.isFinite(km)&&km>0&&Double.isFinite(minutes)&&minutes>=0;}
     static final double MINUTE_VALUE=.15;
+    static final int BALANCED=0,ECONOMY=1,FAST=2,AVOID_TOLLS=3;
+    static int policy(int n){return n>=0&&n<=3?n:BALANCED;}
+    static String profile(int n){return n==ECONOMY?"car-eco":n==AVOID_TOLLS?"car-fast-avoid-tolls":"car-fast";}
+    static double minuteValue(int n){return n==ECONOMY?0:n==FAST?.35:MINUTE_VALUE;}
+    static double stopPenalty(int n){return n==ECONOMY?0:n==FAST?2.5:.75;}
+    static double comparable(double pump,double arrival,double reserve,double reference){
+        return pump-(Double.isFinite(arrival)&&Double.isFinite(reserve)?(arrival-reserve)*reference:0);
+    }
+    static double policyScore(Result r,int policy){return r.score+r.extraMin*minuteValue(policy);}
+    static Result recommend(List<Result> results,double minimum,int policy){
+        Result baseline=referenceStop(results);if(baseline==null)return null;
+        if(policy==FAST)return baseline;
+        Result best=baseline;
+        for(Result r:results)if(r.candidate.fresh&&policyScore(r,policy)<policyScore(best,policy)-.00001&&
+          (r.extraMin<=baseline.extraMin+.1||baseline.score-r.score>=minimum))best=r;
+        return best;
+    }
     static final int MAX_CANDIDATES=6;
     static final long FRESH_MS=7L*24*60*60*1000;
     static final int DEFAULT_RESERVE=15;

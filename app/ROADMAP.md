@@ -24,3 +24,6 @@ Principio UX per tutte le milestone: azione primaria evidente, informazioni esse
 
 ### 1.66.1 — rifiniture UX
 Pulsanti indicazioni andata/ritorno equivalenti, avanzamento nel pulsante di annullamento basato su macro-fasi effettivamente completate (4 solo andata, 5 A/R), senza stima del tempo residuo. Regola permanente: azioni equivalenti con lo stesso stile; feedback di avanzamento per operazioni lunghe. Restano da estendere agli altri flussi e testare su dispositivo. La milestone 1.67 resta dedicata all'ottimizzazione.
+
+### 1.67 — ottimizzazione e profili (implementazione iniziale)
+Confronto fino a cinque combinazioni offline (due online), priorità ai prezzi recenti e ai piani entro budget quando disponibili; profili Equilibrato, Economico, Veloce, Evita pedaggi. Il profilo pedaggi penalizza le strade a pagamento, non garantisce assenza di pedaggi né importi. Test JVM sintetici aggiunti; verificare confronto reale Milano/Torino, tempi di calcolo e profili su Android. Prossimo obiettivo 1.68: risparmio effettivo con riferimento esplicito, non una promessa di risparmio.

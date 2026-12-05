@@ -13,7 +13,11 @@ cp "$BROUTER_SOURCE/LICENSE" assets/brouter/LICENSE.txt
 cp "$BROUTER_SOURCE/misc/profiles2/lookups.dat" assets/brouter/
 sh "$BROUTER_SOURCE/misc/scripts/generate_profile_variants.sh"
 cp "$BROUTER_SOURCE/misc/profiles2/car-fast.brf" assets/brouter/
-test -s assets/brouter/car-fast.brf
+cp "$BROUTER_SOURCE/misc/profiles2/car-eco.brf" assets/brouter/
+# Explicitly enable the upstream toll avoidance switch; profile name is local.
+sed -E 's/^(assign[[:space:]]+avoid_toll[[:space:]]*=[[:space:]]*)false/\1true/' assets/brouter/car-fast.brf > assets/brouter/car-fast-avoid-tolls.brf
+grep -Eq '^assign[[:space:]]+avoid_toll[[:space:]]*=[[:space:]]*true' assets/brouter/car-fast-avoid-tolls.brf
+test -s assets/brouter/car-fast.brf && test -s assets/brouter/car-eco.brf
 modules=(brouter-util brouter-codec brouter-expressions brouter-mapaccess brouter-core)
 : > build/brouter-sources.txt
 for module in "${modules[@]}"; do find "$BROUTER_SOURCE/$module/src/main/java" -name '*.java' >> build/brouter-sources.txt; done

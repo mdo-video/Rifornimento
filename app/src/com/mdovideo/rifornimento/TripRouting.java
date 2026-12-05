@@ -26,7 +26,8 @@ final class TripRouting {
     private final Context context;
     private final String base;
     private final boolean offline,embedded;
-    TripRouting(Context c){context=c.getApplicationContext();base=endpoint(c);offline=offline(c);embedded=embedded(c);}
+    private final String profile;
+    TripRouting(Context c){context=c.getApplicationContext();base=endpoint(c);offline=offline(c);embedded=embedded(c);profile=TripLogic.profile(c.getSharedPreferences("trip_private",Context.MODE_PRIVATE).getInt("trip_policy",0));}
     static boolean embedded(Context c){return offline(c)&&c.getSharedPreferences("trip_private",Context.MODE_PRIVATE).getBoolean("routing_embedded",true);}
     static boolean offline(Context c){return c.getSharedPreferences("trip_private",Context.MODE_PRIVATE).getBoolean("routing_brouter",true);}
     static String attribution(Context c){return embedded(c)?"Percorsi: BRouter integrato · © OpenStreetMap contributors":offline(c)?"Percorsi: BRouter offline · © OpenStreetMap contributors":BASE.equals(endpoint(c))?"Percorsi: "+CREDIT:"Percorsi: OSRM dedicato · © OpenStreetMap contributors";}
@@ -148,10 +149,10 @@ final class TripRouting {
         List<TripLogic.Route> legs=new ArrayList<TripLogic.Route>();
         for(int i=0;i<points.length-1;i++){
             if(Thread.currentThread().isInterrupted())throw new InterruptedException();
-            String key=(embedded?"embedded-"+EmbeddedRouting.VERSION+"-car-fast-v1-"+RoutingMapStore.revision(context)+"|":"brouter-car-fast-v1|")+coordinate(points[i])+";"+coordinate(points[i+1]);
+            String key=(embedded?"embedded-"+EmbeddedRouting.VERSION+"-"+profile+"-v1-"+RoutingMapStore.revision(context)+"|":"brouter-car-fast-v1|")+coordinate(points[i])+";"+coordinate(points[i+1]);
             JSONObject root=readCache(key);TripLogic.Route leg=null;
             if(root!=null)try{leg=parseRoute(root,2);}catch(Exception e){try{cacheFile(key).delete();}catch(Exception ignored){}}
-            if(leg==null){root=embedded?EmbeddedRouting.leg(context,points[i],points[i+1]):BRouterRouting.leg(context,points[i],points[i+1]);leg=parseRoute(root,2);saveCache(key,root);}
+            if(leg==null){root=embedded?EmbeddedRouting.leg(context,points[i],points[i+1],profile):BRouterRouting.leg(context,points[i],points[i+1]);leg=parseRoute(root,2);saveCache(key,root);}
             double startLimit=i==0?.35:.08,endLimit=i==points.length-2?.35:.08;
             if(Fuel.haversine(points[i].lat,points[i].lng,leg.points.get(0).lat,leg.points.get(0).lng)>startLimit||Fuel.haversine(points[i+1].lat,points[i+1].lng,leg.points.get(leg.points.size()-1).lat,leg.points.get(leg.points.size()-1).lng)>endLimit)throw new IOException("BRouter: punto troppo distante dalla strada.");
             legs.add(leg);

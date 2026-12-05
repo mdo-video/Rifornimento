@@ -30,3 +30,6 @@ User-initiated Italy tile groups or single 5x5-degree segments, one sequential H
 
 ## 1.66
 Progressive disclosure across the app. Integrated engine is the default for new preferences only; explicit previous selections remain unchanged. No maps opens map manager; no automatic geographic tile detection yet. Trip budget/reserve/engine under options, warnings and source attribution retained. No route algorithm changes.
+
+## 1.67
+Reuse station projections; evaluate up to five distinct multi-stop variants on the embedded engine (two online/companion), including narrow corridor and legacy choices. Every shown plan still passes road-leg and fuel-reserve validation. Selection favors recent prices, feasible budget where available, and profile-dependent generalized cost; normalize pump cost by final fuel above reserve, so detour fuel is not charged twice. The fastest policy chooses the shortest verified additional time. No global optimum guarantee. Embedded BRouter fast/eco profiles from pinned upstream, toll avoidance uses explicit avoid_toll=true in fast profile; profile-separated cache. Toll tags may be incomplete, external navigation can differ; no toll price data, no live traffic. Economy and toll avoidance require embedded engine. No new map infrastructure or commercial readiness claim.
