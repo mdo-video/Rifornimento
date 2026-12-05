@@ -108,7 +108,7 @@ public class TripActivity extends Activity {
         vehicleLabel=Ui.text(this,"",13,Ui.MUTED);tripForm.addView(vehicleLabel,Ui.wide(this,14));refreshVehicleLabel();
         optionsLabel=Ui.text(this,"",14,Ui.ACCENT);optionsLabel.setMinHeight(Ui.dp(this,44));optionsLabel.setGravity(Gravity.CENTER_VERTICAL);tripForm.addView(optionsLabel);
         tripOptions=Ui.column(this);tripOptions.setVisibility(View.GONE);tripForm.addView(tripOptions);tripOptions.addView(roundButton);tripOptions.addView(fullButton,Ui.wide(this,4));refreshTripOptions();
-        if(Prefs.supportedFuels(this).length>1){tripFuelLabel=Ui.text(this,"Carburante: "+Fuel.NAMES[Prefs.fuel(this)]+" ▾",14,Ui.ACCENT);tripFuelLabel.setMinHeight(Ui.dp(this,44));tripFuelLabel.setGravity(Gravity.CENTER_VERTICAL);tripFuelLabel.setOnClickListener(v->{if(!busy)pickTripFuel();});tripOptions.addView(tripFuelLabel);}
+        if(Prefs.supportedFuels(this).length>1){tripFuelLabel=Ui.text(this,"Carburante: "+dualLabel()+" ▾",14,Ui.ACCENT);tripFuelLabel.setMinHeight(Ui.dp(this,44));tripFuelLabel.setGravity(Gravity.CENTER_VERTICAL);tripFuelLabel.setOnClickListener(v->{if(!busy)pickTripFuel();});tripOptions.addView(tripFuelLabel);}
         optionsLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(busy)return;boolean open=tripOptions.getVisibility()!=View.VISIBLE;tripOptions.setVisibility(open?View.VISIBLE:View.GONE);refreshTripOptions();}});
         reserveLabel=Ui.text(this,"Riserva minima "+Prefs.tripReserve(this)+"% ▾",13,Ui.ACCENT);reserveLabel.setMinHeight(Ui.dp(this,44));reserveLabel.setGravity(Gravity.CENTER_VERTICAL);reserveLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)TripOptions.reserve(TripActivity.this,new Runnable(){public void run(){reserveLabel.setText("Riserva minima "+Prefs.tripReserve(TripActivity.this)+"% ▾");results.removeAllViews();status.setText("");}});}});tripOptions.addView(reserveLabel);
         profileLabel=Ui.text(this,"",13,Ui.ACCENT);profileLabel.setMinHeight(Ui.dp(this,44));profileLabel.setGravity(Gravity.CENTER_VERTICAL);profileLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)pickProfile();}});tripOptions.addView(profileLabel);
@@ -440,7 +440,7 @@ public class TripActivity extends Activity {
     private void showDepartureReserve(double km,int fuel,boolean both){
         results.removeAllViews();status.setText(Fuel.n1(km)+" km · percorso calcolato");collapseForm();
         LinearLayout c=Ui.card(this);c.addView(Ui.text(this,"Rifornisci prima di partire",20,Ui.TEXT));
-        c.addView(Ui.text(this,both?"Uno o entrambi i serbatoi sono sotto la riserva impostata, oppure non resta autonomia utilizzabile.":"Il serbatoio "+Fuel.NAMES[fuel]+" è già alla riserva impostata o sotto.",14,Ui.MUTED),Ui.wide(this,6));
+        c.addView(Ui.text(this,both?"Non resta autonomia utilizzabile sopra la riserva nei due serbatoi. Controlla anche che capacità, livelli e consumi siano validi.":"Il serbatoio "+Fuel.NAMES[fuel]+" è già alla riserva impostata o sotto.",14,Ui.MUTED),Ui.wide(this,6));
         c.addView(Ui.text(this,"Non abbasso la riserva per ottenere un percorso. Verifica un distributore vicino e aggiorna i livelli dopo il rifornimento.",13,Ui.MUTED),Ui.wide(this,6));
         Button level=Ui.button(this,"Aggiorna livelli",Ui.OUTLINED);level.setOnClickListener(v->startActivity(new Intent(this,GarageActivity.class)));c.addView(level,Ui.wide(this,5));
         if(!both&&Prefs.supportedFuels(this).length==2){Button auto=Ui.button(this,"Usa entrambi i serbatoi",Ui.FILLED);auto.setOnClickListener(v->{dualAuto=true;tripForm.setVisibility(View.VISIBLE);editTrip.setVisibility(View.GONE);refreshVehicleLabel();begin();});c.addView(auto,Ui.wide(this,5));}
@@ -495,21 +495,32 @@ public class TripActivity extends Activity {
             finally{progress(token,hi,label,"Combinazione esaminata");}
         }
         final TripDual.Plan chosen=best;final int count=verified;
-        ui.post(()->{if(token!=generation||isDestroyed())return;finishProgress();setBusy(false);if(chosen==null){results.removeAllViews();collapseForm();status.setText(Fuel.n1(base)+" km · percorso calcolato");LinearLayout c=Ui.card(this);c.addView(Ui.text(this,"Nessun piano bifuel verificato",20,Ui.TEXT));c.addView(Ui.text(this,"Non ho trovato soste sufficienti rispettando entrambe le riserve. Verifica livelli e distributori prima di partire.",14,Ui.MUTED),Ui.wide(this,6));results.addView(c);addAci(base);}else showDual(a,b,out,back,tanks,chosen,count,budget);});
+        ui.post(()->{if(token!=generation||isDestroyed())return;finishProgress();setBusy(false);if(chosen==null){results.removeAllViews();collapseForm();status.setText(Fuel.n1(base)+" km · percorso calcolato");LinearLayout c=Ui.card(this);c.addView(Ui.text(this,"Nessun piano bifuel verificato",20,Ui.TEXT));c.addView(Ui.text(this,"Non ho trovato soste sufficienti senza consumare le riserve. Verifica livelli e distributori prima di partire.",14,Ui.MUTED),Ui.wide(this,6));results.addView(c);addAci(base);}else showDual(a,b,out,back,tanks,chosen,count,budget);});
     }
     private void showDual(TripRouting.Place a,TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,TripDual.Tank[] t,TripDual.Plan p,int verified,double budget){
-        results.removeAllViews();collapseForm();status.setText(Fuel.n1(p.km)+" km · "+Math.round(p.minutes)+" min stimati");
+        results.removeAllViews();collapseForm();status.setText(Fuel.n1(p.km)+" km · "+(Math.round(p.minutes)/60)+" h "+Math.round(p.minutes)%60+" min stimati");
         results.addView(Ui.text(this,a.label+" – "+b.label+(back==null?"":" · A/R"),13,Ui.MUTED),Ui.wide(this,4));
         LinearLayout summary=Ui.card(this);summary.addView(Ui.text(this,Fuel.e2(p.pump)+" €",28,Ui.ACCENT));summary.addView(Ui.text(this,"Automatica · "+p.purchases.size()+" soste · "+verified+" piani verificati",14,Ui.TEXT),Ui.wide(this,4));
         summary.addView(Ui.text(this,"Priorità di consumo: "+Fuel.NAMES[t[p.first].fuel]+", poi "+Fuel.NAMES[t[1-p.first].fuel]+". Cambio carburante necessario prima della riserva.",13,Ui.MUTED),Ui.wide(this,4));
+        double baseKm=out.km+(back==null?0:back.km),baseMin=out.minutes+(back==null?0:back.minutes);
+        summary.addView(Ui.text(this,"Differenza dal percorso base: "+String.format(Locale.ITALY,"%+.1f",p.km-baseKm)+" km · "+String.format(Locale.ITALY,"%+d",Math.round(p.minutes-baseMin))+" min",12,Ui.MUTED),Ui.wide(this,4));
+        for(int i=0;i<2;i++)if(t[i].initial<t[i].reserve-1e-7)summary.addView(Ui.text(this,Fuel.NAMES[t[i].fuel]+" inizialmente sotto riserva: utilizzabile solo dopo un rifornimento sufficiente.",13,Ui.MUTED),Ui.wide(this,3));
         if(!automatic&&!full&&p.pump>budget+.005)summary.addView(Ui.text(this,"Budget insufficiente di "+Fuel.e2(p.pump-budget)+" €.",14,Ui.DANGER));
         if(!p.fresh)summary.addView(Ui.text(this,"Prezzi da verificare prima di partire.",14,Ui.DANGER));
-        results.addView(summary,Ui.wide(this,6));int n=0;
+        results.addView(summary,Ui.wide(this,6));
+        if(!p.changes.isEmpty()){
+            LinearLayout changes=Ui.card(this);changes.addView(Ui.text(this,"Utilizzo carburanti",17,Ui.TEXT));
+            for(TripDual.Change change:p.changes)changes.addView(Ui.text(this,(change.km<.001?"Partenza":"Dopo circa "+Fuel.n1(change.km)+" km")+" · "+Fuel.NAMES[t[change.tank].fuel],13,Ui.MUTED),Ui.wide(this,4));
+            changes.addView(Ui.text(this,"Commutazioni stimate: verifica che il veicolo consenta la selezione del carburante.",12,Ui.MUTED),Ui.wide(this,4));results.addView(changes,Ui.wide(this,6));
+        }
+        int n=0;
         for(TripDual.Purchase purchase:p.purchases){
             TripMulti.Stop s=purchase.stop.stop;int fuel=t[purchase.stop.tank].fuel;String unit=fuel==3?" kg":" L";
-            LinearLayout c=Ui.card(this);c.addView(Ui.text(this,"Sosta "+(++n)+" · "+(s.leg==0?"Andata":"Ritorno")+" · dopo "+Fuel.n1(purchase.km)+" km",13,Ui.ACCENT));c.addView(Ui.text(this,s.station.title,18,Ui.TEXT));c.addView(Ui.text(this,s.station.address,13,Ui.MUTED));c.addView(Ui.text(this,Fuel.e2(purchase.cost)+" € · "+Fuel.n1(purchase.quantity)+unit+" · "+Fuel.NAMES[fuel],18,Ui.TEXT),Ui.wide(this,5));results.addView(c,Ui.wide(this,6));
+            LinearLayout c=Ui.card(this);c.addView(Ui.text(this,"Sosta "+(++n)+" · "+(s.leg==0?"Andata":"Ritorno")+" · dopo "+Fuel.n1(purchase.km)+" km",13,Ui.ACCENT));c.addView(Ui.text(this,s.station.title,18,Ui.TEXT));c.addView(Ui.text(this,s.station.address,13,Ui.MUTED));c.addView(Ui.text(this,Fuel.e2(purchase.cost)+" € · "+Fuel.n1(purchase.quantity)+unit+" · "+Fuel.NAMES[fuel],18,Ui.TEXT),Ui.wide(this,5));
+            c.addView(Ui.text(this,Fuel.p3(s.price)+" "+Fuel.UNITS[fuel],12,Ui.MUTED));if(!s.fresh)c.addView(Ui.text(this,"Prezzo da verificare",12,Ui.DANGER));
+            TextView detail=Ui.text(this,"Prima "+Fuel.n1(purchase.before)+unit+" · dopo "+Fuel.n1(purchase.after)+unit,12,Ui.MUTED);detail.setVisibility(View.GONE);Button more=Ui.button(this,"Dettagli sosta",Ui.TEXT_ONLY);more.setOnClickListener(v->{boolean open=detail.getVisibility()!=View.VISIBLE;detail.setVisibility(open?View.VISIBLE:View.GONE);more.setText(open?"Nascondi dettagli":"Dettagli sosta");});c.addView(more);c.addView(detail);results.addView(c,Ui.wide(this,6));
         }
-        for(int i=0;i<2;i++){String unit=t[i].fuel==3?" kg":" L";LinearLayout c=Ui.card(this);c.addView(Ui.text(this,"Bilancio "+Fuel.NAMES[t[i].fuel],17,Ui.TEXT));c.addView(Ui.text(this,"Partenza "+Fuel.n1(t[i].initial)+unit+" · consumati "+Fuel.n1(p.used[i])+unit,13,Ui.MUTED));c.addView(Ui.text(this,"Arrivo "+Fuel.n1(p.arrival[i])+unit+" · "+Math.round(100*p.arrival[i]/t[i].cap)+"%",20,Ui.ACCENT),Ui.wide(this,5));results.addView(c,Ui.wide(this,6));}
+        for(int i=0;i<2;i++){String unit=t[i].fuel==3?" kg":" L";LinearLayout c=Ui.card(this);c.addView(Ui.text(this,"Bilancio "+Fuel.NAMES[t[i].fuel],17,Ui.TEXT));c.addView(Ui.text(this,"Partenza "+Fuel.n1(t[i].initial)+unit+" · consumati "+Fuel.n1(p.used[i])+unit,13,Ui.MUTED));c.addView(Ui.text(this,"Arrivo "+Fuel.n1(p.arrival[i])+unit+" · "+Math.round(100*p.arrival[i]/t[i].cap)+"%",20,Ui.ACCENT),Ui.wide(this,5));if(p.arrival[i]<t[i].reserve-1e-7)c.addView(Ui.text(this,"Riserva non ripristinata: serbatoio già sotto soglia alla partenza e non utilizzato. Rifornisci quando possibile.",13,Ui.DANGER),Ui.wide(this,4));results.addView(c,Ui.wide(this,6));}
         addAci(out.km+(back==null?0:back.km));
         TripMulti.Plan nav=new TripMulti.Plan();for(TripDual.Purchase purchase:p.purchases){TripMulti.Purchase q=new TripMulti.Purchase();q.stop=purchase.stop.stop;nav.purchases.add(q);}
         addMultiDirections(a,b,nav,0,"Andata");if(back!=null)addMultiDirections(b,a,nav,1,"Ritorno");

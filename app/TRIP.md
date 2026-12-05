@@ -48,3 +48,6 @@ Endpoint recovery is opt-in and embedded-only. Eight candidate coordinates at 15
 
 ## 1.70.5
 Mixed fuel mode is default for two-fuel profiles. Requires both tank capacities, consumptions and levels. Fixed consumption priority per candidate with switching at reserve, searches up to six variants and twelve stops; exact road distances replayed with separate fuel balances. Reduced purchase targets are replayed, and zero-purchase stops removed and revalidated once. No global optimum, no physical vehicle control, no predeparture station routing yet. Initial levels below either reserve block automatic planning. Monofuel at reserve shows refuel-first message; existing single-fuel engine otherwise unchanged. Device tests pending.
+
+## 1.70.6
+Initial tank below reserve is valid data, but its usable range is zero until replenished. The other tank may be used. Refueling must reach reserve; unused initially deficient tanks may remain below reserve at arrival with explicit warning. No further consumption below reserve, no silent lowering of reserve. Both unusable tanks still require predeparture refueling. Consumption change events are recorded during exact distance replay and shown as approximate distances, not vehicle control. Synthetic tests include empty methane, empty petrol and both empty.

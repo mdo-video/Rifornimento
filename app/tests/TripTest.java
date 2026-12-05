@@ -159,6 +159,19 @@ public class TripTest{
         check(TripDual.evaluate(Arrays.asList(ds),new double[]{160},250,200,dual,1,false)==null,"reject stop beyond combined range");
         check(TripDual.evaluate(Collections.<TripDual.Stop>emptyList(),new double[0],151,100,dual,1,false)==null,"never consumes reserve");
         check(!TripDual.choose(Arrays.asList(ds),dual,250,1,.75,TripLogic.BALANCED,3).isEmpty(),"mixed candidate search");
+        TripDual.Tank[] emptyGas={new TripDual.Tank(0,45,50,7.5,-1,25),new TripDual.Tank(3,13,0,5,-1,25)};
+        check(emptyGas[1].valid()&&Math.abs(TripDual.range(emptyGas,new double[]{22.5,0})-150)<1e-6,"empty gas is valid but unavailable");
+        TripDual.Plan petrolOnly=TripDual.evaluate(Collections.<TripDual.Stop>emptyList(),new double[0],100,60,emptyGas,1,false);
+        check(petrolOnly!=null&&petrolOnly.arrival[1]==0&&petrolOnly.used[1]==0&&petrolOnly.changes.size()==1&&petrolOnly.changes.get(0).tank==0,"empty gas untouched");
+        TripDual.Plan refillGas=TripDual.evaluate(Arrays.asList(ds),new double[]{100},250,200,emptyGas,1,false);
+        check(refillGas!=null&&refillGas.arrival[1]>=emptyGas[1].reserve-1e-6&&refillGas.purchases.get(0).before==0&&refillGas.changes.size()>=2&&Math.abs(refillGas.changes.get(1).km-100)<1e-6,"petrol reaches methane and restores reserve");
+        check(!TripDual.choose(Arrays.asList(ds),emptyGas,250,1,.75,TripLogic.BALANCED,3).isEmpty(),"search with empty gas");
+        TripDual.Tank[] bothEmpty={new TripDual.Tank(0,45,0,7.5,-1,25),new TripDual.Tank(3,13,0,5,-1,25)};
+        check(TripDual.range(bothEmpty,new double[]{0,0})==0&&TripDual.evaluate(Collections.<TripDual.Stop>emptyList(),new double[0],1,1,bothEmpty,1,false)==null,"no driving on empty tanks");
+        TripDual.Tank[] emptyPetrol={new TripDual.Tank(0,45,0,7.5,-1,25),new TripDual.Tank(3,13,100,5,-1,25)};
+        TripDual.Plan gasOnly=TripDual.evaluate(Collections.<TripDual.Stop>emptyList(),new double[0],100,60,emptyPetrol,0,false);
+        check(gasOnly!=null&&gasOnly.used[0]==0&&gasOnly.arrival[0]==0&&gasOnly.changes.get(0).tank==1,"symmetric empty petrol");
+        check(!new TripDual.Tank(3,13,-1,5,-1,25).valid()&&!new TripDual.Tank(3,13,0,5,0,25).valid(),"unknown level or zero manual range invalid");
         System.out.println("Trip logic tests OK");
     }
 }

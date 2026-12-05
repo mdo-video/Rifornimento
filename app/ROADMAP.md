@@ -70,3 +70,6 @@ Riconoscimento generale sigle MET/BENZ+MET, GPL e intestazioni di sezione nell'i
 
 ### 1.70.5 — modalità bifuel automatica (beta)
 Modalità predefinita per bifuel, scelta singola disponibile. Livelli separati impostabili nel Garage, consumo sequenziale per priorità, due riserve rispettate, ricerca combinazioni limitata e verifica delle distanze stradali. Bilanci separati e soste con carburante esplicito. Blocco partenza già in riserva in modalità singola, invito al rifornimento o modalità combinata. Non ricerca ancora il distributore di pre-partenza; non amplia il recupero città generiche; nessuna garanzia di ottimo o accessibilità. Test su Android necessari prima di 1.71.
+
+### 1.70.6 — consolidamento bifuel
+Un serbatoio sotto riserva non blocca l'altro. Non viene consumato finché un rifornimento non lo rende utilizzabile sopra soglia; se rimane sotto riserva a fine viaggio, avviso esplicito, non dichiarazione di entrambe le riserve rispettate. Distanza/tempo rispetto al percorso base, ore/minuti, prezzi e dettagli sosta, punti di commutazione stimati. Test simmetrici serbatoio vuoto. Recupero città generiche, ricerca distributore pre-partenza, copertura e prestazioni ancora aperti. 1.71 e milestone successive invariate.
