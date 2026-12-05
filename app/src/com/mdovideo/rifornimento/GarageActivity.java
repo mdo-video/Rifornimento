@@ -53,8 +53,8 @@ public class GarageActivity extends ThemedActivity {
         List<String> ids=Garage.ids(this);
         title.addView(Ui.text(this,ids.size()+" / "+Garage.slots(this)+" posti occupati",13,Ui.MUTED),Ui.wide(this,3));
         head.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        ImageButton manageButton=Ui.iconButton(this,R.drawable.i_settings,"Gestisci garage",Ui.ACCENT);
-        manageButton.setOnClickListener(v->manage());head.addView(manageButton);
+        Button manageButton=action("Gestisci",R.drawable.i_settings,Ui.TEXT_ONLY,()->manage());
+        manageButton.setContentDescription("Gestisci garage");head.addView(manageButton);
         card.addView(head);
         List<String> preview=new ArrayList<String>(ids);
         // Keep the list stable for small garages; always show the active car for larger garages.
@@ -79,7 +79,6 @@ public class GarageActivity extends ThemedActivity {
             item.setOnClickListener(v->switchVehicle(id));card.addView(item,Ui.wide(this,6));
         }
         if(ids.size()>3)card.addView(action("Tutte le auto ("+ids.size()+")",R.drawable.i_car,Ui.TEXT_ONLY,()->allVehicles()),Ui.wide(this,4));
-        card.addView(action("Gestisci garage",0,Ui.OUTLINED,()->manage()),Ui.wide(this,10));
         parent.addView(card);
     }
     private void build(){build(true);}

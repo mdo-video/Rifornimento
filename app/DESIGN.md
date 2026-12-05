@@ -34,3 +34,6 @@ Distinguere costo minimo assoluto e consigliato per risparmio, soglia e peso vir
 
 ## Garage 1.72.3
 Selettore in cima, selezione immediata con bordo accent e check. Oltre tre auto: preview con attiva e accesso alla lista completa. Titoli brevi e dati carburante senza ripetere l'identità. Hero limitata ad autonomia e livelli; dati tecnici in superficie separata. Utilizzo e scadenze in righe piatte, pannelli adattivi su tablet. Ripristinare la posizione di scroll durante aggiornamenti locali; tornare in cima al cambio auto.
+
+## Gestione garage 1.72.4
+Il comando Gestisci apre una pagina dedicata. Non mostrare Impostazioni come sfondo di un dialog, non duplicare la selezione auto né riaprire automaticamente il menu dopo azioni. Annulla resta nella gestione; Indietro torna al Garage.

@@ -26,7 +26,6 @@ public class SettingsActivity extends ThemedActivity {
         super.onCreate(state);
         quickVehicle = getIntent().getBooleanExtra(EXTRA_VEHICLE, false);
         build();
-        if (quickVehicle) garage();
     }
 
     @Override protected void onResume(){super.onResume();if(!quickVehicle)build();}
@@ -70,6 +69,7 @@ public class SettingsActivity extends ThemedActivity {
         }
     }
     private void build() {
+        if(quickVehicle){buildGarageManagement();return;}
         final Activity a = this;
         Ui.Page page = Ui.page(this, "Impostazioni", quickVehicle);
         LinearLayout root = page.content;
@@ -224,34 +224,57 @@ public class SettingsActivity extends ThemedActivity {
         body.addView(item,Ui.wide(this,0));
     }
 
-    private void garage(){
+    /** Dedicated management page. Dialog cancellation never exposes general settings. */
+    private void buildGarageManagement(){
         addingVehicle=false;
-        if(Prefs.carModel(this).isEmpty()){vehicle();return;}
-        final java.util.List<String> ids=Garage.ids(this);final int size=ids.size(),slots=Garage.slots(this);
-        java.util.List<String> labels=new java.util.ArrayList<String>(),details=new java.util.ArrayList<String>();
-        for(String id:ids){labels.add(Garage.title(this,id));details.add(Garage.detail(this,id));}
-        labels.add("Aggiungi automobile");details.add(size<slots?"Posti liberi: "+(slots-size):slots<Garage.MAX_SLOTS?"Amplia il garage per aggiungere altre auto":"Limite di 20 auto raggiunto");
-        labels.add("Modifica auto attiva");details.add("Correggi il profilo esistente");
-        labels.add("Amplia garage");details.add(slots+" posti disponibili · massimo 20");
-        if(size>1){labels.add("Rimuovi auto");details.add("Rimuovi un veicolo dall'elenco");}
-        Ui.choiceSheet(this,"Garage",size+" auto · "+slots+" posti",labels.toArray(new String[labels.size()]),details.toArray(new String[details.size()]),null,ids.indexOf(Garage.active(this)),new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
-            if(n<size){Garage.select(SettingsActivity.this,ids.get(n));vehicleSaved();}
-            else if(n==size){if(size<slots){addingVehicle=true;vehicle();}else if(slots<Garage.MAX_SLOTS)expandGarage(true);else Toast.makeText(SettingsActivity.this,"Garage completo",Toast.LENGTH_SHORT).show();}
-            else if(n==size+1){addingVehicle=false;vehicle();}
-            else if(n==size+2)expandGarage(false);
-            else removeVehicle(ids);
-        }});
+        Ui.Page page=Ui.page(this,"Gestisci garage",true);
+        LinearLayout root=page.content;
+        final java.util.List<String> ids=Garage.ids(this);
+        final int size=ids.size(),slots=Garage.slots(this);
+        final boolean configured=!Prefs.carModel(this).isEmpty();
+        LinearLayout summary=Ui.hero(this);
+        summary.addView(Ui.text(this,"Posti occupati",14,Ui.MUTED));
+        summary.addView(Ui.value(this,size+" / "+slots,true),Ui.wide(this,4));
+        summary.addView(Ui.text(this,configured?"Auto attiva: "+Ui.shortVehicle(Prefs.carModel(this)):"Nessuna auto configurata",14,Ui.MUTED),Ui.wide(this,4));
+        root.addView(summary);
+        Ui.section(root,"Gestione automobili");
+        LinearLayout actions=Ui.card(this);
+        managementRow(actions,R.drawable.i_add,configured?"Aggiungi automobile":"Configura automobile",
+            !configured?"Cerca un modello o inseriscilo manualmente":size<slots?"Posti liberi: "+(slots-size):slots<Garage.MAX_SLOTS?"Amplia il garage per aggiungere altre auto":"Limite di 20 auto raggiunto",0,()->{
+                if(!configured){addingVehicle=false;vehicle();}
+                else if(size<slots){addingVehicle=true;vehicle();}
+                else if(slots<Garage.MAX_SLOTS)expandGarage(true);
+                else Toast.makeText(this,"Garage completo",Toast.LENGTH_SHORT).show();
+            });
+        if(configured){
+            Ui.rule(actions,0);
+            managementRow(actions,R.drawable.i_car,"Modifica auto attiva","Correggi il profilo esistente",0,()->{addingVehicle=false;vehicle();});
+            if(size>1){
+                Ui.rule(actions,0);
+                managementRow(actions,R.drawable.i_delete,"Rimuovi automobile","Scegli il veicolo da rimuovere",Ui.DANGER,()->removeVehicle(ids));
+            }
+        }
+        root.addView(actions);
+        Ui.section(root,"Capacità del garage");
+        LinearLayout capacity=Ui.card(this);
+        managementRow(capacity,R.drawable.i_add,"Amplia garage",slots<Garage.MAX_SLOTS?slots+" posti disponibili · massimo 20":"Limite massimo raggiunto",0,()->expandGarage(false));
+        root.addView(capacity);
+    }
+    private void managementRow(LinearLayout parent,int icon,String title,String description,int tint,Runnable action){
+        android.widget.TextView chevron=Ui.text(this,"›",22,Ui.MUTED);
+        LinearLayout row=Ui.settingRow(this,icon,title,description,tint,chevron,v->action.run());
+        Ui.plainRow(row);row.setFocusable(true);parent.addView(row,Ui.wide(this,0));
     }
     private void expandGarage(final boolean add){
         final int current=Garage.slots(this);java.util.List<Integer> choices=new java.util.ArrayList<Integer>();for(int n:new int[]{5,10,15,20})if(n>current)choices.add(n);
         if(choices.isEmpty()){Toast.makeText(this,"Garage già al massimo",Toast.LENGTH_SHORT).show();return;}
         final Integer[] values=choices.toArray(new Integer[choices.size()]);String[] names=new String[values.length];for(int i=0;i<values.length;i++)names[i]=values[i]+" posti";
-        Ui.choiceSheet(this,"Amplia garage","Fino a 20 auto, senza costi.",names,null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(Garage.expand(SettingsActivity.this,values[n])){if(add){addingVehicle=true;vehicle();}else{build();garage();}}}});
+        Ui.choiceSheet(this,"Amplia garage","Fino a 20 auto, senza costi.",names,null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(Garage.expand(SettingsActivity.this,values[n])){if(add){addingVehicle=true;vehicle();}else{build();}}}});
     }
     private void removeVehicle(final java.util.List<String> ids){
         String[] names=new String[ids.size()];for(int i=0;i<names.length;i++)names[i]=Garage.title(this,ids.get(i));
         Ui.choiceSheet(this,"Rimuovi automobile","Il veicolo e il suo storico non saranno più visibili nel garage.",names,null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,final int n){
-            Ui.choiceSheet(SettingsActivity.this,"Rimuovere "+namesFor(ids.get(n))+"?","L'operazione non è reversibile dall'app.",new String[]{"Rimuovi","Annulla"},null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int choice){if(choice==0){Garage.remove(SettingsActivity.this,ids.get(n));build();garage();}}});
+            Ui.choiceSheet(SettingsActivity.this,"Rimuovere "+namesFor(ids.get(n))+"?","L'operazione non è reversibile dall'app.",new String[]{"Rimuovi","Annulla"},null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int choice){if(choice==0){if(Garage.remove(SettingsActivity.this,ids.get(n))){VehicleParameters.fillMissing(SettingsActivity.this);build();}else Toast.makeText(SettingsActivity.this,"Rimozione non riuscita",Toast.LENGTH_SHORT).show();}}});
         }});
     }
     private String namesFor(String id){return Garage.title(this,id);}

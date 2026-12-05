@@ -1,6 +1,6 @@
-# Rifornimento 1.72.3 — Garage
+# Rifornimento 1.72.4 — gestione garage
 
-- Selettore veicoli in alto: cambio con un tocco, auto attiva evidenziata, nomi brevi, gestione garage sempre accessibile. Per oltre tre auto, anteprima con auto attiva ed elenco completo in un selettore.
-- Stato veicolo compatto con autonomia complessiva, indicatori livello, azioni dedicate e dati tecnici separati. Parametri indipendenti per ogni alimentazione, autonomia manuale rispettata.
-- Chilometraggio, storico e scadenze organizzati in righe con icone condivise; nessun cambio ai dati salvati.
-- Tablet: selettore e stato a sinistra, utilizzo e scadenze a destra. Temi invariati.
+- Corretto il flusso del comando Gestisci: apre una pagina dedicata alla gestione del garage, non un menu sovrapposto alle impostazioni generali.
+- Rimosso il doppione del comando e la lista auto ripetuta nel menu di gestione. Aggiunta, modifica, rimozione e ampliamento in sezioni dedicate.
+- Annullamento dei selettori resta nella pagina di gestione; Indietro torna al Garage. Ampliamento e rimozione aggiornano la pagina senza riaprire menu.
+- Nessuna modifica ai dati esistenti, ai temi o alle logiche di rifornimento.
