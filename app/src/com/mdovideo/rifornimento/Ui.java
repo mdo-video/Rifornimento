@@ -154,7 +154,7 @@ final class Ui {
         panel.addView(nav,new LinearLayout.LayoutParams(-1,-2));
         a.getWindow().setNavigationBarColor(SURFACE);
         String[] names={"Home","Viaggio","Storico","Impostazioni"};
-        int[] icons={R.drawable.nav_home,R.drawable.nav_route,R.drawable.nav_history,R.drawable.nav_settings};
+        int[] icons={R.drawable.i_home,R.drawable.i_route,R.drawable.i_history,R.drawable.i_settings};
         final int tab=selected==0?0:selected==3?1:selected+1;
         for(int i=0;i<names.length;i++){
             final int dest=i;

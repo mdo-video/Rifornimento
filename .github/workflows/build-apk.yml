@@ -44,6 +44,8 @@ jobs:
           fi
       - name: Strumenti Android
         run: sudo apt-get update && sudo apt-get install -y openjdk-21-jdk-headless aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
+      - name: Verifica icone condivise
+        run: python3 "$PROJ/tests/test_icons.py"
       - name: Test logiche Java
         run: |
           mkdir -p /tmp/rifornimento-tests

@@ -94,3 +94,6 @@ Vettori outline dedicati ricostruiti dal riferimento approvato, stroke e dimensi
 
 ### 1.70.13 — revisione gerarchica trasversale
 Impostazioni, Home, Garage, Storico, Viaggio, Aggiornamenti, Backup, Mappe e sheet condivisi. Ruoli grafici centralizzati, footer invariato. Registro dettagliato 1.71 e miglioramenti funzionali autonomia Home/costo bifuel rimangono separati. Test visivi e compilazione da verificare.
+
+### 1.70.14 — iconografia condivisa
+Unificati i 17 simboli i_* e le quattro icone del footer; compatibilità tramite alias, test di stile e riferimenti in CI. Nessuna modifica al layout, ai dati o alla logica. Roadmap funzionale invariata.

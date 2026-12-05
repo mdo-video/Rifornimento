@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="drawable" name="nav_home">@drawable/i_home</item>
+    <item type="drawable" name="nav_route">@drawable/i_route</item>
+    <item type="drawable" name="nav_history">@drawable/i_history</item>
+    <item type="drawable" name="nav_settings">@drawable/i_settings</item>
+</resources>
