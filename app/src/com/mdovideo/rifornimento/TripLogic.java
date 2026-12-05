@@ -63,7 +63,7 @@ final class TripLogic {
         List<Candidate> result=new ArrayList<Candidate>();
         for(List<Candidate> group:groups){
             Collections.sort(group,new Comparator<Candidate>(){public int compare(Candidate a,Candidate b){return Double.compare(a.rank,b.rank);}});
-            for(int i=0;i<Math.min(3,group.size());i++)result.add(group.get(i));
+            for(int i=0;i<Math.min(1,group.size());i++)result.add(group.get(i));
         }return result;
     }
     private static void add(List<Candidate> list,Fuel.Station s,int g,int l,double rank){Candidate c=new Candidate();c.station=s;c.group=g;c.leg=l;c.rank=rank;list.add(c);}
