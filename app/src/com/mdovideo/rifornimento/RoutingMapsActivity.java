@@ -13,28 +13,68 @@ import java.util.*;
 public class RoutingMapsActivity extends ThemedActivity {
     private static final int PICK=114;
     private static final long MAX_FILE=600L*1024*1024;
-    private TextView status,listing;
+    private TextView status,mapCount,mapSize,freeSpace;
+    private LinearLayout mapRows;
+    private Button showMaps;
+    private boolean expanded;
     private Button pick,download,update,remove,cancel;
     private ProgressBar progress;
     private boolean importing;
     private Thread worker;
     @Override public void onCreate(Bundle b){super.onCreate(b);Ui.Page page=Ui.page(this,"Mappe offline",true);
-        LinearLayout c=page.content;c.setPadding(Ui.dp(this,20),Ui.dp(this,12),Ui.dp(this,20),Ui.dp(this,20));
-        c.addView(Ui.heading(this,"Gestisci le mappe",22));c.addView(Ui.text(this,"Motore BRouter integrato "+EmbeddedRouting.VERSION,13,Ui.MUTED),Ui.wide(this,4));
-        c.addView(Ui.text(this,"Scarica solo le zone necessarie. I dati restano sul telefono e il motore integrato non richiede BRouter esterno.",13,Ui.MUTED),Ui.wide(this,12));
-        download=Ui.button(this,"Scarica mappe",Ui.FILLED);c.addView(download,Ui.wide(this,8));download.setOnClickListener(new View.OnClickListener(){public void onClick(View v){chooseRegion();}});
-        update=Ui.button(this,"Aggiorna mappe installate",Ui.TEXT_ONLY);c.addView(update,Ui.wide(this,4));update.setOnClickListener(new View.OnClickListener(){public void onClick(View v){ArrayList<String> names=new ArrayList<String>();for(File x:EmbeddedRouting.maps(RoutingMapsActivity.this))if(Arrays.asList(RoutingMapStore.ITALY).contains(x.getName()))names.add(x.getName());if(names.isEmpty()){status.setText("Nessuna mappa italiana da aggiornare.");return;}confirmDownload(names.toArray(new String[0]),true);}});
-        remove=Ui.button(this,"Elimina mappe",Ui.TEXT_ONLY);c.addView(remove,Ui.wide(this,4));remove.setOnClickListener(new View.OnClickListener(){public void onClick(View v){chooseRemove();}});
-        pick=Ui.button(this,"Importa mappe .rd5",Ui.OUTLINED);c.addView(pick,Ui.wide(this,8));pick.setOnClickListener(new View.OnClickListener(){public void onClick(View v){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);try{startActivityForResult(i,PICK);}catch(Exception e){status.setText("Selettore file non disponibile.");}}});
-        progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setVisibility(View.GONE);c.addView(progress,Ui.wide(this,8));
-        cancel=Ui.button(this,"Annulla operazione",Ui.TEXT_ONLY);cancel.setVisibility(View.GONE);c.addView(cancel);cancel.setOnClickListener(new View.OnClickListener(){public void onClick(View v){if(worker!=null){worker.interrupt();status.setText("Annullamento…");}}});
-        status=Ui.text(this,"",13,Ui.MUTED);c.addView(status,Ui.wide(this,8));listing=Ui.text(this,"",13,Ui.TEXT);c.addView(listing,Ui.wide(this,10));
-        c.addView(Ui.text(this,"© OpenStreetMap contributors · dati stradali BRouter / ODbL. Fonte beta: brouter.de. Nessuna garanzia di servizio; infrastruttura dedicata necessaria prima della vendita.",11,Ui.MUTED),Ui.wide(this,8));refresh();
+        LinearLayout c=page.content;
+        LinearLayout summary=Ui.hero(this);
+        summary.addView(Ui.text(this,"Dati stradali sul dispositivo",14,Ui.MUTED));
+        mapCount=Ui.value(this,"",true);summary.addView(mapCount,Ui.wide(this,6));
+        mapSize=Ui.heading(this,"",20);summary.addView(mapSize,Ui.wide(this,4));
+        freeSpace=Ui.text(this,"",13,Ui.MUTED);summary.addView(freeSpace,Ui.wide(this,4));
+        Ui.rule(summary,12);
+        summary.addView(Ui.text(this,"Calcolo dei percorsi offline con le zone installate.",13,Ui.MUTED),Ui.wide(this,10));
+        c.addView(summary);
+        download=Ui.button(this,"Scarica mappe",Ui.FILLED);Ui.icon(download,R.drawable.i_download);c.addView(download,Ui.wide(this,12));download.setOnClickListener(v->chooseRegion());
+        update=Ui.button(this,"Aggiorna",Ui.OUTLINED);Ui.icon(update,R.drawable.i_refresh);
+        pick=Ui.button(this,"Importa file",Ui.OUTLINED);Ui.icon(pick,R.drawable.i_import);
+        c.addView(Ui.actionPair(this,update,pick),Ui.wide(this,8));
+        update.setOnClickListener(v->{ArrayList<String> names=new ArrayList<String>();for(File x:EmbeddedRouting.maps(this))if(Arrays.asList(RoutingMapStore.ITALY).contains(x.getName()))names.add(x.getName());if(names.isEmpty()){status.setText("Nessuna mappa italiana da aggiornare.");return;}confirmDownload(names.toArray(new String[0]),true);});
+        pick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);try{startActivityForResult(i,PICK);}catch(Exception e){status.setText("Selettore file non disponibile.");}});
+        progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));progress.setVisibility(View.GONE);c.addView(progress,Ui.wide(this,12));
+        cancel=Ui.button(this,"Annulla operazione",Ui.TEXT_ONLY);cancel.setVisibility(View.GONE);c.addView(cancel);cancel.setOnClickListener(v->{if(worker!=null){worker.interrupt();status.setText("Annullamento…");}});
+        status=Ui.text(this,"",14,Ui.TEXT);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);c.addView(status,Ui.wide(this,8));
+        Ui.section(c,"Mappe installate");
+        LinearLayout installed=Ui.card(this);
+        showMaps=Ui.button(this,"Mostra quadranti",Ui.TEXT_ONLY);showMaps.setOnClickListener(v->{expanded=!expanded;refresh();});
+        installed.addView(showMaps);
+        mapRows=Ui.column(this);installed.addView(mapRows);
+        remove=Ui.button(this,"Elimina mappe",Ui.TEXT_ONLY);remove.setTextColor(Ui.DANGER);Ui.icon(remove,R.drawable.i_delete);remove.setOnClickListener(v->chooseRemove());installed.addView(remove,Ui.wide(this,4));
+        c.addView(installed);
+        Ui.section(c,"Informazioni");
+        LinearLayout info=Ui.card(this);info.addView(Ui.heading(this,"BRouter integrato",16));info.addView(Ui.text(this,"Versione "+EmbeddedRouting.VERSION+" · nessuna app esterna richiesta. Importazione: file .rd5.",13,Ui.MUTED),Ui.wide(this,4));
+        info.addView(Ui.text(this,"© OpenStreetMap contributors · dati stradali BRouter / ODbL. Fonte beta: brouter.de. Nessuna garanzia di servizio; infrastruttura dedicata necessaria prima della vendita.",12,Ui.MUTED),Ui.wide(this,10));c.addView(info);refresh();
         final String missing=getIntent().getStringExtra("missing_tile");
         if(missing!=null&&Arrays.asList(RoutingMapStore.ITALY).contains(missing))confirmDownload(new String[]{missing},true);
         else if(missing!=null)status.setText("Quadrante "+missing+" fuori dal download Italia. Importa il file .rd5 corrispondente.");
     }
-    private void refresh(){File[] maps=EmbeddedRouting.maps(this);Arrays.sort(maps);long bytes=0;StringBuilder names=new StringBuilder();for(File f:maps){bytes+=f.length();names.append("\n").append(f.getName());}listing.setText(maps.length+" mappe · "+String.format(Locale.ITALY,"%.1f MB",bytes/1048576.0)+"\nSpazio disponibile: "+String.format(Locale.ITALY,"%.1f GB",getFilesDir().getUsableSpace()/1073741824.0)+names);}
+    private void refresh(){
+        File[] maps=EmbeddedRouting.maps(this);Arrays.sort(maps);long bytes=0;
+        for(File f:maps)bytes+=f.length();
+        mapCount.setText(maps.length+(maps.length==1?" mappa":" mappe"));
+        mapSize.setText(String.format(Locale.ITALY,"%.1f MB occupati",bytes/1048576.0));
+        freeSpace.setText(String.format(Locale.ITALY,"%.1f GB disponibili",getFilesDir().getUsableSpace()/1073741824.0));
+        mapRows.removeAllViews();
+        if(maps.length==0){mapRows.setVisibility(View.VISIBLE);mapRows.addView(Ui.text(this,"Nessuna mappa scaricata. Seleziona una zona per iniziare.",14,Ui.MUTED),Ui.wide(this,4));showMaps.setVisibility(View.GONE);}
+        else{
+            showMaps.setVisibility(View.VISIBLE);showMaps.setText(expanded?"Nascondi quadranti":"Mostra "+maps.length+" quadranti");
+            mapRows.setVisibility(expanded?View.VISIBLE:View.GONE);
+            if(expanded)for(File f:maps){
+                Ui.rule(mapRows,4);
+                LinearLayout item=Ui.settingRow(this,R.drawable.i_route,f.getName(),String.format(Locale.ITALY,"%.1f MB",f.length()/1048576.0),0,null,null);
+                Ui.plainRow(item);mapRows.addView(item,Ui.wide(this,4));
+            }
+        }
+        remove.setVisibility(maps.length==0?View.GONE:View.VISIBLE);
+        update.setEnabled(!importing&&maps.length>0);
+        remove.setEnabled(!importing&&maps.length>0);
+    }
     private void busy(boolean value){
         importing=value;pick.setEnabled(!value);download.setEnabled(!value);update.setEnabled(!value);remove.setEnabled(!value);
         progress.setVisibility(value?View.VISIBLE:View.GONE);cancel.setVisibility(value?View.VISIBLE:View.GONE);

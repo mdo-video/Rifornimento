@@ -15,13 +15,13 @@ public class BackupActivity extends ThemedActivity {
     private boolean busy;
     @Override public void onCreate(Bundle state){super.onCreate(state);build();}
     private void build(){
-        Ui.Page page=Ui.page(this,"Backup e ripristino",true);col=page.content;col.setPadding(Ui.dp(this,16),0,Ui.dp(this,16),Ui.dp(this,16));
-        col.addView(Ui.heading(this,"I tuoi dati, al sicuro",24),Ui.wide(this,8));
-        col.addView(Ui.text(this,"Garage, storico, consumi, autonomia, tariffe ACI, preferenze e ultimo viaggio di ogni auto.",14,Ui.MUTED),Ui.wide(this,6));
-        col.addView(Ui.text(this,"Il file contiene anche gli indirizzi salvati dei viaggi. Non è cifrato: conservalo in uno spazio privato. Posizione GPS, foto, cache prezzi e APK non sono inclusi.",13,Ui.MUTED),Ui.wide(this,8));
+        Ui.Page page=Ui.page(this,"Backup e ripristino",true);col=page.content;
+        LinearLayout summary=Ui.hero(this);summary.addView(Ui.heading(this,"I tuoi dati, al sicuro",24));
+        summary.addView(Ui.text(this,"Garage, storico, consumi, autonomia, tariffe ACI, preferenze e ultimo viaggio di ogni auto.",14,Ui.MUTED),Ui.wide(this,6));col.addView(summary);
+        
         export=Ui.button(this,"Esporta backup",Ui.FILLED);restore=Ui.button(this,"Ripristina da file",Ui.OUTLINED);undo=Ui.button(this,"Ripristina copia precedente",Ui.TEXT_ONLY);
-        col.addView(export,Ui.wide(this,16));col.addView(restore,Ui.wide(this,8));col.addView(undo,Ui.wide(this,8));undo.setVisibility(BackupStore.hasPrevious(this)?View.VISIBLE:View.GONE);
-        status=Ui.text(this,"",13,Ui.MUTED);col.addView(status,Ui.wide(this,8));
+        Ui.icon(export,R.drawable.i_download);Ui.icon(restore,R.drawable.i_import);Ui.icon(undo,R.drawable.i_history);col.addView(export,Ui.wide(this,12));col.addView(restore,Ui.wide(this,8));col.addView(undo,Ui.wide(this,8));undo.setVisibility(BackupStore.hasPrevious(this)?View.VISIBLE:View.GONE);
+        status=Ui.text(this,"",14,Ui.TEXT);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);col.addView(status,Ui.wide(this,8));Ui.section(col,"Privacy del backup");LinearLayout info=Ui.card(this);info.addView(Ui.heading(this,"File non cifrato",16));info.addView(Ui.text(this,"Il file contiene anche gli indirizzi salvati dei viaggi. Non è cifrato: conservalo in uno spazio privato. Posizione GPS, foto, cache prezzi e APK non sono inclusi.",13,Ui.MUTED),Ui.wide(this,8));col.addView(info);
         export.setOnClickListener(new View.OnClickListener(){public void onClick(View v){pick(true);}});
         restore.setOnClickListener(new View.OnClickListener(){public void onClick(View v){pick(false);}});
         undo.setOnClickListener(new View.OnClickListener(){public void onClick(View v){if(busy)return;try{preview(BackupStore.previousSnapshot(BackupActivity.this));}catch(Exception e){error(e);}}});

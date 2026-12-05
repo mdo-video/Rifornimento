@@ -144,7 +144,7 @@ final class Ui {
 
         ScrollView scroll = new ScrollView(a);
         p.content = column(a);
-        p.content.setPadding(dp(a, 12), dp(a, 4), dp(a, 12), dp(a, 20));
+        p.content.setPadding(dp(a, 16), dp(a, 8), dp(a, 16), dp(a, 20));
         scroll.setClipToPadding(false);
         scroll.setFillViewport(true);
         scroll.addView(p.content);
@@ -291,7 +291,7 @@ final class Ui {
         Button b = new Button(c);
         b.setText(s);
         b.setAllCaps(false);
-        b.setTextSize(14);
+        b.setTextSize(15);
         b.setTypeface(medium());
         b.setGravity(Gravity.CENTER);
         b.setSingleLine(false);b.setHorizontallyScrolling(false);
@@ -300,7 +300,12 @@ final class Ui {
         int fill = style == FILLED ? ACCENT : style == TONAL ? SECONDARY_CONTAINER : Color.TRANSPARENT;
         GradientDrawable bg = shape(c, fill, 24);
         if (style == OUTLINED) bg.setStroke(dp(c, 1), OUTLINE);
-        b.setBackground(ripple(bg, shape(c, Color.WHITE, 24)));
+        android.graphics.drawable.StateListDrawable states=new android.graphics.drawable.StateListDrawable();
+        GradientDrawable disabled=shape(c,style==FILLED||style==TONAL?CONTAINER_HIGHEST:Color.TRANSPARENT,24);
+        if(style==OUTLINED)disabled.setStroke(dp(c,1),OUTLINE_VARIANT);
+        states.addState(new int[]{-android.R.attr.state_enabled},disabled);
+        states.addState(new int[]{},ripple(bg,shape(c,Color.WHITE,24)));
+        b.setBackground(states);
         b.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{blend(TEXT,SURFACE,.55f),style == FILLED ? ON_ACCENT : style == TONAL ? ON_SECONDARY_CONTAINER : ACCENT}));
         b.setMinHeight(dp(c, 48));
         b.setMinimumHeight(dp(c, 48));
@@ -455,7 +460,7 @@ final class Ui {
     /** Titolo di sezione delle impostazioni. */
     static void section(LinearLayout parent, String title) {
         TextView t = label(parent.getContext(), title);
-        t.setPadding(0, dp(parent.getContext(), 24), 0, dp(parent.getContext(), 8));
+        t.setPadding(0, dp(parent.getContext(), 20), 0, dp(parent.getContext(), 8));
         parent.addView(t);
     }
 

@@ -4,7 +4,7 @@ import re
 root = Path(__file__).resolve().parents[1]
 draw = root / "res/drawable"
 ns = "{http://schemas.android.com/apk/res/android}"
-expected = {"i_"+s for s in "add back car check delete euro fuel history home locate location nav refresh route settings trend update".split()}
+expected = {"i_"+s for s in "add back car check delete download euro fuel history home import locate location nav refresh route settings trend update".split()}
 assert {p.stem for p in draw.glob("i_*.xml")} == expected
 assert not list(draw.glob("nav_*.xml")), "Duplicate navigation vector"
 for p in draw.glob("i_*.xml"):
@@ -22,4 +22,4 @@ ui=(root/"src/com/mdovideo/rifornimento/Ui.java").read_text()
 assert "int[] icons={R.drawable.i_home,R.drawable.i_route,R.drawable.i_history,R.drawable.i_settings};" in ui
 for p in (root/"src").rglob("*.java"):
     assert not re.search(r"R\.drawable\.nav_(home|route|history|settings)\b",p.read_text()),p
-print("Icon system: 17 canonical vectors, shared navigation OK")
+print("Icon system: 19 canonical vectors, shared navigation OK")

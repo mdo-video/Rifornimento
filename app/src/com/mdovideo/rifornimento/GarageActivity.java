@@ -52,14 +52,14 @@ public class GarageActivity extends ThemedActivity {
         double aci=TripOptions.rate(this);
         active.addView(Ui.text(this,aci>0?"ACI veicolo · "+TripOptions.format(aci)+" €/km · "+TripOptions.source(this):"ACI veicolo · da configurare",13,Ui.MUTED),Ui.wide(this,6));
         button(active,"Dati automobile",Ui.TEXT_ONLY,()->VehicleParameters.review(this,()->build(),()->build()));c.addView(active,Ui.wide(this,8));
-        Ui.section(c,"Chilometraggio");LinearLayout odo=Ui.column(this);
+        Ui.section(c,"Chilometraggio");LinearLayout odo=Ui.card(this);
         int km=VehicleCare.odometer(this,id);odo.addView(Ui.text(this,km>=0?String.format(Locale.ITALY,"%,d km",km):"Non registrato",25,Ui.ACCENT),Ui.wide(this,5));
         button(odo,"Aggiorna chilometraggio",Ui.OUTLINED,()->record(id));if(km>=0)button(odo,"Registro chilometraggio",Ui.TEXT_ONLY,()->readings(id));c.addView(odo,Ui.wide(this,8));
         List<History.Entry> entries=Prefs.history(this);double month=History.month(entries,System.currentTimeMillis(),0);
-        Ui.section(c,"Spese carburante");LinearLayout expenses=Ui.column(this);expenses.addView(Ui.text(this,"Questo mese",13,Ui.MUTED));expenses.addView(Ui.text(this,Fuel.e2(month)+" €",23,Ui.TEXT),Ui.wide(this,4));
+        Ui.section(c,"Spese carburante");LinearLayout expenses=Ui.card(this);expenses.addView(Ui.text(this,"Questo mese",13,Ui.MUTED));expenses.addView(Ui.text(this,Fuel.e2(month)+" €",23,Ui.TEXT),Ui.wide(this,4));
         expenses.addView(Ui.text(this,entries.size()+" rifornimenti registrati · solo importi con data nel mese",12,Ui.MUTED));
         button(expenses,"Apri storico",Ui.TEXT_ONLY,()->startActivity(new Intent(this,HistoryActivity.class)));c.addView(expenses,Ui.wide(this,8));
-        Ui.section(c,"Scadenze");LinearLayout due=Ui.column(this);due.addView(Ui.text(this,"Date inserite da te · nessuna notifica automatica",12,Ui.MUTED));
+        Ui.section(c,"Scadenze");LinearLayout due=Ui.card(this);due.addView(Ui.text(this,"Date inserite da te · nessuna notifica automatica",12,Ui.MUTED));
         for(int j=0;j<VehicleCare.DUE.length;j++){final int index=j;String d=VehicleCare.due(this,id,VehicleCare.DUE[j]);row(due,R.drawable.i_history,VehicleCare.LABELS[j],dueText(d),()->date(id,index));}
         c.addView(due,Ui.wide(this,8));
         Ui.section(c,"Le tue automobili");

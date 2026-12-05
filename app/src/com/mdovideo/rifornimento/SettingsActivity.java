@@ -73,7 +73,7 @@ public class SettingsActivity extends ThemedActivity {
         final Activity a = this;
         Ui.Page page = Ui.page(this, "Impostazioni", quickVehicle);
         LinearLayout root = page.content;
-        root.setPadding(Ui.dp(this, 12), Ui.dp(this, 0), Ui.dp(this, 12), Ui.dp(this, 24));
+        root.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 24));
 
         root.addView(Ui.text(this,"Personalizza il funzionamento dell’app.",14,Ui.MUTED),Ui.wide(this,6));
         LinearLayout appearance=group(root,"Aspetto","Tema e colori",R.drawable.i_settings);
