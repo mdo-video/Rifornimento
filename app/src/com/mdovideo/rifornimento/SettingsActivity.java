@@ -240,15 +240,33 @@ public class SettingsActivity extends ThemedActivity {
         final java.util.List<String> ids=Garage.ids(this);
         final int size=ids.size(),slots=Garage.slots(this);
         final boolean configured=!Prefs.carModel(this).isEmpty();
-        LinearLayout summary=Ui.hero(this);
-        summary.addView(Ui.text(this,"Posti occupati",14,Ui.MUTED));
-        summary.addView(Ui.value(this,size+" / "+slots,true),Ui.wide(this,4));
-        summary.addView(Ui.text(this,configured?"Auto attiva: "+Ui.shortVehicle(Prefs.carModel(this)):"Nessuna auto configurata",14,Ui.MUTED),Ui.wide(this,4));
+        LinearLayout summary=Ui.card(this);
+        summary.addView(Ui.heading(this,"Le tue automobili",18));
+        summary.addView(Ui.text(this,configured?size+" / "+slots+" posti occupati":"Nessuna auto configurata",13,Ui.MUTED),Ui.wide(this,4));
         if(configured){
-            android.widget.ImageView image=new android.widget.ImageView(this);image.setImageResource(R.drawable.i_car);image.setColorFilter(Ui.MUTED);
-            summary.addView(image,new LinearLayout.LayoutParams(Ui.dp(this,96),Ui.dp(this,64)));
-            android.widget.TextView photoStatus=Ui.text(this,"",12,Ui.MUTED);summary.addView(photoStatus,Ui.wide(this,4));
-            CarPhoto.bind(this,image,Garage.active(this),Prefs.carModel(this),Prefs.carDetails(this),photoStatus);
+            for(String id:ids){
+                android.content.SharedPreferences profile=Garage.profile(this,id);
+                String model=profile.getString("car",""),details=profile.getString("carDetails","");
+                final boolean active=id.equals(Garage.active(this));
+                LinearLayout item=Ui.row(this);
+                item.setMinimumHeight(Ui.dp(this,68));
+                android.widget.ImageView image=new android.widget.ImageView(this);
+                image.setImageResource(R.drawable.i_car);image.setColorFilter(Ui.MUTED);
+                image.setBackground(Ui.shape(this,Ui.CONTAINER_HIGHEST,8));
+                image.setPadding(Ui.dp(this,8),Ui.dp(this,5),Ui.dp(this,8),Ui.dp(this,5));
+                item.addView(image,new LinearLayout.LayoutParams(Ui.dp(this,64),Ui.dp(this,44)));
+                LinearLayout labels=Ui.column(this);labels.setPadding(Ui.dp(this,12),0,Ui.dp(this,4),0);
+                labels.addView(Ui.heading(this,Ui.shortVehicle(Garage.title(this,id)),15));
+                labels.addView(Ui.text(this,details+(active?" · Auto attiva":""),12,active?Ui.ACCENT:Ui.MUTED),Ui.wide(this,3));
+                item.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+                CarPhoto.bind(this,image,id,model,details);
+                if(size>1){
+                    android.widget.ImageButton remove=Ui.iconButton(this,R.drawable.i_delete,"Rimuovi "+Ui.shortVehicle(Garage.title(this,id)),Ui.DANGER);
+                    remove.setOnClickListener(v->confirmRemove(id));
+                    item.addView(remove,new LinearLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48)));
+                }
+                summary.addView(item,Ui.wide(this,6));
+            }
         }
         root.addView(summary);
         if(configured){
@@ -269,10 +287,6 @@ public class SettingsActivity extends ThemedActivity {
         if(configured){
             Ui.rule(actions,0);
             managementRow(actions,R.drawable.i_car,"Modifica auto attiva","Correggi il profilo esistente",0,()->{addingVehicle=false;vehicle();});
-            if(size>1){
-                Ui.rule(actions,0);
-                managementRow(actions,R.drawable.i_delete,"Rimuovi automobile","Scegli il veicolo da rimuovere",Ui.DANGER,()->removeVehicle(ids));
-            }
         }
         root.addView(actions);
         Ui.section(root,"Capacità del garage");
@@ -314,13 +328,23 @@ public class SettingsActivity extends ThemedActivity {
         final Integer[] values=choices.toArray(new Integer[choices.size()]);String[] names=new String[values.length];for(int i=0;i<values.length;i++)names[i]=values[i]+" posti";
         Ui.choiceSheet(this,"Amplia garage","Fino a 20 auto, senza costi.",names,null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(Garage.expand(SettingsActivity.this,values[n])){if(add){addingVehicle=true;vehicle();}else{build();}}}});
     }
-    private void removeVehicle(final java.util.List<String> ids){
-        String[] names=new String[ids.size()];for(int i=0;i<names.length;i++)names[i]=Garage.title(this,ids.get(i));
-        Ui.choiceSheet(this,"Rimuovi automobile","Il veicolo e il suo storico non saranno più visibili nel garage.",names,null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,final int n){
-            Ui.choiceSheet(SettingsActivity.this,"Rimuovere "+namesFor(ids.get(n))+"?","L'operazione non è reversibile dall'app.",new String[]{"Rimuovi","Annulla"},null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int choice){if(choice==0){if(Garage.remove(SettingsActivity.this,ids.get(n))){VehicleParameters.fillKnown(SettingsActivity.this);build();}else Toast.makeText(SettingsActivity.this,"Rimozione non riuscita",Toast.LENGTH_SHORT).show();}}});
-        }});
+    private void confirmRemove(final String id){
+        if(!Garage.ids(this).contains(id)||Garage.ids(this).size()<=1)return;
+        String name=Ui.shortVehicle(Garage.title(this,id));
+        AlertDialog confirm=new AlertDialog.Builder(this)
+            .setTitle("Rimuovere "+name+"?")
+            .setMessage("Il veicolo e il suo storico non saranno più visibili nel garage. L'operazione non è reversibile dall'app.")
+            .setNegativeButton("Annulla",null)
+            .setPositiveButton("Rimuovi",(dialog,choice)->{
+                if(Garage.remove(this,id)){
+                    VehicleParameters.fillKnown(this);build();
+                    final String active=Garage.active(this);
+                    VehicleParameters.completeAutomatically(this,active,()->{if(active.equals(Garage.active(this)))build();});
+                    Toast.makeText(this,name+" rimossa",Toast.LENGTH_SHORT).show();
+                }else Toast.makeText(this,"Rimozione non riuscita",Toast.LENGTH_SHORT).show();
+            }).create();
+        confirm.show();confirm.getButton(DialogInterface.BUTTON_POSITIVE).setTextColor(Ui.DANGER);
     }
-    private String namesFor(String id){return Garage.title(this,id);}
     private void beginAdd(){
         if(!Prefs.carModel(this).isEmpty()&&Garage.ids(this).size()>=Garage.MAX_SLOTS){Toast.makeText(this,"Garage completo: massimo 20 auto",Toast.LENGTH_LONG).show();return;}
         addingVehicle=!Prefs.carModel(this).isEmpty();vehicle();

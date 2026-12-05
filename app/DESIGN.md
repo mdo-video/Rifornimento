@@ -79,3 +79,6 @@ Per modelli non curati, generazione da sezioni datate Wikipedia IT/EN; intervall
 
 ## Prestazioni 1.74.5
 Cache v12 invariata; caricamento locale separato dalla rete, bitmap LRU 8 MB, coalescing per chiave, indice in memoria e metadati riusati. UI usa dati salvati o regole ufficiali leggere; recupero completo per ID su worker. Misurazione Android ancora necessaria.
+
+## Gestisci garage 1.74.7
+Elenco profili in cima alla gestione con miniature e rimozione per riga; conferma esplicita singola, ultima auto protetta. Motore foto e storage invariati.
