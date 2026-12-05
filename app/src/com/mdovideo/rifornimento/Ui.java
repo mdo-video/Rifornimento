@@ -199,7 +199,7 @@ final class Ui {
             });
             p.bar.addView(b);
         }
-        p.title = text(a, title, back ? 21 : 28, TEXT);
+        p.title = text(a, title, back ? 22 : 28, TEXT);
         p.title.setTypeface(medium());
         p.title.setSingleLine(true);
         p.title.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -313,7 +313,7 @@ final class Ui {
 
     /** Titolo di sezione. */
     static TextView label(Context c, String s) {
-        TextView t = text(c, s, 20, TEXT);
+        TextView t = text(c, s, 19, TEXT);
         t.setTypeface(medium());
         t.setPadding(0, dp(c, 16), 0, dp(c, 8));
         return t;
@@ -323,10 +323,23 @@ final class Ui {
     static int fuelColor(int f){return Color.parseColor(light?(f==0?"#8A5700":f==1?"#285B9B":f==2?"#6545A4":"#236B54"):(f==0?"#D6A557":f==1?"#A8C7FA":f==2?"#B9A5E8":"#81B9A1"));}
     static LinearLayout recommended(Context c){LinearLayout l=card(c);GradientDrawable bg=shape(c,CONTAINER,24);bg.setStroke(dp(c,1),SUCCESS_BORDER);l.setBackground(bg);return l;}
     static TextView heading(Context c,String title,int sp){TextView v=text(c,title,sp,TEXT);v.setTypeface(medium());return v;}
-    static TextView value(Context c,String value,boolean primary){TextView v=text(c,value,primary?36:24,primary?ACCENT:TEXT);v.setTypeface(medium());return v;}
-    static LinearLayout hero(Context c){LinearLayout l=card(c);l.setBackground(shape(c,HERO,24));return l;}
+    static TextView value(Context c,String value,boolean primary){TextView v=text(c,value,primary?38:24,primary?ACCENT:TEXT);v.setTypeface(medium());return v;}
+    static LinearLayout hero(Context c){LinearLayout l=card(c);l.setPadding(dp(c,18),dp(c,18),dp(c,18),dp(c,18));l.setBackground(shape(c,HERO,24));return l;}
     static void rule(LinearLayout parent,int top){Context c=parent.getContext();View v=new View(c);v.setBackgroundColor(OUTLINE_VARIANT);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(c,1));lp.topMargin=dp(c,top);parent.addView(v,lp);}
-    static void plainRow(LinearLayout r){Context c=r.getContext();r.setBackground(ripple(null,shape(c,Color.WHITE,12)));r.setMinimumHeight(dp(c,56));r.setPadding(dp(c,8),dp(c,10),dp(c,8),dp(c,10));}
+    static void plainRow(LinearLayout r){Context c=r.getContext();r.setBackground(ripple(null,shape(c,Color.WHITE,12)));r.setMinimumHeight(dp(c,52));r.setPadding(dp(c,4),dp(c,8),dp(c,4),dp(c,8));}
+    static LinearLayout disclosure(LinearLayout parent,String title,String subtitle,boolean open){
+        Context c=parent.getContext();LinearLayout container=card(c);
+        LinearLayout header=row(c);header.setMinimumHeight(dp(c,48));
+        LinearLayout labels=column(c);labels.addView(heading(c,title,16));
+        if(subtitle!=null&&!subtitle.isEmpty())labels.addView(text(c,subtitle,12,MUTED),wide(c,3));
+        header.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+        TextView arrow=text(c,open?"▴":"▾",22,MUTED);header.addView(arrow);
+        LinearLayout body=column(c);body.setVisibility(open?View.VISIBLE:View.GONE);
+        header.setBackground(ripple(null,shape(c,Color.WHITE,12)));header.setFocusable(true);
+        header.setContentDescription(title+(open?", aperto":", chiuso"));
+        header.setOnClickListener(v->{boolean show=body.getVisibility()!=View.VISIBLE;body.setVisibility(show?View.VISIBLE:View.GONE);arrow.setText(show?"▴":"▾");header.setContentDescription(title+(show?", aperto":", chiuso"));});
+        container.addView(header);container.addView(body,wide(c,4));parent.addView(container,wide(c,8));return body;
+    }
     static GradientDrawable shape(Context c, int color, int radiusDp) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
@@ -340,9 +353,9 @@ final class Ui {
 
     static LinearLayout card(Context c) {
         LinearLayout l = column(c);
-        int p = dp(c, 16);
+        int p = dp(c, 14);
         l.setPadding(p, p, p, p);
-        l.setBackground(shape(c, CONTAINER, 20));
+        l.setBackground(shape(c, CONTAINER, 18));
         return l;
     }
 
@@ -358,7 +371,7 @@ final class Ui {
         Button b = new Button(c);
         b.setText(s);
         b.setAllCaps(false);
-        b.setTextSize(15);
+        b.setTextSize(style==FILLED?16:14);
         b.setTypeface(medium());
         b.setGravity(Gravity.CENTER);
         b.setSingleLine(false);b.setHorizontallyScrolling(false);
@@ -374,8 +387,8 @@ final class Ui {
         states.addState(new int[]{},ripple(bg,shape(c,Color.WHITE,24)));
         b.setBackground(states);
         b.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{blend(TEXT,SURFACE,.55f),style == FILLED ? ON_ACCENT : style == TONAL ? ON_SECONDARY_CONTAINER : ACCENT}));
-        b.setMinHeight(dp(c, 48));
-        b.setMinimumHeight(dp(c, 48));
+        b.setMinHeight(dp(c, style==FILLED?52:48));
+        b.setMinimumHeight(dp(c, style==FILLED?52:48));
         b.setPadding(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));
         return b;
     }
@@ -535,9 +548,9 @@ final class Ui {
     static LinearLayout settingRow(Context c, int icon, String headline, String supporting, int tint,
                                    View trailing, View.OnClickListener l) {
         LinearLayout r = row(c);
-        r.setMinimumHeight(dp(c, 64));
-        r.setPadding(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));
-        r.setBackground(ripple(shape(c,CONTAINER,16), shape(c, Color.WHITE, 16)));
+        r.setMinimumHeight(dp(c, 56));
+        r.setPadding(dp(c, 6), dp(c, 8), dp(c, 6), dp(c, 8));
+        r.setBackground(ripple(null, shape(c, Color.WHITE, 12)));
         if (l != null) {
             r.setClickable(true);
             r.setOnClickListener(l);
@@ -546,11 +559,11 @@ final class Ui {
         i.setImageResource(icon);
         i.setColorFilter(tint == DANGER ? DANGER : MUTED);
         i.setScaleType(ImageView.ScaleType.CENTER);
-        i.setBackground(shape(c, tint == DANGER ? DANGER_BG : CONTAINER_HIGHEST, 20));
-        r.addView(i, new LinearLayout.LayoutParams(dp(c, 40), dp(c, 40)));
+        if(tint==DANGER)i.setBackground(shape(c,DANGER_BG,16));
+        r.addView(i, new LinearLayout.LayoutParams(dp(c, tint==DANGER?32:28), dp(c, tint==DANGER?32:28)));
         LinearLayout mid = column(c);
         mid.setPadding(dp(c, 12), 0, dp(c, 8), 0);
-        TextView h = text(c, headline, 16, tint == DANGER ? DANGER : TEXT);
+        TextView h = text(c, headline, 15, tint == DANGER ? DANGER : TEXT);
         h.setTypeface(medium());mid.addView(h);
         if (supporting != null && supporting.length() > 0) {
             TextView sp = text(c, supporting, 13, MUTED);
@@ -592,14 +605,14 @@ final class Ui {
         outer.setPadding(dp(a,16),dp(a,12),dp(a,16),dp(a,16));
         View handle=new View(a);handle.setBackground(shape(a,OUTLINE,4));
         LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(dp(a,32),dp(a,4));hp.gravity=Gravity.CENTER_HORIZONTAL;outer.addView(handle,hp);
-        TextView heading=text(a,title,24,TEXT);heading.setTypeface(medium());
+        TextView heading=text(a,title,22,TEXT);heading.setTypeface(medium());
         outer.addView(heading,wide(a,18));
         if(subtitle!=null&&!subtitle.isEmpty())outer.addView(text(a,subtitle,14,MUTED),wide(a,5));
         LinearLayout items=column(a);
         for(int i=0;i<names.length;i++){
             final int choice=i;boolean active=i==selected;
             LinearLayout item=row(a);
-            item.setMinimumHeight(dp(a,details==null?56:72));item.setPadding(dp(a,14),dp(a,10),dp(a,14),dp(a,10));
+            item.setMinimumHeight(dp(a,details==null?52:64));item.setPadding(dp(a,14),dp(a,10),dp(a,14),dp(a,10));
             item.setBackground(ripple(active?shape(a,SECONDARY_CONTAINER,16):null,shape(a,Color.WHITE,16)));
             int fg=active?ON_SECONDARY_CONTAINER:TEXT;
             if(icons!=null&&i<icons.length&&icons[i]!=0){

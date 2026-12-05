@@ -1515,8 +1515,8 @@ public class MainActivity extends ThemedActivity {
 
     /** Due azioni esplicite: solo il pulsante Naviga richiede la navigazione. */
     private View routeActions(final Fuel.Station s,boolean featured){
-        Button directions=Ui.button(this,"Indicazioni",Ui.OUTLINED);
-        Button navigate=Ui.button(this,"Naviga",Ui.FILLED);
+        Button directions=Ui.button(this,"Indicazioni",Ui.TEXT_ONLY);
+        Button navigate=Ui.button(this,"Naviga",featured?Ui.FILLED:Ui.OUTLINED);
         Ui.icon(directions,R.drawable.i_route);
         Ui.icon(navigate,R.drawable.i_nav);
         directions.setOnClickListener(new View.OnClickListener(){public void onClick(View v){openDirections(s);}});

@@ -82,3 +82,6 @@ Cache v12 invariata; caricamento locale separato dalla rete, bitmap LRU 8 MB, co
 
 ## Gestisci garage 1.74.7
 Elenco profili in cima alla gestione con miniature e rimozione per riga; conferma esplicita singola, ultima auto protetta. Motore foto e storage invariati.
+
+## Gerarchia 1.74.8
+Una funzione primaria evidente per contesto, valori principali distinti, secondarie outlined/tonal/text, righe neutre compatte, distruttive esplicite nella conferma. Azioni tecniche in disclosure. Tutte le otto Activity di prodotto coinvolte e componenti Ui comuni; nessun cambio dei motori. Verifica visiva ancora necessaria.

@@ -33,7 +33,7 @@ public class RoutingMapsActivity extends ThemedActivity {
         c.addView(summary);
         download=Ui.button(this,"Scarica mappe",Ui.FILLED);Ui.icon(download,R.drawable.i_download);c.addView(download,Ui.wide(this,12));download.setOnClickListener(v->chooseRegion());
         update=Ui.button(this,"Aggiorna",Ui.OUTLINED);Ui.icon(update,R.drawable.i_refresh);
-        pick=Ui.button(this,"Importa file",Ui.OUTLINED);Ui.icon(pick,R.drawable.i_import);
+        pick=Ui.button(this,"Importa file",Ui.TEXT_ONLY);Ui.icon(pick,R.drawable.i_import);
         c.addView(Ui.actionPair(this,update,pick),Ui.wide(this,8));
         update.setOnClickListener(v->{ArrayList<String> names=new ArrayList<String>();for(File x:EmbeddedRouting.maps(this))if(Arrays.asList(RoutingMapStore.ITALY).contains(x.getName()))names.add(x.getName());if(names.isEmpty()){status.setText("Nessuna mappa italiana da aggiornare.");return;}confirmDownload(names.toArray(new String[0]),true);});
         pick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);try{startActivityForResult(i,PICK);}catch(Exception e){status.setText("Selettore file non disponibile.");}});
@@ -47,9 +47,8 @@ public class RoutingMapsActivity extends ThemedActivity {
         mapRows=Ui.column(this);installed.addView(mapRows);
         remove=Ui.button(this,"Elimina mappe",Ui.TEXT_ONLY);remove.setTextColor(Ui.DANGER);Ui.icon(remove,R.drawable.i_delete);remove.setOnClickListener(v->chooseRemove());installed.addView(remove,Ui.wide(this,4));
         right.addView(installed);
-        Ui.section(right,"Informazioni");
-        LinearLayout info=Ui.card(this);info.addView(Ui.heading(this,"BRouter integrato",16));info.addView(Ui.text(this,"Versione "+EmbeddedRouting.VERSION+" · nessuna app esterna richiesta. Importazione: file .rd5.",13,Ui.MUTED),Ui.wide(this,4));
-        info.addView(Ui.text(this,"© OpenStreetMap contributors · dati stradali BRouter / ODbL. Fonte beta: brouter.de. Nessuna garanzia di servizio; infrastruttura dedicata necessaria prima della vendita.",12,Ui.MUTED),Ui.wide(this,10));right.addView(info);refresh();
+        LinearLayout info=Ui.disclosure(right,"Informazioni tecniche","Motore, licenze e formato file",false);info.addView(Ui.heading(this,"BRouter integrato",16));info.addView(Ui.text(this,"Versione "+EmbeddedRouting.VERSION+" · nessuna app esterna richiesta. Importazione: file .rd5.",13,Ui.MUTED),Ui.wide(this,4));
+        info.addView(Ui.text(this,"© OpenStreetMap contributors · dati stradali BRouter / ODbL. Fonte beta: brouter.de. Nessuna garanzia di servizio; infrastruttura dedicata necessaria prima della vendita.",12,Ui.MUTED),Ui.wide(this,10));refresh();
         final String missing=getIntent().getStringExtra("missing_tile");
         if(missing!=null&&Arrays.asList(RoutingMapStore.ITALY).contains(missing))confirmDownload(new String[]{missing},true);
         else if(missing!=null)status.setText("Quadrante "+missing+" fuori dal download Italia. Importa il file .rd5 corrispondente.");

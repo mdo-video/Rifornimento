@@ -90,8 +90,8 @@ public class GarageActivity extends ThemedActivity {
             item.setOnClickListener(v->switchVehicle(id));card.addView(item,Ui.wide(this,6));
         }
         if(ids.size()>5)card.addView(action(showAllVehicles?"Mostra meno":"Mostra tutte ("+ids.size()+")",R.drawable.i_car,Ui.TEXT_ONLY,()->{showAllVehicles=!showAllVehicles;build();}),Ui.wide(this,4));
-        if(ids.size()<Garage.MAX_SLOTS||Prefs.carModel(this).isEmpty())card.addView(action("Aggiungi automobile",R.drawable.i_add,Ui.OUTLINED,()->addVehicle()),Ui.wide(this,8));
-        card.addView(action("Aggiorna tutte le auto",R.drawable.i_refresh,Ui.TEXT_ONLY,()->VehicleParameters.refreshGarage(this,()->build())),Ui.wide(this,6));
+        if(ids.size()<Garage.MAX_SLOTS||Prefs.carModel(this).isEmpty())card.addView(action("Aggiungi automobile",R.drawable.i_add,Ui.TONAL,()->addVehicle()),Ui.wide(this,8));
+        // Bulk refresh is available in Gestisci garage > Gestione avanzata.
         parent.addView(card);
     }
     private void build(){build(true);}

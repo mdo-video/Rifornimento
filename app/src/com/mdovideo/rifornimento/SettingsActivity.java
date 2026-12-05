@@ -46,9 +46,9 @@ public class SettingsActivity extends ThemedActivity {
         android.graphics.drawable.GradientDrawable bg=Ui.shape(this,Ui.CONTAINER,12);body.setBackground(bg);
         final android.widget.TextView arrow=Ui.text(this,open?"▴":"▾",20,Ui.MUTED);
         LinearLayout header=Ui.settingRow(this,icon,title,subtitle,0,arrow,null);
-        Ui.plainRow(header);header.setMinimumHeight(Ui.dp(this,72));
+        Ui.plainRow(header);header.setMinimumHeight(Ui.dp(this,64));
         if(header.getChildCount()>1&&header.getChildAt(1) instanceof LinearLayout){
-            LinearLayout mid=(LinearLayout)header.getChildAt(1);if(mid.getChildCount()>0&&mid.getChildAt(0) instanceof android.widget.TextView)((android.widget.TextView)mid.getChildAt(0)).setTextSize(20);
+            LinearLayout mid=(LinearLayout)header.getChildAt(1);if(mid.getChildCount()>0&&mid.getChildAt(0) instanceof android.widget.TextView)((android.widget.TextView)mid.getChildAt(0)).setTextSize(17);
         }
         header.setFocusable(true);header.setContentDescription(title+", "+subtitle+(open?", aperto":", chiuso"));
         header.setOnClickListener(v->{boolean show=body.getVisibility()!=View.VISIBLE;body.setVisibility(show?View.VISIBLE:View.GONE);arrow.setText(show?"▴":"▾");header.setContentDescription(title+", "+subtitle+(show?", aperto":", chiuso"));if(show)expanded.add(title);else expanded.remove(title);});
@@ -76,9 +76,12 @@ public class SettingsActivity extends ThemedActivity {
         LinearLayout root = page.content;
         root.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 24));
 
-        root.addView(Ui.text(this,"Personalizza il funzionamento dell’app.",14,Ui.MUTED),Ui.wide(this,6));
+        
         LinearLayout[] panes=Ui.split(root,.5f);LinearLayout left=panes[0],right=panes[1];
-        LinearLayout appearance=group(left,"Aspetto","Tema e colori",R.drawable.i_settings);
+        VehicleParameters.fillKnown(this);
+        LinearLayout carGroup=group(left,"Automobile","Auto attiva e gestione del garage",R.drawable.i_car);
+        vehicleGroup(carGroup);
+        LinearLayout appearance=group(right,"Aspetto","Tema e colori",R.drawable.i_settings);
         appearance.addView(Ui.settingRow(this,R.drawable.i_settings,"Tema",Appearance.label(this),0,null,v->{
             Ui.choiceSheet(this,"Tema dell'app","Stesso layout e stesse funzioni in tutte le modalità.",new String[]{"Scuro","Chiaro","Automatico"},new String[]{"Palette scura attuale","Palette chiara ad alto contrasto","Segue il tema del sistema"},null,Appearance.mode(this),(d,n)->{
                 if(Appearance.mode(this)!=n){Appearance.set(this,n);recreate();}
@@ -135,10 +138,6 @@ public class SettingsActivity extends ThemedActivity {
         col.addView(Ui.settingRow(this,R.drawable.i_location,"Mappe offline",EmbeddedRouting.maps(this).length+" zone disponibili",0,null,new View.OnClickListener(){public void onClick(View v){startActivity(new Intent(SettingsActivity.this,RoutingMapsActivity.class));}}),Ui.wide(this,4));
         col.addView(Ui.settingRow(this,R.drawable.i_fuel,"Riserva minima",Prefs.tripReserve(this)+"% · prima delle soste e a destinazione",0,null,new View.OnClickListener(){public void onClick(View v){TripOptions.reserve(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
         col.addView(Ui.settingRow(this,R.drawable.i_euro,"Tariffa rimborso ACI",TripOptions.cachedRate(this)>0?TripOptions.format(TripOptions.cachedRate(this))+" €/km · "+TripOptions.source(this):"Da configurare per il veicolo",0,null,new View.OnClickListener(){public void onClick(View v){TripOptions.aci(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
-        // ---- Auto ----
-        VehicleParameters.fillKnown(this);
-        col=group(left,"Automobile","Auto attiva e gestione del garage",R.drawable.i_car);
-        vehicleGroup(col);
         // ---- Convenienza ----
         col=group(right,"Convenienza","Risparmio e deviazioni",R.drawable.i_trend);
         col.addView(Ui.settingRow(this, R.drawable.i_trend, "Come scegliamo il distributore",
@@ -236,7 +235,8 @@ public class SettingsActivity extends ThemedActivity {
     private void buildGarageManagement(){
         addingVehicle=false;
         Ui.Page page=Ui.page(this,"Gestisci garage",true);
-        LinearLayout root=page.content;
+        LinearLayout[] panes=Ui.split(page.content,.54f);
+        LinearLayout root=panes[0],secondary=panes[1];
         final java.util.List<String> ids=Garage.ids(this);
         final int size=ids.size(),slots=Garage.slots(this);
         final boolean configured=!Prefs.carModel(this).isEmpty();
@@ -249,7 +249,8 @@ public class SettingsActivity extends ThemedActivity {
                 String model=profile.getString("car",""),details=profile.getString("carDetails","");
                 final boolean active=id.equals(Garage.active(this));
                 LinearLayout item=Ui.row(this);
-                item.setMinimumHeight(Ui.dp(this,68));
+                item.setMinimumHeight(Ui.dp(this,56));
+                if(active){android.graphics.drawable.GradientDrawable bg=Ui.shape(this,Ui.HERO,12);bg.setStroke(Ui.dp(this,1),Ui.ACCENT);item.setBackground(bg);item.setPadding(Ui.dp(this,6),Ui.dp(this,4),Ui.dp(this,6),Ui.dp(this,4));}
                 android.widget.ImageView image=new android.widget.ImageView(this);
                 image.setImageResource(R.drawable.i_car);image.setColorFilter(Ui.MUTED);
                 image.setBackground(Ui.shape(this,Ui.CONTAINER_HIGHEST,8));
@@ -261,38 +262,31 @@ public class SettingsActivity extends ThemedActivity {
                 item.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
                 CarPhoto.bind(this,image,id,model,details);
                 if(size>1){
-                    android.widget.ImageButton remove=Ui.iconButton(this,R.drawable.i_delete,"Rimuovi "+Ui.shortVehicle(Garage.title(this,id)),Ui.DANGER);
+                    android.widget.ImageButton remove=Ui.iconButton(this,R.drawable.i_delete,"Rimuovi "+Ui.shortVehicle(Garage.title(this,id)),Ui.MUTED);
                     remove.setOnClickListener(v->confirmRemove(id));
                     item.addView(remove,new LinearLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48)));
                 }
                 summary.addView(item,Ui.wide(this,6));
             }
         }
-        root.addView(summary);
+        android.widget.Button add=Ui.button(this,configured?"Aggiungi automobile":"Configura automobile",Ui.FILLED);
+        Ui.icon(add,R.drawable.i_add);add.setEnabled(!configured||size<Garage.MAX_SLOTS);add.setOnClickListener(v->beginAdd());
+        summary.addView(add,Ui.wide(this,10));root.addView(summary);
         if(configured){
-            Ui.section(root,"Profilo auto attiva");
+            Ui.section(secondary,"Auto attiva");
             LinearLayout profile=Ui.card(this);
-            managementRow(profile,R.drawable.i_car,"Foto automobile","Colore: "+CarPhoto.colorName(Prefs.carColor(this))+" · modifica foto",0,()->photoOptions());
+            profile.addView(Ui.heading(this,Ui.shortVehicle(Prefs.carModel(this)),17));
+            managementRow(profile,R.drawable.i_car,"Modifica dati automobile","Modello e motorizzazione",0,()->{addingVehicle=false;vehicle();});
             Ui.rule(profile,0);
-            managementRow(profile,R.drawable.i_refresh,"Aggiorna dati online","Scarica gli archivi disponibili e verifica i parametri",0,()->VehicleParameters.refreshProfile(this,()->build()));
-            root.addView(profile);
-            LinearLayout all=Ui.card(this);
-            managementRow(all,R.drawable.i_refresh,"Aggiorna tutte le auto","Verifica dati mancanti e rinnova le foto online",0,()->VehicleParameters.refreshGarage(this,()->build()));
-            root.addView(all,Ui.wide(this,8));
+            managementRow(profile,R.drawable.i_car,"Foto e colore",CarPhoto.colorName(Prefs.carColor(this)),0,()->photoOptions());
+            secondary.addView(profile);
+            LinearLayout tools=Ui.disclosure(secondary,"Gestione avanzata","Aggiornamenti e capacità",false);
+            managementRow(tools,R.drawable.i_refresh,"Aggiorna auto attiva","Controlla i parametri",0,()->VehicleParameters.refreshProfile(this,()->build()));
+            Ui.rule(tools,0);
+            managementRow(tools,R.drawable.i_refresh,"Aggiorna tutte le auto","Dati e fotografie mancanti",0,()->VehicleParameters.refreshGarage(this,()->build()));
+            Ui.rule(tools,0);
+            managementRow(tools,R.drawable.i_add,"Capacità del garage",slots<Garage.MAX_SLOTS?slots+" posti · cresce automaticamente":"Massimo 20 posti",0,()->expandGarage(false));
         }
-        Ui.section(root,"Gestione automobili");
-        LinearLayout actions=Ui.card(this);
-        managementRow(actions,R.drawable.i_add,configured?"Aggiungi automobile":"Configura automobile",
-            !configured?"Cerca marca, modello e anno":size<slots?"Posti liberi: "+(slots-size):slots<Garage.MAX_SLOTS?"Ampliamento automatico e gratuito al salvataggio":"Limite di 20 auto raggiunto",0,()->beginAdd());
-        if(configured){
-            Ui.rule(actions,0);
-            managementRow(actions,R.drawable.i_car,"Modifica auto attiva","Correggi il profilo esistente",0,()->{addingVehicle=false;vehicle();});
-        }
-        root.addView(actions);
-        Ui.section(root,"Capacità del garage");
-        LinearLayout capacity=Ui.card(this);
-        managementRow(capacity,R.drawable.i_add,"Amplia garage",slots<Garage.MAX_SLOTS?slots+" posti disponibili · massimo 20":"Limite massimo raggiunto",0,()->expandGarage(false));
-        root.addView(capacity);
     }
     private static final int PICK_CAR_PHOTO=461;
     private String photoId,photoModel,photoDetails;

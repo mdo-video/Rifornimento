@@ -95,8 +95,9 @@ public class HistoryActivity extends ThemedActivity {
         int known=0;for(History.Entry e:entries)if(e.time>0)known++;
         LinearLayout metrics=Ui.hero(this);metrics.addView(Ui.text(this,"Spesa questo mese",14,Ui.MUTED));metrics.addView(Ui.value(this,Fuel.e2(month)+" €",true),Ui.wide(this,6));metrics.addView(Ui.text(this,known==0?"Nessuna data disponibile":"Importi con data",13,Ui.MUTED));Ui.rule(metrics,14);
         metrics.addView(Ui.heading(this,Fuel.e2(History.sum(entries))+" €",20),Ui.wide(this,10));metrics.addView(Ui.text(this,"Totale registrato · "+entries.size()+" rifornimenti",13,Ui.MUTED));c.addView(metrics,Ui.wide(this,12));
+        android.widget.Button add=Ui.button(this,"Registra rifornimento",Ui.FILLED);Ui.icon(add,R.drawable.i_add);add.setOnClickListener(v->{String car=Garage.active(this);RefuelEditor.show(this,null,e->{boolean ok=Prefs.recordRefuel(this,car,e);if(ok)build();return ok;});});c.addView(add,Ui.wide(this,12));
         consumptionCard(c,entries);
-        if(!entries.isEmpty()){android.widget.Button export=Ui.button(this,"Esporta registro CSV",Ui.OUTLINED);Ui.icon(export,R.drawable.i_download);export.setOnClickListener(v->exportHistory(entries));c.addView(export,Ui.wide(this,8));}
+        if(!entries.isEmpty()){android.widget.Button export=Ui.button(this,"Esporta registro CSV",Ui.TEXT_ONLY);Ui.icon(export,R.drawable.i_download);export.setOnClickListener(v->exportHistory(entries));c.addView(export,Ui.wide(this,8));}
         final LinearLayout stats=Ui.column(this);stats.setVisibility(statisticsExpanded?View.VISIBLE:View.GONE);
         final android.widget.Button details=Ui.button(this,statisticsExpanded?"Nascondi statistiche":"Mostra statistiche",Ui.TEXT_ONLY);c.addView(details,Ui.wide(this,6));c.addView(stats);
         details.setOnClickListener(new View.OnClickListener(){public void onClick(View v){statisticsExpanded=!statisticsExpanded;stats.setVisibility(statisticsExpanded?View.VISIBLE:View.GONE);details.setText(statisticsExpanded?"Nascondi statistiche":"Mostra statistiche");}});
@@ -122,8 +123,8 @@ public class HistoryActivity extends ThemedActivity {
         }
         if(known<entries.size())c.addView(Ui.text(this,"I rifornimenti delle versioni precedenti non hanno una data: sono inclusi nel totale, non nelle statistiche mensili.",13,Ui.MUTED),Ui.wide(this,12));
         records.addView(Ui.label(this,"Rifornimenti registrati"),Ui.wide(this,8));
-        android.widget.Button add=Ui.button(this,"Registra rifornimento",Ui.FILLED);Ui.icon(add,R.drawable.i_add);add.setOnClickListener(v->{String car=Garage.active(this);RefuelEditor.show(this,null,e->{boolean ok=Prefs.recordRefuel(this,car,e);if(ok)build();return ok;});});records.addView(add,Ui.wide(this,6));
-        if(entries.isEmpty())records.addView(Ui.text(this,"Non hai ancora registrato rifornimenti. Usa il pulsante in Home.",14,Ui.MUTED),Ui.wide(this,8));
+
+        if(entries.isEmpty())records.addView(Ui.text(this,"Nessun rifornimento registrato.",14,Ui.MUTED),Ui.wide(this,8));
         SimpleDateFormat fmt=new SimpleDateFormat("dd MMM yyyy · HH:mm",Locale.ITALY);
         for(int i=entries.size()-1;i>=Math.max(0,entries.size()-shown);i--){
             final int index=i;History.Entry e=entries.get(i);LinearLayout row=Ui.row(this);row.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));row.setBackgroundColor(Ui.SURFACE);

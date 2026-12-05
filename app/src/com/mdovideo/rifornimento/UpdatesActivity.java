@@ -53,7 +53,7 @@ public class UpdatesActivity extends ThemedActivity {
             Button install=Ui.button(this,installing?"Apertura installazione…":"Installa aggiornamento",Ui.FILLED);Ui.icon(install,R.drawable.i_update);install.setEnabled(!installing&&!checking);
             install.setOnClickListener(new View.OnClickListener(){public void onClick(View v){install();}});card.addView(install,Ui.wide(this,16));
         }
-        Button check=Ui.button(this,checking?"Controllo in corso…":pending?"Scarica aggiornamento":"Cerca aggiornamenti",ready?Ui.OUTLINED:Ui.FILLED);Ui.icon(check,pending?R.drawable.i_download:R.drawable.i_refresh);check.setEnabled(!checking&&!installing);
+        Button check=Ui.button(this,checking?"Controllo in corso…":pending?"Scarica aggiornamento":"Cerca aggiornamenti",ready?Ui.TEXT_ONLY:Ui.FILLED);Ui.icon(check,pending?R.drawable.i_download:R.drawable.i_refresh);check.setEnabled(!checking&&!installing);
         check.setOnClickListener(new View.OnClickListener(){public void onClick(View v){check();}});card.addView(check,Ui.wide(this,8));
         col.addView(card);
         if(ready){
