@@ -86,6 +86,8 @@ jobs:
           mkdir -p /tmp/photo-test
           javac -encoding UTF-8 -d /tmp/photo-test "$PROJ/src/com/mdovideo/rifornimento/PhotoNetwork.java" "$PROJ/tests/PhotoNetworkTest.java"
           java -cp /tmp/photo-test com.mdovideo.rifornimento.PhotoNetworkTest
+          javac -encoding UTF-8 -d /tmp/photo-test "$PROJ/src/com/mdovideo/rifornimento/PhotoColor.java" "$PROJ/tests/PhotoColorTest.java"
+          java -cp /tmp/photo-test com.mdovideo.rifornimento.PhotoColorTest
       - name: Test archivio capacità serbatoi
         run: |
           mkdir -p /tmp/tank-test

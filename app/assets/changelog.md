@@ -1,5 +1,6 @@
-# Rifornimento 1.73.3 — correzione servizi online
+# Rifornimento 1.73.4 — colore delle automobili
 
-- Wikimedia: supporto al nuovo host ufficiale thumb.wikimedia.org, redirect HTTPS controllati, test regressione host consentiti. Errori HTTP espliciti e ricerca forzata dal comando foto.
-- GitHub Actions: ripara la release catalog-2026-v2 esistente ma priva di catalogs.zip. Validazione, upload e verifica del download pubblicato; fallimenti non nascosti.
-- I dati salvati e le foto personali restano intatti. Non aumenta da sola la copertura dei cataloghi; serve prova dei servizi e dell'APK.
+- Colore selezionato inserito nelle ricerche e verificato nei metadati in ogni tentativo, senza fallback silenzioso a foto di altro colore. Sinonimi multilingue e test automatici.
+- Cache v7 per colori specifici, nuova ricerca automatica al primo ingresso nel Garage; conserva foto personali e foto precedenti come immagini indicative esplicitamente segnalate.
+- Colore salvato e stato della foto visibili in Garage, Home e Impostazioni. Cambio colore avvia aggiornamento del singolo profilo.
+- La descrizione non è una verifica visiva: la fotografia esatta non è garantita, l'utente può caricarne una personale.

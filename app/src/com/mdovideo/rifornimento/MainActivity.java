@@ -853,8 +853,10 @@ public class MainActivity extends ThemedActivity {
         LinearLayout hero=Ui.hero(this);
         LinearLayout vehicle=Ui.settingRow(this,R.drawable.i_car,car.isEmpty()?"Seleziona automobile":Ui.shortVehicle(car),Prefs.factoryFuelLabel(this),0,Ui.text(this,"Garage ›",13,Ui.ACCENT),v->startActivity(new Intent(this,GarageActivity.class)));
         Ui.plainRow(vehicle);vehicle.setPadding(0,0,0,Ui.dp(this,4));
-        if(!car.isEmpty())try{CarPhoto.load(this,vehicle,car,details);}catch(RuntimeException e){android.util.Log.w("Rifornimento","Vehicle photo unavailable",e);}
-        hero.addView(vehicle);Ui.rule(hero,8);
+        hero.addView(vehicle);
+        TextView photoStatus=Ui.text(this,"",12,Ui.MUTED);photoStatus.setVisibility(View.GONE);hero.addView(photoStatus);
+        if(!car.isEmpty())try{CarPhoto.load(this,vehicle,car,details,photoStatus);}catch(RuntimeException e){android.util.Log.w("Rifornimento","Vehicle photo unavailable",e);}
+        Ui.rule(hero,8);
         int range=dual?Prefs.combinedRange(this):Prefs.rangeKm(this);
         hero.addView(Ui.text(this,"Autonomia "+(dual?"complessiva ":"")+"stimata",14,Ui.MUTED),Ui.wide(this,12));
         hero.addView(Ui.value(this,range<0?"— km":(dual&&!Prefs.completeRange(this)?"≥ ":"")+range+" km",true),Ui.wide(this,5));

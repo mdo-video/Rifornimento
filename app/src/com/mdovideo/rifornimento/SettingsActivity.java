@@ -199,7 +199,8 @@ public class SettingsActivity extends ThemedActivity {
             android.widget.ImageView thumbnail=new android.widget.ImageView(this);thumbnail.setImageResource(R.drawable.i_car);thumbnail.setColorFilter(Ui.MUTED);
             identityRow.addView(thumbnail,new LinearLayout.LayoutParams(Ui.dp(this,64),Ui.dp(this,44)));
             identityRow.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
-            CarPhoto.bind(this,thumbnail,Garage.active(this),Prefs.carModel(this),Prefs.carDetails(this));body.addView(identityRow);
+            android.widget.TextView photoStatus=Ui.text(this,"",12,Ui.MUTED);identity.addView(photoStatus,Ui.wide(this,3));
+            CarPhoto.bind(this,thumbnail,Garage.active(this),Prefs.carModel(this),Prefs.carDetails(this),photoStatus);body.addView(identityRow);
         }else body.addView(identity);
         android.widget.Button garageButton=Ui.button(this,configured?"Apri garage":"Configura automobile",configured?Ui.OUTLINED:Ui.FILLED);
         Ui.icon(garageButton,R.drawable.i_car);
@@ -245,13 +246,14 @@ public class SettingsActivity extends ThemedActivity {
         if(configured){
             android.widget.ImageView image=new android.widget.ImageView(this);image.setImageResource(R.drawable.i_car);image.setColorFilter(Ui.MUTED);
             summary.addView(image,new LinearLayout.LayoutParams(Ui.dp(this,96),Ui.dp(this,64)));
-            CarPhoto.bind(this,image,Garage.active(this),Prefs.carModel(this),Prefs.carDetails(this));
+            android.widget.TextView photoStatus=Ui.text(this,"",12,Ui.MUTED);summary.addView(photoStatus,Ui.wide(this,4));
+            CarPhoto.bind(this,image,Garage.active(this),Prefs.carModel(this),Prefs.carDetails(this),photoStatus);
         }
         root.addView(summary);
         if(configured){
             Ui.section(root,"Profilo auto attiva");
             LinearLayout profile=Ui.card(this);
-            managementRow(profile,R.drawable.i_car,"Foto automobile","Scegli una foto personale o torna all'immagine online",0,()->photoOptions());
+            managementRow(profile,R.drawable.i_car,"Foto automobile","Colore: "+CarPhoto.colorName(Prefs.carColor(this))+" · modifica foto",0,()->photoOptions());
             Ui.rule(profile,0);
             managementRow(profile,R.drawable.i_refresh,"Aggiorna dati online","Scarica gli archivi disponibili e verifica i parametri",0,()->VehicleParameters.refreshProfile(this,()->build()));
             root.addView(profile);
@@ -290,7 +292,7 @@ public class SettingsActivity extends ThemedActivity {
         String[] names=personal?new String[]{"Scegli foto personale","Colore preferito per foto online","Ripristina immagine online"}:new String[]{"Scegli foto personale","Colore preferito per foto online","Riprova ricerca online"};
         Ui.choiceSheet(this,"Foto automobile","Le foto personali restano sul dispositivo e non sono incluse nel backup. Le foto online sono indicative; tieni premuta l'immagine per i crediti.",names,null,null,-1,(dialog,choice)->{
             if(choice==2){if(personal)CarPhoto.removePersonal(this,id,model,details);CarPhoto.refreshOne(this,id,model,details,()->build());return;}
-            if(choice==1){String[] colors={"Qualsiasi","Bianco","Nero","Grigio","Argento","Rosso","Blu","Verde","Giallo","Marrone","Arancione"};Ui.choiceSheet(this,"Colore preferito","La foto resta indicativa. Il colore non è garantito.",colors,null,null,Prefs.carColor(this),(d,index)->{if(id.equals(Garage.active(this))&&model.equals(Prefs.carModel(this))){Prefs.setCarColor(this,index);build();}});return;}
+            if(choice==1){String[] colors={"Qualsiasi","Bianco","Nero","Grigio","Argento","Rosso","Blu","Verde","Giallo","Marrone","Arancione"};Ui.choiceSheet(this,"Colore automobile","Cerco il colore scelto in ogni tentativo. Se non verificabile, la foto è indicata come generica; una foto personale ha sempre priorità.",colors,null,null,Prefs.carColor(this),(d,index)->{if(id.equals(Garage.active(this))&&model.equals(Prefs.carModel(this))){Prefs.setCarColor(this,index);CarPhoto.refreshOne(this,id,model,details,()->build());build();}});return;}
             photoId=id;photoModel=model;photoDetails=details;
             Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.setType("image/*");intent.addCategory(Intent.CATEGORY_OPENABLE);
             try{startActivityForResult(intent,PICK_CAR_PHOTO);}catch(Exception ex){Toast.makeText(this,"Selettore foto non disponibile",Toast.LENGTH_SHORT).show();}

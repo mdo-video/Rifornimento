@@ -52,3 +52,6 @@ Migrazione foto v6 per i profili esistenti; fallback v5. Aggiornamento cumulativ
 
 ## Servizi online 1.73.3
 Autorizzare il dominio ufficiale thumb.wikimedia.org e verificare ogni redirect. Pubblicazione cataloghi: gestire una release vuota come inizializzazione, validare e verificare i byte pubblicati; non nascondere gli errori.
+
+## Colore foto 1.73.4
+Colore richiesto sempre nella query e nei metadati; v7 separa cache specifica da vecchie foto indicative. Nessun fallback silenzioso. Stato foto visibile in Home, Garage, Impostazioni. Foto personale prevale; verifica testuale non equivale a verifica visiva.

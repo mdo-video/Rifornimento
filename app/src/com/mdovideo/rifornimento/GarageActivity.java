@@ -15,8 +15,8 @@ public class GarageActivity extends ThemedActivity {
     @Override protected void onResume(){
         super.onResume();build();
         android.content.SharedPreferences migration=getSharedPreferences("profile_refresh",0);
-        if(!migration.getBoolean("photo_v6_attempted",false)){
-            migration.edit().putBoolean("photo_v6_attempted",true).apply();
+        if(!migration.getBoolean("photo_v7_attempted",false)){
+            migration.edit().putBoolean("photo_v7_attempted",true).apply();
             CarPhoto.refreshGarage(this,false,()->build());
         }
     }
@@ -69,10 +69,12 @@ public class GarageActivity extends ThemedActivity {
             item.setBackground(Ui.ripple(surface,Ui.shape(this,android.graphics.Color.WHITE,14)));
             ImageView image=new ImageView(this);image.setImageResource(R.drawable.i_car);image.setColorFilter(selected?Ui.ACCENT:Ui.MUTED);image.setBackground(Ui.shape(this,Ui.CONTAINER_HIGHEST,8));image.setPadding(Ui.dp(this,10),Ui.dp(this,6),Ui.dp(this,10),Ui.dp(this,6));image.setOnClickListener(v->switchVehicle(id));
             item.addView(image,new LinearLayout.LayoutParams(Ui.dp(this,64),Ui.dp(this,44)));
-            android.content.SharedPreferences profile=Garage.profile(this,id);CarPhoto.bind(this,image,id,profile.getString("car",""),profile.getString("carDetails",""));
+            android.content.SharedPreferences profile=Garage.profile(this,id);
             LinearLayout labels=Ui.column(this);labels.setPadding(Ui.dp(this,12),0,Ui.dp(this,8),0);
             labels.addView(Ui.heading(this,Ui.shortVehicle(Garage.title(this,id)),15));
             labels.addView(Ui.text(this,vehicleSubtitle(id),12,Ui.MUTED),Ui.wide(this,3));
+            TextView photoStatus=Ui.text(this,"",11,Ui.MUTED);photoStatus.setVisibility(View.GONE);labels.addView(photoStatus,Ui.wide(this,3));
+            CarPhoto.bind(this,image,id,profile.getString("car",""),profile.getString("carDetails",""),photoStatus);
             item.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
             if(selected){ImageView tick=new ImageView(this);tick.setImageResource(R.drawable.i_check);tick.setColorFilter(Ui.ACCENT);item.addView(tick,new LinearLayout.LayoutParams(Ui.dp(this,22),Ui.dp(this,22)));}
             else item.addView(Ui.text(this,"›",22,Ui.MUTED));

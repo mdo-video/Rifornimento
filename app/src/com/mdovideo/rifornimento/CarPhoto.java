@@ -19,7 +19,8 @@ final class CarPhoto {
  private static String safeError(Exception e){return e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
  private static final String COMMONS="https://commons.wikimedia.org/w/api.php";
  private static final String INFO="&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=330&iiextmetadatafilter=LicenseShortName%7CArtist%7CLicenseUrl%7CImageDescription%7CCategories";
- private static final String[] colors={"","white","black","grey","silver","red","blue","green","yellow","brown","orange"};
+ static String colorName(int color){return PhotoColor.label(color);}
+ private static String cacheKey(int color,String car,String details){return key((color==0?"v6 ":"v7 ")+color+" "+car+" "+details);}
  private static String key(String value){return UUID.nameUUIDFromBytes(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();}
  private static File personal(android.content.Context c,String id,String car,String details){return new File(c.getFilesDir(),"car-photo-"+key(id+" "+car+" "+details)+".jpg");}
  static boolean hasPersonal(android.content.Context c,String id,String car,String details){return personal(c,id,car,details).isFile();}
@@ -38,32 +39,43 @@ final class CarPhoto {
    return tmp.renameTo(target);
   }finally{tmp.delete();bitmap.recycle();}
  }
- static void load(final Activity a,final LinearLayout row,final String car,final String details){
+ static void load(final Activity a,final LinearLayout row,final String car,final String details,TextView status){
   if(row.getChildAt(0) instanceof ImageView){
    ImageView view=(ImageView)row.getChildAt(0);
    view.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(a,64),Ui.dp(a,44)));
-   bind(a,view,Garage.active(a),car,details);
+   bind(a,view,Garage.active(a),car,details,status);
   }
  }
- static void bind(final Activity a,final ImageView view,final String id,final String car,final String details){
+ static void bind(final Activity a,final ImageView view,final String id,final String car,final String details){bind(a,view,id,car,details,null);}
+ static void bind(final Activity a,final ImageView view,final String id,final String car,final String details,final TextView status){
   if(car==null||car.trim().isEmpty())return;
   final int color=Math.max(0,Math.min(10,Garage.profile(a,id).getInt("color:"+car,0)));
   final String token=id+"|"+car+"|"+details+"|"+color;
   view.setTag(token);view.setContentDescription("Immagine indicativa di "+Ui.shortVehicle(car));
   view.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+  if(status!=null){status.setText(color==0?"":"Colore: "+colorName(color)+" · ricerca foto");status.setVisibility(color==0?android.view.View.GONE:android.view.View.VISIBLE);}
   pool.execute(()->{
    try{
     File[] pair=resolve(a.getApplicationContext(),id,car,details,color,false);
-    if(pair==null)return;
+    if(pair==null){photoStatus(a,view,token,status,color==0?"Foto non disponibile":"Colore: "+colorName(color)+" · foto non trovata");return;}
     Bitmap bmp=BitmapFactory.decodeFile(pair[0].getPath());if(bmp==null)return;
     String[] lines=pair.length==1?new String[]{"Foto personale · salvata sul dispositivo"}:new String(read(new FileInputStream(pair[1]),20000),"UTF-8").split("\n",3);
+    boolean own=pair.length==1;
+    boolean verified=color>0&&!own&&pair[0].getName().equals(cacheKey(color,car,details)+".jpg");
+    String message=own?"Foto personale":color==0?"":verified?"Colore: "+colorName(color)+" · da descrizione foto":"Colore: "+colorName(color)+" · foto indicativa";
+    if(color>0&&!own&&!verified)lines[0]+=" · colore scelto non verificato ("+colorName(color)+")";
     display(a,view,token,bmp,lines);
+    photoStatus(a,view,token,status,message);
    }catch(Exception e){android.util.Log.w("Rifornimento","Foto veicolo non disponibile",e);}
   });
  }
+ private static void photoStatus(Activity a,ImageView view,String token,TextView status,String message){
+  if(status==null)return;
+  a.runOnUiThread(()->{if(!a.isFinishing()&&!a.isDestroyed()&&token.equals(view.getTag())){status.setText(message);status.setVisibility(message.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);}});
+ }
  private static File[] resolve(android.content.Context ctx,String id,String car,String details,int color,boolean force){
   File own=personal(ctx,id,car,details);if(own.isFile())return new File[]{own};
-  String key=key("v6 "+color+" "+car+" "+details),previous=key("v5 "+color+" "+car+" "+details);
+  String key=cacheKey(color,car,details),previous=key((color==0?"v5 ":"v6 ")+color+" "+car+" "+details);
   File image=new File(ctx.getCacheDir(),key+".jpg"),credit=new File(ctx.getCacheDir(),key+".txt");
   File oldImage=new File(ctx.getCacheDir(),previous+".jpg"),oldCredit=new File(ctx.getCacheDir(),previous+".txt");
   synchronized(locks[(key.hashCode()&0x7fffffff)%locks.length]){
@@ -84,6 +96,13 @@ final class CarPhoto {
    }
    if(image.isFile()&&credit.isFile())return new File[]{image,credit};
    if(oldImage.isFile()&&oldCredit.isFile())return new File[]{oldImage,oldCredit};
+   if(color>0){
+    for(String version:new String[]{"v5 "+color+" ","v6 0 ","v5 0 "}){
+     String fallback=key(version+car+" "+details);
+     File f=new File(ctx.getCacheDir(),fallback+".jpg"),creditFallback=new File(ctx.getCacheDir(),fallback+".txt");
+     if(f.isFile()&&creditFallback.isFile())return new File[]{f,creditFallback};
+    }
+   }
    return null;
   }
  }
@@ -108,7 +127,7 @@ final class CarPhoto {
      for(String query:queries){
       if(saved)break;
       try{
-       String url=COMMONS+"?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=15"+INFO+"&gsrsearch="+URLEncoder.encode(query+" filetype:bitmap","UTF-8");
+       String url=COMMONS+"?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit="+(color==0?15:35)+INFO+"&gsrsearch="+URLEncoder.encode(PhotoColor.query(query,color)+" filetype:bitmap","UTF-8");
        JSONObject pages=pages(url);
        ArrayList<JSONObject> results=new ArrayList<JSONObject>();
        for(Iterator<String> it=pages.keys();it.hasNext();)results.add(pages.getJSONObject(it.next()));
@@ -123,13 +142,13 @@ final class CarPhoto {
          for(String word:model.toLowerCase(Locale.ROOT).split("\\s+"))if(!java.util.regex.Pattern.compile("(?<![a-z0-9])"+java.util.regex.Pattern.quote(word)+"(?![a-z0-9])").matcher(evidence).find()){match=false;break;}
          if(!match)continue;
          if(!generation.isEmpty()&&!java.util.regex.Pattern.compile("\\b"+generation+"\\b").matcher(evidence).find())continue;
-         if(color>0&&!evidence.contains(colors[color])&&query.equals(queries[0]))continue;
+         if(!PhotoColor.matches(color,title+" "+val(meta,"ImageDescription")+" "+val(meta,"Categories")))continue;
          if(saveLicensed(info,image,credit)){saved=true;break;}
         }catch(Exception ex){if(ex instanceof IOException)networkFailure=ex;}
        }
       }catch(Exception ex){if(ex instanceof IOException)networkFailure=ex;}
      }
-     if(!saved&&generation.isEmpty()&&color>0)saved=articlePhoto(model,image,credit);
+     // Never use an unfiltered article image as a verified color match.
      if(!saved&&networkFailure!=null)throw networkFailure;
      return saved;
  }
@@ -139,10 +158,11 @@ final class CarPhoto {
   final int color=Math.max(0,Math.min(10,Garage.profile(ctx,id).getInt("color:"+car,0)));
   pool.execute(()->{
    File[] result=resolve(ctx,id,car,details,color,true);
-   final String failure=failures.get(key("v6 "+color+" "+car+" "+details));
+   final String failure=failures.get(cacheKey(color,car,details));
    a.runOnUiThread(()->{
     if(a.isFinishing()||a.isDestroyed())return;
-    Toast.makeText(a,failure!=null?"Foto: "+failure:result!=null?"Immagine disponibile":"Nessuna immagine disponibile",Toast.LENGTH_LONG).show();
+    boolean matched=result!=null&&(result.length==1||color==0||result[0].getName().equals(cacheKey(color,car,details)+".jpg"));
+    Toast.makeText(a,matched?"Immagine disponibile":color>0?"Foto "+colorName(color)+" non verificata"+(result!=null?" · mantenuta foto indicativa":""):failure!=null?"Foto: "+failure:"Nessuna immagine disponibile",Toast.LENGTH_LONG).show();
     done.run();
    });
   });
