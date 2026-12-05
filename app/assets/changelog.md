@@ -1,5 +1,5 @@
-# Rifornimento 1.72.5 — stato veicolo bifuel
+# Rifornimento 1.73 — profilo automobile
 
-- Autonomia totale in una scheda dedicata, serbatoi in righe compatte toccabili con livello, autonomia individuale, capacità e consumo. Stato vuoto esplicito.
-- Un solo selettore carburante per la ricerca distributori, separato dai livelli reali; è possibile cercare rifornimento anche per un serbatoio vuoto. Eliminati i pulsanti Usa carburante e le etichette In uso ambigue.
-- Stessi testi nel Garage, nelle Impostazioni e nel selettore condiviso. Nessuna modifica alle stime o ai dati salvati.
+- Foto per ogni profilo nel Garage, Home e Impostazioni; cache condivisa per variante e colore, foto personale locale, immagini Wikimedia indicative con crediti. Nessuna foto garantita per ogni modello.
+- Aggiorna dati online nel Garage: archivi serbatoi/ACI esistenti, ricerca esatta dei consumi nel catalogo locale, valori manuali preservati, dati mancanti espliciti. Collegamenti VCA/EEA per verifica ufficiale.
+- L'importazione automatica di nuovi dataset VCA/EEA non è ancora implementata; serve validazione licenze, unità e corrispondenze. Foto personali escluse dal backup.

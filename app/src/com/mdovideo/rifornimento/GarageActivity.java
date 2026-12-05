@@ -67,7 +67,8 @@ public class GarageActivity extends ThemedActivity {
             if(selected)surface.setStroke(Ui.dp(this,1),Ui.ACCENT);
             item.setBackground(Ui.ripple(surface,Ui.shape(this,android.graphics.Color.WHITE,14)));
             ImageView image=new ImageView(this);image.setImageResource(R.drawable.i_car);image.setColorFilter(selected?Ui.ACCENT:Ui.MUTED);
-            item.addView(image,new LinearLayout.LayoutParams(Ui.dp(this,24),Ui.dp(this,24)));
+            item.addView(image,new LinearLayout.LayoutParams(Ui.dp(this,64),Ui.dp(this,44)));
+            android.content.SharedPreferences profile=Garage.profile(this,id);CarPhoto.bind(this,image,id,profile.getString("car",""),profile.getString("carDetails",""));
             LinearLayout labels=Ui.column(this);labels.setPadding(Ui.dp(this,12),0,Ui.dp(this,8),0);
             labels.addView(Ui.heading(this,Ui.shortVehicle(Garage.title(this,id)),15));
             labels.addView(Ui.text(this,vehicleSubtitle(id),12,Ui.MUTED),Ui.wide(this,3));
@@ -156,6 +157,8 @@ public class GarageActivity extends ThemedActivity {
         row(technical,R.drawable.i_euro,"Tariffa ACI",aci>0?TripOptions.format(aci)+" €/km · "+TripOptions.source(this):"Da configurare",()->TripOptions.aci(this,()->build()));
         Ui.rule(technical,0);
         row(technical,R.drawable.i_settings,"Dati automobile","Consumi, serbatoi e variante",()->VehicleParameters.review(this,()->build(),()->build()));
+        Ui.rule(technical,0);
+        row(technical,R.drawable.i_refresh,"Aggiorna dati online","Archivi serbatoi e ACI · verifica consumi",()->VehicleParameters.refreshProfile(this,()->build()));
         left.addView(technical,Ui.wide(this,10));
         Ui.section(right,"Utilizzo");
         LinearLayout usage=Ui.card(this);

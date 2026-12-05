@@ -40,3 +40,6 @@ Il comando Gestisci apre una pagina dedicata. Non mostrare Impostazioni come sfo
 
 ## Serbatoi 1.72.5
 Autonomia totale separata da livelli per singolo carburante. Riga interamente toccabile con icona semantica, livello, barra e dati secondari. Vuoto e livello sconosciuto distinguibili. Un solo selettore per il carburante da cercare; non suggerire che l'app comandi la commutazione reale. Consentire la ricerca di un carburante esaurito.
+
+## Profilo automobile 1.73
+CarPhoto.bind lega il caricamento al profilo e alla vista, non all'auto attiva. Foto personale locale prevale; immagini Commons indicative con attribuzione e fallback. Il recupero dei parametri combina archivi remoti esistenti e catalogo locale esatto; nessuna sovrascrittura dei valori manuali. Fonti ufficiali VCA/EEA consultabili, importazione automatica esterna non ancora realizzata. Prima della vendita verificare licenze dei dataset, copertura e attribuzione fotografica.

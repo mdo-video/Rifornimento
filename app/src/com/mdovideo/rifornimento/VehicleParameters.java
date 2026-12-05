@@ -29,6 +29,37 @@ final class VehicleParameters{
             }
         }
     }
+    // The full offline scan runs off the UI thread, never replacing a saved value.
+    private static boolean recoverCatalogConsumption(Context c,String id,String model,String details){
+        boolean changed=false;
+        for(int fuel:Prefs.supportedFuels(c)){
+            if(!id.equals(Garage.active(c))||!model.equals(Prefs.carModel(c))||!details.equals(Prefs.carDetails(c)))return changed;
+            if(Prefs.consumptionFor(c,fuel)>0)continue;
+            double value=0;try{value=VehicleCatalog.exactConsumption(c.getAssets().open("vehicles.tsv"),model,details,fuel);}catch(Exception ignored){}
+            synchronized(Garage.class){
+                if(!id.equals(Garage.active(c))||!model.equals(Prefs.carModel(c))||!details.equals(Prefs.carDetails(c)))return changed;
+                if(value>0&&Prefs.consumptionFor(c,fuel)<=0){Prefs.suggestConsumption(c,fuel,value,"Catalogo locale · variante e carburante corrispondenti");changed=true;}
+            }
+        }
+        return changed;
+    }
+    static void refreshProfile(final Activity a,final Runnable done){
+        final String id=Garage.active(a),model=Prefs.carModel(a),details=Prefs.carDetails(a);
+        CatalogSync.refresh(a,()->{
+            new Thread(()->{
+                Context c=a.getApplicationContext();boolean current=id.equals(Garage.active(c))&&model.equals(Prefs.carModel(c))&&details.equals(Prefs.carDetails(c));
+                if(current){fillMissing(c);recoverCatalogConsumption(c,id,model,details);}
+                a.runOnUiThread(()->{if(a.isFinishing()||a.isDestroyed())return;
+                    if(id.equals(Garage.active(a))&&model.equals(Prefs.carModel(a))&&details.equals(Prefs.carDetails(a))){
+                        int missing=0;for(int f:Prefs.supportedFuels(a)){if(Prefs.consumptionFor(a,f)<=0)missing++;if(Prefs.tankCapacityFor(a,f)<=0)missing++;}
+                        if(TripOptions.rate(a)<=0)missing++;
+                        android.widget.Toast.makeText(a,missing==0?"Parametri presenti · verifica le fonti":missing+" dati ancora mancanti · nessun valore inventato",android.widget.Toast.LENGTH_LONG).show();
+                        FuelWidgets.redraw(a);
+                    }done.run();
+                });
+            },"vehicle-profile-recovery").start();
+        });
+    }
     static boolean consumptionConflict(Context c){
         double official=officialConsumption(Prefs.carModel(c),Prefs.carDetails(c),Prefs.fuel(c));
         return !Prefs.consumptionChecked(c)&&official>0&&Prefs.consumption(c)>0&&Math.abs(official-Prefs.consumption(c))>.5;
@@ -125,6 +156,13 @@ final class VehicleParameters{
         }});
     }
     static boolean same(Context a,String id,String name,String details,int fuel){return id.equals(Garage.active(a))&&name.equals(Prefs.carModel(a))&&details.equals(Prefs.carDetails(a))&&fuel==Prefs.fuel(a);}
+    private static void officialSources(Activity a,Runnable back){
+        Ui.choiceSheet(a,"Fonti ufficiali","Consulta la variante esatta; i consumi dichiarati non sono consumi reali.",new String[]{"VCA · consumi dichiarati","EEA · dati omologazione","Torna ai dati veicolo"},null,null,-1,(d,choice)->{
+            if(choice==2){back.run();return;}
+            String url=choice==0?"https://www.vehicle-certification-agency.gov.uk/fuel-consumption-co2/new-car-fuel-consumption/":"https://co2cars.apps.eea.europa.eu/";
+            try{a.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)));}catch(Exception ignored){}
+        });
+    }
     static void review(final Activity a,final Runnable done){review(a,done,()->{});}
     static void review(final Activity a,final Runnable done,final Runnable refreshed){
         fillMissing(a);double capacity=Prefs.tankCapacity(a),rate=TripOptions.rate(a);
@@ -132,9 +170,9 @@ final class VehicleParameters{
             final String id=Garage.active(a),model=Prefs.carModel(a),details=Prefs.carDetails(a);final int fuel=Prefs.fuel(a);
             CatalogSync.refresh(a,()->{if(same(a,id,model,details,fuel)){refreshed.run();review(a,done,refreshed);}else done.run();});return;
         }
-        Ui.choiceSheet(a,Prefs.carModel(a),"Completa i dati del veicolo. Le corrispondenze non certe richiedono conferma. Scaricare un catalogo non garantisce di trovare la variante.",new String[]{"Capacità serbatoio "+Fuel.NAMES[Prefs.fuel(a)],"Consumo "+Fuel.NAMES[Prefs.fuel(a)],"Tariffa ACI","Aggiorna dati online","Continua"},new String[]{capacity>0?Fuel.n1(capacity)+(Prefs.fuel(a)==3?" kg":" L")+(tankConflict(a)?" · verifica dato in conflitto":" · salva o verifica"):"Dato mancante · cerca variante",Prefs.consumption(a)>0?Fuel.n1(Prefs.consumption(a))+" "+unit(Prefs.fuel(a))+"/100 km"+(consumptionConflict(a)?" · da verificare":""):"Dato da configurare",rate>0?TripOptions.format(rate)+" €/km · "+TripOptions.source(a):"Dato mancante · cerca corrispondenza","Scarica gli archivi aggiornati, se disponibili","Usa i dati disponibili"},null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
+        Ui.choiceSheet(a,Prefs.carModel(a),"Completa i dati del veicolo. Le corrispondenze non certe richiedono conferma. Scaricare un catalogo non garantisce di trovare la variante.",new String[]{"Capacità serbatoio "+Fuel.NAMES[Prefs.fuel(a)],"Consumo "+Fuel.NAMES[Prefs.fuel(a)],"Tariffa ACI","Aggiorna dati online","Consulta dati ufficiali","Continua"},new String[]{capacity>0?Fuel.n1(capacity)+(Prefs.fuel(a)==3?" kg":" L")+(tankConflict(a)?" · verifica dato in conflitto":" · salva o verifica"):"Dato mancante · cerca variante",Prefs.consumption(a)>0?Fuel.n1(Prefs.consumption(a))+" "+unit(Prefs.fuel(a))+"/100 km"+(consumptionConflict(a)?" · da verificare":""):"Dato da configurare",rate>0?TripOptions.format(rate)+" €/km · "+TripOptions.source(a):"Dato mancante · cerca corrispondenza","Scarica gli archivi aggiornati, se disponibili","VCA · EEA, verifica modello e variante","Usa i dati disponibili"},null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
             Runnable back=new Runnable(){public void run(){refreshed.run();review(a,done,refreshed);}};
-            if(n==0)tank(a,back);else if(n==1)consumption(a,back);else if(n==2)TripOptions.aci(a,back);else if(n==3)CatalogSync.refresh(a,back);else done.run();
+            if(n==0)tank(a,back);else if(n==1)consumption(a,back);else if(n==2)TripOptions.aci(a,back);else if(n==3)refreshProfile(a,back);else if(n==4)officialSources(a,back);else done.run();
         }});
     }
 }

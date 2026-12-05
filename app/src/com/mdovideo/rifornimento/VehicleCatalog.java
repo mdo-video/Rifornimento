@@ -13,6 +13,24 @@ final class VehicleCatalog {
  static final java.util.regex.Pattern MARKS=java.util.regex.Pattern.compile("\\p{M}"), SEP=java.util.regex.Pattern.compile("[^\\p{L}\\p{N}.]+"), YEAR=java.util.regex.Pattern.compile("(?:19|20)\\d{2}");
  static String norm(String s){return SEP.matcher(MARKS.matcher(Normalizer.normalize(s,Normalizer.Form.NFD)).replaceAll("").toLowerCase(Locale.ROOT)).replaceAll(" ").trim();}
  static int number(String s){try{return Integer.parseInt(s);}catch(Exception e){return 0;}}
+ // Strict exact name/engine/year/fuel matching. Conflicting rows are not averaged.
+ static double exactConsumption(InputStream stream,String model,String details,int fuel)throws IOException{
+  TankCatalog.Spec spec=TankCatalog.Spec.parse(details);if(spec==null||spec.hp<=0){stream.close();return 0;}
+  String target=norm(model);double found=0;
+  try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"))){String line;
+   while((line=reader.readLine())!=null){
+    if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+    String[] r=line.split("\t",-1);if(r.length<10||!norm(r[0]+" "+r[1]).equals(target))continue;
+    int start=number(r[2]),end=number(r[3]);
+    if(start<=0||spec.start<start||(end>0&&spec.end>end)||number(r[4])!=spec.cc||number(r[5])!=spec.hp)continue;
+    Car car=new Car();car.fuel=r[6];if(car.fuelIndex()!=fuel)continue;
+    double v;try{v=Double.parseDouble(r[7]);}catch(Exception ex){continue;}
+    if(!Double.isFinite(v)||v<=0||v>50)continue;
+    if(found>0&&Math.abs(found-v)>.05)return 0;
+    found=v;
+   }
+  }return found;
+ }
  static List<Car> search(Context context,String query) throws IOException {
   return search(context.getAssets().open("vehicles.tsv"),query);
  }
