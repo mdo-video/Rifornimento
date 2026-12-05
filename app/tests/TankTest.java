@@ -18,6 +18,10 @@ public class TankTest{
         int[] counts=CatalogFiles.counts(new ByteArrayInputStream(sample.getBytes("UTF-8")),CatalogFiles.TANKS);
         if(counts[0]!=2||counts[1]!=0)throw new AssertionError("tank coverage counts");
         try{CatalogFiles.counts(new ByteArrayInputStream("bad".getBytes("UTF-8")),CatalogFiles.ACI);throw new AssertionError("malformed catalog accepted");}catch(IOException expected){}
+        String alias="Volkswagen Golf 2.0 TDI\t2019\t2022\t1968\t150\t1\t50\n";
+        if(TankCatalog.lookup(new ByteArrayInputStream(alias.getBytes("UTF-8")),"VW Golf 2.0 TDI",2020,2020,1968,149,1)!=50)throw new AssertionError("normalized exact name and rounded power");
+        if(TankCatalog.lookup(new ByteArrayInputStream(alias.getBytes("UTF-8")),"VW Golf 2.0 TDI",2020,2020,1968,148,1)!=0)throw new AssertionError("power mismatch");
+        if(TankCatalog.lookup(new ByteArrayInputStream(alias.getBytes("UTF-8")),"VW Golf",2020,2020,1968,150,1)!=0)throw new AssertionError("family alone not automatic");
         System.out.println("Tank catalog tests OK");
     }
 }

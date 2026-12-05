@@ -11,3 +11,5 @@ Vehicle setup uses conservative exact matching for automatic values, candidate c
 Ignore ID Modello in header detection; verified cross-catalog alias for Lancia Ypsilon 1.2 69CV GPL. Fallback official ACI row ID 23566 from G.U. 297, 23 Dec 2025, S.O. 40, printed page 66: https://www.gazzettaufficiale.it/do/gazzetta/downloadPdf?dataPubblicazioneGazzetta=20251223&edizione=0&estensione=pdf&numeroGazzetta=297&numeroSupplemento=40&progressivo=0&tipoSerie=SG&tipoSupplemento=SO . Conventional annual rate only. Import coverage still needs verification.
 
 1.70.1: archivio beta scaricabile separatamente da GitHub; la pubblicazione verifica conteggi per alimentazione, non l'identità di ogni variante. Fonte ufficiale annuale invariata, possibilità di ripetere l'import via workflow_dispatch. Dati convenzionali 2026, non tariffe settimanali; copertura e diritti di riuso da verificare prima della commercializzazione.
+
+1.70.2: alias marca e varianti modello con sigle separate/unite, ordinamento candidati per potenza e cilindrata nominale; nessuna nuova assegnazione automatica per semplice somiglianza. Build 1.70.1: 3.141 righe annuali, non conteggio auto uniche.

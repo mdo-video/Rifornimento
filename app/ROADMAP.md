@@ -45,3 +45,6 @@ Filtro conservativo delle direzioni esplicite dei distributori su geometria loca
 
 ### 1.70.1 — cataloghi online (beta)
 Pacchetto dati separato dall'APK, download HTTPS su richiesta e tentativo automatico limitato a una volta al giorno quando mancano dati, validazione prima della sostituzione e fallback locale. Pubblicazione su release dati separata; aggiornamento manuale ACI tramite workflow. Resta necessario ampliare le fonti e misurare la copertura; non è una ricerca Internet generica né un'API commerciale. 1.70.2: associazione fra cataloghi e verifica coverage; 1.70.3–1.70.5: ampliamento serbatoi/ACI/bifuel. Roadmap principale invariata.
+
+### 1.70.2 — riconoscimento varianti e semplificazione Viaggio
+Spostato tipo di viaggio sotto Opzioni viaggio, A/R predefinito e modalità visibile nell'intestazione. Normalizzazione alias marca nei cataloghi, tolleranza 1 CV solo per nome tecnico identico e altri dati coincidenti, ranking candidati ACI e serbatoi; conferma per match non esatti. Audit build 1.70.1: 19.771 righe serbatoi (13.127 benzina, 6.644 diesel, zero GPL/metano), 3.141 righe ACI (1.584 benzina, 1.338 diesel, 171 GPL, 48 metano). Sono righe, non automobili uniche o percentuali di copertura. Ampliamento fonti e bifuel ancora aperti.

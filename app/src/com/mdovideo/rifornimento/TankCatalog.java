@@ -5,6 +5,20 @@ import java.util.*;
 import java.util.regex.*;
 final class TankCatalog {
     static final String CREDIT="vehicle-makes-models / autoevolution.com · ODbL 1.0; dati Lancia da documentazione del costruttore";
+    static String canonical(String name){
+        String s=VehicleCatalog.norm(name==null?"":name).replaceAll("\\s+"," ");
+        return s.replaceFirst("^vw ","volkswagen ").replaceFirst("^mercedes(?: benz)? ","mercedes benz ").replaceFirst("^alfa romeo ","alfaromeo ").replaceFirst("^land rover ","landrover ").replaceFirst("^ssang yong ","ssangyong ").replaceFirst("^skoda auto ","skoda ");
+    }
+    static boolean sameFamily(String a,String b){
+        String[] x=a.split(" "),y=b.split(" ");
+        return x.length>=2&&y.length>=2&&x[0].equals(y[0])&&x[1].equals(y[1]);
+    }
+    static int candidateScore(String query,Candidate c,Spec spec){
+        Set<String> words=new HashSet<String>(Arrays.asList(query.split(" ")));int score=0;
+        for(String word:canonical(c.name).split(" "))if(words.contains(word))score+=2;
+        if(spec!=null){if(c.cc==spec.cc)score+=8;if(c.hp==spec.hp)score+=6;if(c.start<=spec.start&&c.end>=spec.end)score+=8;}
+        return score;
+    }
     static final class Spec{
         int cc,start,end,hp;
         static Spec parse(String details){
@@ -32,14 +46,14 @@ final class TankCatalog {
     static double lookup(InputStream in,String name,int start,int end,int cc,int hp,int fuel)throws IOException{
         double result=0;
         try(BufferedReader reader=new BufferedReader(new InputStreamReader(in,"UTF-8"))){
-            String line;String key=VehicleCatalog.norm(name);
+            String line;String key=canonical(name);
             while((line=reader.readLine())!=null){
                 String[] a=line.split("\t",-1);
-                if(a.length!=7||!VehicleCatalog.norm(a[0]).equals(key))continue;
+                if(a.length!=7||!canonical(a[0]).equals(key))continue;
                 try{
                     // Auto-fill only if matching rows cover the requested interval and agree.
                     int ys=Integer.parseInt(a[1]),ye=Integer.parseInt(a[2]);
-                    if(ys>start||ye<end||Integer.parseInt(a[3])!=cc||Integer.parseInt(a[4])!=hp||Integer.parseInt(a[5])!=fuel)continue;
+                    if(ys>start||ye<end||Integer.parseInt(a[3])!=cc||Math.abs(Integer.parseInt(a[4])-hp)>1||Integer.parseInt(a[5])!=fuel)continue;
                     double n=Double.parseDouble(a[6]);
                     if(!(n>=10&&n<=250))continue;
                     if(result>0&&Math.abs(result-n)>.01)return 0;result=n;
@@ -55,12 +69,12 @@ final class TankCatalog {
     }
     static List<Candidate> candidates(InputStream in,String name,String details,int fuel)throws IOException{
         List<Candidate> result=new ArrayList<Candidate>();Set<String> seen=new HashSet<String>();
-        Spec spec=Spec.parse(details);String query=VehicleCatalog.norm(name==null?"":name);String[] q=query.split(" +");
+        Spec spec=Spec.parse(details);String query=canonical(name);String[] q=query.split(" +");
         try(BufferedReader reader=new BufferedReader(new InputStreamReader(in,"UTF-8"))){
             if(q.length<2||fuel<0||fuel>1)return result;
             String line;while((line=reader.readLine())!=null){
                 String[] a=line.split("\t",-1);if(a.length!=7)continue;
-                String key=VehicleCatalog.norm(a[0]);if(!(key.equals(query)||key.startsWith(query+" ")||query.startsWith(key+" ")||key.startsWith(q[0]+" "+q[1]+" ")))continue;
+                String key=canonical(a[0]);if(!(key.equals(query)||key.startsWith(query+" ")||query.startsWith(key+" ")||sameFamily(query,key)))continue;
                 try{
                     Candidate c=new Candidate();c.name=a[0];c.start=Integer.parseInt(a[1]);c.end=Integer.parseInt(a[2]);c.cc=Integer.parseInt(a[3]);c.hp=Integer.parseInt(a[4]);c.capacity=Double.parseDouble(a[6]);
                     if(Integer.parseInt(a[5])!=fuel||!(c.capacity>=10&&c.capacity<=250))continue;
@@ -69,7 +83,7 @@ final class TankCatalog {
                 }catch(NumberFormatException ignored){}
             }
         }
-        final String exact=query;Collections.sort(result,new Comparator<Candidate>(){public int compare(Candidate a,Candidate b){boolean x=VehicleCatalog.norm(a.name).equals(exact),y=VehicleCatalog.norm(b.name).equals(exact);if(x!=y)return x?-1:1;return a.name.compareTo(b.name);}});
+        final String exact=query;Collections.sort(result,new Comparator<Candidate>(){public int compare(Candidate a,Candidate b){boolean x=canonical(a.name).equals(exact),y=canonical(b.name).equals(exact);if(x!=y)return x?-1:1;int rank=Integer.compare(candidateScore(exact,b,spec),candidateScore(exact,a,spec));return rank!=0?rank:a.name.compareTo(b.name);}});
         return result.size()>30?new ArrayList<Candidate>(result.subList(0,30)):result;
     }
 }
