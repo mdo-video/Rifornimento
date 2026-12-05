@@ -1,6 +1,5 @@
-# Rifornimento 1.74.5 — prestazioni
+# Rifornimento 1.74.6 — conservazione delle miniature
 
-- Foto già disponibili: coda locale indipendente dalla rete e cache bitmap 8 MB; richieste automatiche mancanti accorpate per chiave. Mantiene cache v12 e foto personali. Tentativi senza risultato limitati anche dopo riavvio (15 minuti; ricerca manuale esclusa).
-- Indice foto letto una volta per processo; riuso dei metadati fra le due lingue. Nessuna modifica ai criteri di selezione generazione/colore.
-- Home, Garage e Impostazioni: niente scansione completa serbatoi o ACI durante rendering; recupero per profilo asincrono, tentativi ravvicinati evitati, refresh UI solo se i parametri cambiano. Le operazioni esplicite di verifica/viaggio conservano la ricerca completa.
-- Migrazione foto precedente non ricostruisce più tutta la pagina al termine. Prestazioni reali su Android ancora da misurare; nessun benchmark millisecondi dichiarato.
+- Foto automatiche riuscite migrate dalla cache v12 all'archivio privato permanente; immagine e crediti pubblicati insieme. Una ricerca senza risultato non sostituisce una foto già disponibile con la stessa chiave. Il cambio colore continua a usare una chiave separata; foto personali prioritarie.
+- Riferimenti fotografici controllati per modello/intervallo/colore tramite manifest estendibile, prima della ricerca generale. Qubo argento, MiTo bianca restyling 2016, 500X bianca restyling 2018; allestimenti indicativi. Ypsilon MY21 nera: simulazione dichiarata già esistente. Licenze verificate online prima di salvare. Test contro modello/colore/anno errato.
+- Reset soltanto dei tentativi falliti, non delle miniature v12. Mantiene ottimizzazioni 1.74.5. Le foto cancellate dal sistema prima della migrazione richiedono un nuovo download; disponibilità reale su Android da verificare. L'archivio di riferimenti non copre tutti i modelli.

@@ -88,8 +88,39 @@ final class CarPhoto {
  private static File[] cached(android.content.Context ctx,String id,String car,String details,int color){
   File own=personal(ctx,id,car,details);if(own.isFile())return new File[]{own};
   String k=cacheKey(color,car,details);
-  File image=new File(ctx.getCacheDir(),k+".jpg"),credit=new File(ctx.getCacheDir(),k+".txt");
-  return image.isFile()&&credit.isFile()?new File[]{image,credit}:null;
+  File folder=new File(new File(ctx.getFilesDir(),"vehicle-photos"),k);
+  File image=new File(folder,"photo.jpg"),credit=new File(folder,"credit.txt");
+  if(validPair(image,credit))return new File[]{image,credit};
+  image=new File(ctx.getCacheDir(),k+".jpg");credit=new File(ctx.getCacheDir(),k+".txt");
+  if(validPair(image,credit)){
+   try{return persist(ctx,k,image,credit);}catch(IOException ex){return new File[]{image,credit};}
+  }
+  return null;
+ }
+ private static boolean isCurrentPair(File[] pair,String k){return pair[0].getName().equals(k+".jpg")||pair[0].getParentFile().getName().equals(k);}
+ private static boolean validPair(File image,File credit){
+  return image.isFile()&&image.length()>0&&credit.isFile()&&credit.length()>0;
+ }
+ // Publish both files together, not a half-written image/credit combination.
+ // The completed directory is never overwritten by an automatic refresh.
+ private static File[] persist(android.content.Context ctx,String k,File image,File credit)throws IOException{
+  File root=new File(ctx.getFilesDir(),"vehicle-photos");
+  if(!root.isDirectory()&&!root.mkdirs()&&!root.isDirectory())throw new IOException("Archivio foto non disponibile");
+  File target=new File(root,k),dst=new File(target,"photo.jpg"),txt=new File(target,"credit.txt");
+  synchronized(CarPhoto.class){
+   if(validPair(dst,txt))return new File[]{dst,txt};
+   File temp=new File(root,k+"-"+UUID.randomUUID());if(!temp.mkdir())throw new IOException("Archivio foto temporaneo");
+   try{
+    copyFile(image,new File(temp,"photo.jpg"));copyFile(credit,new File(temp,"credit.txt"));
+    if(!temp.renameTo(target))throw new IOException("Salvataggio foto non riuscito");
+    return new File[]{dst,txt};
+   }finally{new File(temp,"photo.jpg").delete();new File(temp,"credit.txt").delete();temp.delete();}
+  }
+ }
+ private static void copyFile(File from,File to)throws IOException{
+  try(InputStream in=new FileInputStream(from);FileOutputStream out=new FileOutputStream(to)){
+   byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+  }
  }
  private static void showPair(Activity a,ImageView view,String token,TextView status,String car,String details,int color,File[] pair)throws Exception{
     if(pair==null){photoStatus(a,view,token,status,era(car,details)>0?"Foto della serie non trovata":color==0?"Foto non disponibile":"Colore: "+colorName(color)+" · foto non trovata");return;}
@@ -99,7 +130,7 @@ final class CarPhoto {
     String[] lines=pair.length==1?new String[]{"Foto personale · salvata sul dispositivo"}:new String(read(new FileInputStream(pair[1]),20000),"UTF-8").split("\n",3);
     boolean own=pair.length==1;
     boolean simulated=!own&&lines[0].contains("colore simulato");
-    boolean verified=color>0&&!own&&!simulated&&pair[0].getName().equals(cacheKey(color,car,details)+".jpg")&&!lines[0].contains("colore non corrispondente");
+    boolean verified=color>0&&!own&&!simulated&&isCurrentPair(pair,cacheKey(color,car,details))&&!lines[0].contains("colore non corrispondente");
     String message=own?"Foto personale":simulated?"Colore: "+colorName(color)+" · simulato":color==0?"Serie compatibile · foto indicativa":lines[0].contains("colore non corrispondente")?"Serie corretta · colore diverso":verified?"Colore: "+colorName(color)+(lines[0].contains("tonalità vicina")?" · tonalità vicina":" · da descrizione foto"):"Colore: "+colorName(color)+" · foto indicativa";
     if(color>0&&!own&&!verified&&!simulated)lines[0]+=" · colore scelto non verificato ("+colorName(color)+")";
     display(a,view,token,bmp,lines);
@@ -110,29 +141,31 @@ final class CarPhoto {
   a.runOnUiThread(()->{if(!a.isFinishing()&&!a.isDestroyed()&&token.equals(view.getTag())){status.setText(message);status.setVisibility(message.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);}});
  }
  private static File[] resolve(android.content.Context ctx,String id,String car,String details,int color,boolean force){
-  if(!force){File[] hit=cached(ctx,id,car,details,color);if(hit!=null)return hit;}
+  // Refresh missing photos, never discard an already resolved photo for the same profile/color.
+  File[] hit=cached(ctx,id,car,details,color);if(hit!=null)return hit;
   File own=personal(ctx,id,car,details);if(own.isFile())return new File[]{own};
   String key=cacheKey(color,car,details),previous=key((color==0?"v5 ":"v7 ")+color+" "+car+" "+details);
   File image=new File(ctx.getCacheDir(),key+".jpg"),credit=new File(ctx.getCacheDir(),key+".txt");
   File oldImage=new File(ctx.getCacheDir(),previous+".jpg"),oldCredit=new File(ctx.getCacheDir(),previous+".txt");
   synchronized(locks[(key.hashCode()&0x7fffffff)%locks.length]){
+   File[] existing=cached(ctx,id,car,details,color);if(existing!=null)return existing;
    if(force||!image.isFile()||!credit.isFile()){
     Long miss=misses.get(key);
-    long absent=ctx.getSharedPreferences("photo_misses_v12",0).getLong(key,0),age=System.currentTimeMillis()-absent;
+    long absent=ctx.getSharedPreferences("photo_misses_v13",0).getLong(key,0),age=System.currentTimeMillis()-absent;
     if(force||((miss==null||System.currentTimeMillis()-miss>=300000)&&(absent==0||age<0||age>=15*60*1000L))){
      File fresh=null,attribution=null;
      try{
       fresh=File.createTempFile("photo-refresh-",".jpg",ctx.getCacheDir());
       attribution=File.createTempFile("photo-refresh-",".txt",ctx.getCacheDir());
       if(search(ctx,car,details,color,fresh,attribution)){
-       if(!fresh.renameTo(image)||!attribution.renameTo(credit))throw new IOException("Cache non aggiornata");
-       misses.remove(key);failures.remove(key);ctx.getSharedPreferences("photo_misses_v12",0).edit().remove(key).apply();
-      }else{misses.put(key,System.currentTimeMillis());failures.put(key,"Nessuna immagine libera corrispondente");ctx.getSharedPreferences("photo_misses_v12",0).edit().putLong(key,System.currentTimeMillis()).apply();}
+       File[] saved=persist(ctx,key,fresh,attribution);
+       misses.remove(key);failures.remove(key);ctx.getSharedPreferences("photo_misses_v13",0).edit().remove(key).apply();return saved;
+      }else{misses.put(key,System.currentTimeMillis());failures.put(key,"Nessuna immagine libera corrispondente");ctx.getSharedPreferences("photo_misses_v13",0).edit().putLong(key,System.currentTimeMillis()).apply();}
      }catch(Exception e){misses.put(key,System.currentTimeMillis());failures.put(key,safeError(e));android.util.Log.w("Rifornimento","Ricerca foto",e);}
      finally{if(fresh!=null)fresh.delete();if(attribution!=null)attribution.delete();}
     }
    }
-   if(image.isFile()&&credit.isFile())return new File[]{image,credit};
+   File[] available=cached(ctx,id,car,details,color);if(available!=null)return available;
    // Previous caches were not generation-validated. Keep personal photos only.
    return null;
   }
@@ -151,6 +184,7 @@ final class CarPhoto {
      }
      int era=PhotoEra.era(model,PhotoEra.firstYear(details));
      boolean saved=false;
+     if(referencePhoto(ctx,model,details,color,image,credit))return true;
      // For uncurated models use dated generation sections first. Never choose a
      // generic article lead image or generic model results for a dated vehicle.
      if(era==0&&generation.isEmpty()){
@@ -215,6 +249,31 @@ final class CarPhoto {
      if(!saved&&networkFailure!=null)throw networkFailure;
      return saved;
  }
+ private static boolean referencePhoto(android.content.Context ctx,String model,String details,int color,File image,File credit){
+  int[] years=PhotoGeneration.years(details);
+  try(BufferedReader br=new BufferedReader(new InputStreamReader(ctx.getAssets().open("photo-references.tsv"),"UTF-8"))){
+   String line;while((line=br.readLine())!=null){
+    String[] row=line.split("\\t",-1);
+    if(!PhotoGeneration.referenceMatches(row,model,years,color))continue;
+    int actual=Integer.parseInt(row[3]);
+    String note=" · riferimento carrozzeria (allestimento indicativo)"+(color>0&&actual!=color?" · tonalità vicina":"");
+    if(row[4].equals("Lancia Ypsilon MY'21.jpg")){
+     try{if(blackYpsilonPreview(image,credit))return true;}catch(Exception ignored){}
+     continue;
+    }
+    // A reference is checked against its exact file title and current licence.
+    try{
+     JSONObject result=pages(COMMONS+"?action=query&format=json"+INFO+"&titles="+URLEncoder.encode("File:"+row[4],"UTF-8"));
+     for(Iterator<String> it=result.keys();it.hasNext();){
+      JSONObject page=result.getJSONObject(it.next());
+      if(!page.optString("title").equals("File:"+row[4]))continue;
+      if(saveLicensed(page.getJSONArray("imageinfo").getJSONObject(0),image,credit,note))return true;
+     }
+    }catch(Exception ignored){}
+   }
+  }catch(Exception ignored){}
+  return false;
+ }
  private static boolean refreshing;
  static void refreshOne(final Activity a,final String id,final String car,final String details,Runnable done){
   final android.content.Context ctx=a.getApplicationContext();
@@ -224,7 +283,7 @@ final class CarPhoto {
    final String failure=failures.get(cacheKey(color,car,details));
    a.runOnUiThread(()->{
     if(a.isFinishing()||a.isDestroyed())return;
-    boolean matched=result!=null&&(result.length==1||color==0||result[0].getName().equals(cacheKey(color,car,details)+".jpg"));
+    boolean matched=result!=null&&(result.length==1||color==0||isCurrentPair(result,cacheKey(color,car,details)));
     if(matched&&color>0&&result.length>1)try{matched=!new String(read(new FileInputStream(result[1]),20000),"UTF-8").contains("colore non corrispondente");}catch(Exception e){matched=false;}
     boolean simulated=false;
     if(matched&&result.length>1)try{simulated=new String(read(new FileInputStream(result[1]),20000),"UTF-8").contains("colore simulato");}catch(Exception ignored){}

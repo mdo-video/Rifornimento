@@ -56,6 +56,13 @@ public class PhotoGenerationTest{
   check(PhotoGeneration.colorTier(3,"Category:Silver Opel hatchbacks")==1,"silver compatible with grey");
   check(PhotoGeneration.colorTier(3,"Category:Grey Opel automobiles")==2,"exact grey first");
   check(PhotoGeneration.colorTier(3,"Category:Red Opel hatchbacks")==0,"reject unrelated color");
+  String[] mito={"alfa-romeo-mito","2016","2018","1","2018 Alfa Romeo Mito facelift.jpg"};
+  check(PhotoGeneration.referenceMatches(mito,"Alfa Romeo MiTo",new int[]{2016,2018},1),"dated reference");
+  check(!PhotoGeneration.referenceMatches(mito,"Alfa Romeo MiTo",new int[]{2009,2012},1),"reject older restyling");
+  check(!PhotoGeneration.referenceMatches(mito,"Alfa Romeo MiTo",new int[]{2016,2018},5),"reject wrong color");
+  check(!PhotoGeneration.referenceMatches(mito,"Fiat Punto",new int[]{2016,2018},1),"reject wrong model");
+  String[] qubo={"fiat-qubo","2008","2019","4","Fiat Qubo 1.4 Natural Power.JPG"};
+  check(PhotoGeneration.referenceMatches(qubo,"Fiat Qubo",new int[]{2008,2019},3),"near shade reference");
   System.out.println("24 generation fixtures + ambiguity and ranking tests OK");
  }
 }

@@ -81,6 +81,17 @@ final class PhotoGeneration {
   for(int alternative:PhotoColor.priorities(color))if(alternative!=color&&PhotoColor.matches(alternative,evidence))return 1;
   return 0;
  }
+ static boolean referenceMatches(String[] row,String model,int[] years,int color){
+  if(row.length!=5||years.length!=2||years[0]<=0||years[1]<years[0]||!slug(model).equals(row[0]))return false;
+  try{
+   int start=Integer.parseInt(row[1]),end=Integer.parseInt(row[2]),actual=Integer.parseInt(row[3]);
+   if(years[0]<start||years[1]>end)return false;
+   if(row[4].equals("Lancia Ypsilon MY'21.jpg"))return color==2;
+   if(color==0||color==actual)return true;
+   for(int shade:PhotoColor.priorities(color))if(shade==actual)return true;
+   return false;
+  }catch(NumberFormatException ex){return false;}
+ }
  static boolean ordinalMatch(Period p,String slug){
   if(p.ordinal<=0||p.ordinal>ORD.length)return false;
   return norm(slug).equals(ORD[p.ordinal-1])||norm(slug).equals("mk"+p.ordinal)||norm(slug).equals("mk "+p.ordinal);
