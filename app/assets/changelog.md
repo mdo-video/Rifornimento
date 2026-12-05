@@ -1,7 +1,8 @@
-# Rifornimento 1.37
+# Rifornimento 1.38
 
-- Home minimal: selettori compatti per carburante e modalità.
-- Veicolo, stato degli aggiornamenti e prezzi medi espandibili.
-- Costi dettagliati a scomparsa; risparmio e riferimento sempre visibili.
-- Indicazioni e Naviga rimangono separati.
-- Nessuna modifica alle formule di convenienza o allo storico.
+- Modalità Fai il pieno con capacità del serbatoio e livello residuo indicati dall'utente.
+- Quantità del budget limitata allo spazio disponibile quando noto.
+- Capacità associata al profilo veicolo e al carburante; nessuna capacità inventata dal catalogo.
+- Soglia dinamica calcolata sul valore della quantità confrontata, anche per il pieno.
+- Gesto verso il basso dalla cima della Home: apre lo stesso menu di aggiornamento dell'icona.
+- Nuovi test sulle quantità di rifornimento.

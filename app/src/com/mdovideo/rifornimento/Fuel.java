@@ -421,6 +421,16 @@ final class Fuel {
         return best;
     }
 
+    static double spaceRemaining(double capacity,int percent){
+        return capacity>0&&percent>=0&&percent<=100?capacity*(100-percent)/100.0:0;
+    }
+    static double comparisonQuantity(double budget,double reference,double capacity,int percent,boolean full){
+        if(reference<=0||budget<=0)return 0;
+        double q=budget/reference;
+        if(capacity<=0)return q;
+        double limit=percent>=0?spaceRemaining(capacity,percent):capacity;
+        return full&&percent>=0?limit:Math.min(q,limit);
+    }
     static double dynamicThreshold(double budget){
         return Math.round(Math.max(0,budget)*1.0)/100.0;
     }

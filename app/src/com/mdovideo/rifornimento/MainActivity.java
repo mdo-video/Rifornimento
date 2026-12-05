@@ -84,6 +84,11 @@ public class MainActivity extends Activity {
     private boolean checkingUpdate;
     private boolean detailsExpanded;
     private boolean vehicleExpanded, statusExpanded, averagesExpanded;
+    private boolean fullTank;
+    private String fullTankProfile="";
+    private AlertDialog refreshDialog;
+    private float pullX,pullY;
+    private boolean pullEligible,pullTriggered;
     private boolean comparisonExpanded;
     private int sortOrder=0;
     private int visibleOthers=20, visibleMissing=10;
@@ -404,6 +409,75 @@ public class MainActivity extends Activity {
 
     // ---------- Schermata ----------
 
+    private void showRefreshMenu(){
+        if(isFinishing()||isDestroyed()||(refreshDialog!=null&&refreshDialog.isShowing()))return;
+        refreshDialog=new AlertDialog.Builder(this).setTitle("Aggiorna dati")
+            .setItems(new String[]{"Aggiorna tutto","Solo posizione","Solo prezzi MIMIT"},new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){
+                if(w==0||w==1){denied=false;start(true);}
+                if(w==0||w==2)refreshPrices(true);
+            }}).setNegativeButton("Annulla",null).create();
+        refreshDialog.show();
+    }
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){
+        int action=e.getActionMasked();
+        if(action==android.view.MotionEvent.ACTION_DOWN){
+            pullTriggered=false;pullEligible=false;
+            if(dashboardScroll!=null&&Prefs.setupDone(this)&&dashboardScroll.getScrollY()==0){
+                int[] xy=new int[2];dashboardScroll.getLocationOnScreen(xy);
+                pullX=e.getRawX();pullY=e.getRawY();
+                pullEligible=pullY>=xy[1]&&pullY<xy[1]+dashboardScroll.getHeight()&&pullX>=xy[0]&&pullX<xy[0]+dashboardScroll.getWidth();
+            }
+        }else if(action==android.view.MotionEvent.ACTION_POINTER_DOWN){pullEligible=false;}
+        else if(action==android.view.MotionEvent.ACTION_MOVE&&pullEligible&&!pullTriggered){
+            float dx=e.getRawX()-pullX,dy=e.getRawY()-pullY;
+            if(dy<-Ui.dp(this,12)||Math.abs(dx)>Math.max(Ui.dp(this,24),dy))pullEligible=false;
+            else if(dy>Ui.dp(this,90)&&dy>Math.abs(dx)*1.5f&&dashboardScroll!=null&&dashboardScroll.getScrollY()==0){
+                pullTriggered=true;pullEligible=false;
+                android.view.MotionEvent cancel=android.view.MotionEvent.obtain(e);cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);cancel.recycle();return true;
+            }
+        }
+        if(pullTriggered){
+            if(action==android.view.MotionEvent.ACTION_UP){pullTriggered=false;showRefreshMenu();}
+            else if(action==android.view.MotionEvent.ACTION_CANCEL)pullTriggered=false;
+            return true;
+        }
+        if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL)pullEligible=false;
+        return super.dispatchTouchEvent(e);
+    }
+
+    private String fillProfile(){return Prefs.carModel(this)+"|"+Prefs.carDetails(this)+"|"+Prefs.fuel(this);}
+    private boolean isFullTank(){return fullTank&&fullTankProfile.equals(fillProfile())&&Prefs.tankCapacity(this)>0&&Prefs.fillLevel(this)>=0;}
+    private String fuelUnit(){return Prefs.fuel(this)==3?"kg":"L";}
+    private void budgetDialog(){
+        new AlertDialog.Builder(this).setTitle("Quanto vuoi rifornire?")
+            .setItems(new String[]{"Importo in euro","Fai il pieno","Capacità e livello del serbatoio"},new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){
+                if(w==0)Ui.askNumber(MainActivity.this,"Importo previsto","Importo di riferimento per confrontare la stessa quantità.","Euro",Fuel.e2(Prefs.budget(MainActivity.this)),500,new Ui.NumberCallback(){public void onNumber(double n){fullTank=false;Prefs.setManualEuros(MainActivity.this,n);Prefs.setAuto(MainActivity.this,false);render();}});
+                else if(w==1){if(Prefs.tankCapacity(MainActivity.this)<=0)askCapacity(true);else askLevel(true);}
+                else askCapacity(false);
+            }}).setNegativeButton("Annulla",null).show();
+    }
+
+    private void askCapacity(final boolean full){
+        double capacity=Prefs.tankCapacity(this);
+        Ui.askNumber(this,"Capacità serbatoio","Inserisci la capacità utile indicata nel manuale del tuo veicolo. Non è presente nel catalogo.",fuelUnit(),capacity>0?Fuel.n1(capacity):"",250,new Ui.NumberCallback(){public void onNumber(double n){
+            if(n<=0){Toast.makeText(MainActivity.this,"Capacità non valida",Toast.LENGTH_SHORT).show();return;}
+            Prefs.setTankCapacity(MainActivity.this,n);askLevel(full);
+        }});
+    }
+    private void askLevel(final boolean full){
+        final int[] levels={0,10,25,50,75,90,100,-1};
+        String[] labels={"Quasi vuoto (0%)","Riserva (10%)","1/4 (25%)","Metà (50%)","3/4 (75%)","Quasi pieno (90%)","Pieno (100%)","Non lo so"};
+        new AlertDialog.Builder(this).setTitle("Quanto carburante rimane?").setItems(labels,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
+            int level=levels[n];Prefs.setFillLevel(MainActivity.this,level);
+            if(full&&level<0){fullTank=false;Toast.makeText(MainActivity.this,"Per stimare il pieno serve il livello residuo.",Toast.LENGTH_LONG).show();}
+            else if(full){fullTank=true;fullTankProfile=fillProfile();}
+            else if(level<0)fullTank=false;
+            render();
+        }}).setNegativeButton("Annulla",null).show();
+    }
+
     private void render() {
         if (!Prefs.setupDone(this)) {
             welcome();
@@ -414,13 +488,7 @@ public class MainActivity extends Activity {
         final android.widget.ScrollView scroll = (android.widget.ScrollView) page.content.getParent();
         dashboardScroll = scroll;
         if (oldScroll > 0) scroll.post(new Runnable(){public void run(){if(dashboardScroll == scroll) scroll.scrollTo(0,oldScroll);}});
-        page.action(R.drawable.i_refresh,"Aggiorna dati",new View.OnClickListener(){public void onClick(View v){
-            new AlertDialog.Builder(MainActivity.this).setTitle("Aggiorna dati")
-                .setItems(new String[]{"Aggiorna tutto","Solo posizione","Solo prezzi MIMIT"},new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){
-                    if(w==0||w==1){denied=false;start(true);}
-                    if(w==0||w==2)refreshPrices(true);
-                }}).show();
-        }});
+        page.action(R.drawable.i_refresh,"Aggiorna dati",new View.OnClickListener(){public void onClick(View v){showRefreshMenu();}});
         page.action(R.drawable.i_settings, "Impostazioni", new View.OnClickListener() {
             public void onClick(View v) {
                 startActivity(new Intent(MainActivity.this, SettingsActivity.class));
@@ -526,14 +594,15 @@ public class MainActivity extends Activity {
         }
 
         double budget=Prefs.budget(this);
-        double litres=budget/Fuel.referencePrice(data,fuel);
+        double reference=Fuel.referencePrice(data,fuel);
+        double litres=Fuel.comparisonQuantity(budget,reference,Prefs.tankCapacity(this),Prefs.fillLevel(this),isFullTank());
         double cons=Prefs.consumption(this);
         LinearLayout controls=Ui.row(this);
-        TextView basis=Ui.text(this,"Budget "+Fuel.e2(budget)+" €  ✎",13,Ui.ON_SECONDARY_CONTAINER);
+        TextView basis=Ui.text(this,isFullTank()?"Fai il pieno ▾":"Budget "+Fuel.e2(budget)+" €  ▾",13,Ui.ON_SECONDARY_CONTAINER);
         basis.setGravity(Gravity.CENTER);basis.setMinHeight(Ui.dp(this,44));
         basis.setPadding(Ui.dp(this,8),0,Ui.dp(this,8),0);
         basis.setBackground(Ui.ripple(Ui.shape(this,Ui.SECONDARY_CONTAINER,14),Ui.shape(this,Color.WHITE,14)));
-        basis.setOnClickListener(new View.OnClickListener(){public void onClick(View w){Ui.askNumber(MainActivity.this,"Importo previsto","Budget di riferimento: la quantità resta uguale tra Self e Servito.","Euro",Fuel.e2(Prefs.budget(MainActivity.this)),500,new Ui.NumberCallback(){public void onNumber(double n){Prefs.setManualEuros(MainActivity.this,n);Prefs.setAuto(MainActivity.this,false);render();}});}});
+        basis.setOnClickListener(new View.OnClickListener(){public void onClick(View w){budgetDialog();}});
         controls.addView(basis,new LinearLayout.LayoutParams(0,-2,1));
         LinearLayout quantity=Ui.column(this);
         quantity.setGravity(Gravity.CENTER);
@@ -541,11 +610,12 @@ public class MainActivity extends Activity {
         TextView amount=Ui.text(this,"≈ "+litresText(litres)+(fuel==3?" kg":" L"),15,Ui.TEXT);
         amount.setGravity(Gravity.CENTER);amount.setTypeface(Ui.medium());
         quantity.addView(amount,new LinearLayout.LayoutParams(-1,-2));
-        TextView quantityLabel=Ui.text(this,"Quantità di confronto",11,Ui.MUTED);
+        TextView quantityLabel=Ui.text(this,isFullTank()?"Pieno stimato · "+Fuel.e2(litres*reference)+" €":Prefs.tankCapacity(this)>0&&litres+0.001<budget/reference?"Limitato al serbatoio":"Quantità di confronto",11,Ui.MUTED);
         quantityLabel.setGravity(Gravity.CENTER);quantity.addView(quantityLabel,new LinearLayout.LayoutParams(-1,-2));
         controls.addView(quantity,new LinearLayout.LayoutParams(0,-2,1));
         col.addView(controls,Ui.wide(this,4));
-        addResults(col,fuel,mode,litres,cons);
+        if(litres>.001)addResults(col,fuel,mode,litres,cons);
+        else col.addView(Ui.text(this,"Serbatoio pieno secondo il livello indicato. Modifica il livello per confrontare i distributori.",14,Ui.MUTED),Ui.wide(this,8));
         addRefuelButton(page);
     }
 
@@ -705,7 +775,7 @@ public class MainActivity extends Activity {
             return;
         }
         final Fuel.Option nearest=opts.get(0);
-        double minSave=Prefs.minSaving(this);
+        double minSave=Prefs.dynamicSaving(this)?Fuel.dynamicThreshold(litres*Fuel.referencePrice(data,fuel)):Prefs.manualSaving(this);
         Fuel.Option best=Fuel.recommended(opts,minSave);
         double saving=nearest.total-best.total;
         TextView bl=Ui.label(this,mode==Fuel.AUTO&&fuel<2?"Consigliato · Self o Servito":"La scelta migliore");
@@ -922,7 +992,7 @@ public class MainActivity extends Activity {
         more.setMinHeight(Ui.dp(this,32));more.setGravity(Gravity.CENTER_VERTICAL);more.setFocusable(true);
         box.addView(more,new LinearLayout.LayoutParams(-1,-2));box.addView(detail,new LinearLayout.LayoutParams(-1,-2));
         more.setOnClickListener(new View.OnClickListener(){public void onClick(View w){detailsExpanded=!detailsExpanded;detail.setVisibility(detailsExpanded?View.VISIBLE:View.GONE);more.setText(detailsExpanded?"Nascondi dettagli ▴":"Costi e dettagli ▾");}});
-        detail.addView(Ui.text(this,"Confronto la stessa quantità di carburante. Il budget serve a stimare la quantità, non è un limite di spesa.",12,Ui.MUTED),Ui.wide(this,2));
+        detail.addView(Ui.text(this,"Confronto la stessa quantità. Il budget stima i litri, il pieno usa capacità e livello indicati. Il costo del viaggio è separato.",12,Ui.MUTED),Ui.wide(this,2));
         detail.addView(calcRow("Riferimento · "+nearest.s.title,Fuel.e2(nearest.total)+" €",false));
         if(!same){
             double fuelSaving=litres*(nearest.price-best.price);

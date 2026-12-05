@@ -106,6 +106,9 @@ public class SettingsActivity extends Activity {
                     }
                 }), Ui.wide(this, 4));
 
+        col.addView(Ui.settingRow(this,R.drawable.i_car,"Capacità serbatoio",Prefs.tankCapacity(this)>0?Fuel.n1(Prefs.tankCapacity(this))+(Prefs.fuel(this)==3?" kg":" L"):"Da impostare dal manuale del veicolo",0,null,new View.OnClickListener(){public void onClick(View v){
+            Ui.askNumber(a,"Capacità serbatoio","Capacità utile per il carburante selezionato, indicata nel manuale.",Prefs.fuel(a)==3?"kg":"L",Prefs.tankCapacity(a)>0?Fuel.n1(Prefs.tankCapacity(a)):"",250,new Ui.NumberCallback(){public void onNumber(double n){Prefs.setTankCapacity(a,n);build();}});
+        }}),Ui.wide(this,4));
         // ---- Convenienza ----
         Ui.section(col, "Convenienza");
         col.addView(Ui.settingRow(this, R.drawable.i_trend, "Convenienza automatica",

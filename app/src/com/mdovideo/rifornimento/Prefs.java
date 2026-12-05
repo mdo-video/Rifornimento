@@ -56,6 +56,12 @@ final class Prefs {
         if(name==null||name.trim().isEmpty()||fuel<0||fuel>3||!(consumption>0&&consumption<=50))return false;
         return sp(c).edit().putString("car",name.trim()).putString("carDetails",details).putInt("fuel",fuel).putFloat("cons",(float)consumption).putString("carSource",source).commit();
     }
+    private static String tankKey(Context c){return "tank:"+carModel(c)+":"+carDetails(c)+":"+fuel(c);}
+    static double tankCapacity(Context c){return sp(c).getFloat(tankKey(c),0);}
+    static void setTankCapacity(Context c,double n){sp(c).edit().putFloat(tankKey(c),(float)n).apply();}
+    static String fillKey(Context c){return "fill:"+tankKey(c);}
+    static int fillLevel(Context c){return sp(c).getInt(fillKey(c),-1);}
+    static void setFillLevel(Context c,int level){sp(c).edit().putInt(fillKey(c),level).apply();}
     static String carModel(Context c) {
         return sp(c).getString("car", "");
     }
