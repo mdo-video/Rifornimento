@@ -82,3 +82,6 @@ Distingue la ricerca per nome di località riconosciuta dal geocoder da un indir
 
 ### 1.70.9 — rifinitura UX
 Footer condiviso senza divisore interno e con altezza ridotta; sheet arrivo alternativo con nome, distanza, mappa su richiesta e conferma; titolo viaggio separato dall'avviso; timeline continua e denominazioni veicolo abbreviate solo nella presentazione. Calcolo, cataloghi e coordinate accettate invariati. Verifica Android necessaria; prossima milestone 1.71.
+
+### 1.70.10 — layout Viaggio uniforme
+Risultati a sosta singola, senza soste, multisosta e bifuel condividono riepilogo, itinerario, azioni per tratta, bilancio e ACI. Alternative e convenienza espandibili; avvisi visibili e nessuna conferma della riserva se dati non noti. Distanza a sosta singola ricavata dai tratti verificati; tempo base più deviazione stimata (non modifica del motore). Nessun cambiamento footer, Home o algoritmo. Prova grafica e navigazione su Android necessarie; 1.71 resta prossima.

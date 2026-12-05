@@ -60,3 +60,6 @@ A locality-only query matching the Android geocoder locality permits an automati
 
 ## 1.70.9
 Presentation refinement: alternative destination display metadata kept separate from actual coordinates, explicit external map preview, continuous itinerary rail across expandable rows, shared compact footer without internal line, shortened visible vehicle names. No route or fuel scoring changes. Device validation pending.
+
+## 1.70.10
+Single-stop and zero-stop successful results share the same UI components as multi-stop and dual-fuel plans. Single-stop distance uses beforeKm + afterKm, displayed time uses base time plus existing nonnegative extraMin; ACI remains base distance. Unknown range and stale price remain explicit; alternative plans remain expandable with navigation. No changes to selection, scoring, or reserve logic. Device validation pending.
