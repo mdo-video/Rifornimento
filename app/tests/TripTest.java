@@ -21,6 +21,16 @@ public class TripTest{
         check(TripLogic.canTravel(45,4.2,37.1,55,100),"no refill needed");
         check(!TripLogic.canTravel(100,4.2,37.1,55,50),"manual range overrides optimistic estimate");
         c.leg=0;check(TripLogic.evaluate(c,route(10,10),null,route(11,5,6),0,0,10,2,5,40,50,false,4)==null,"manual range limits station");
+        TripLogic.Result near=new TripLogic.Result(),far=new TripLogic.Result();
+        near.candidate=new TripLogic.Candidate();near.candidate.fresh=true;near.score=20;near.extraMin=1;
+        far.candidate=new TripLogic.Candidate();far.candidate.fresh=true;far.score=18.75;far.extraMin=17;
+        check(TripLogic.recommend(Arrays.asList(near,far),.2)==near,"reject time-wasting detour");
+        far.extraMin=2;check(TripLogic.recommend(Arrays.asList(near,far),.2)==far,"worthwhile detour");
+        far.candidate.fresh=false;check(TripLogic.recommend(Arrays.asList(near,far),.2)==near,"stale price excluded");
+        near.candidate.fresh=false;check(TripLogic.recommend(Arrays.asList(near,far),.2)==null,"no fresh recommendation");
+        long now=System.currentTimeMillis();c.station.communicated[0][0]=now-57L*86400000;
+        check(!TripLogic.fresh(c.station,0,0,now),"57 day old price");
+        c.station.communicated[0][0]=now-86400000;check(TripLogic.fresh(c.station,0,0,now),"recent price");
         System.out.println("Trip logic tests OK");
     }
 }

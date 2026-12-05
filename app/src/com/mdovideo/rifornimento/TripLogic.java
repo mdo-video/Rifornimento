@@ -2,6 +2,9 @@ package com.mdovideo.rifornimento;
 import java.util.*;
 final class TripLogic {
     static final double CORRIDOR=3.0;
+    static final double MINUTE_VALUE=.15;
+    static final int MAX_CANDIDATES=6;
+    static final long FRESH_MS=7L*24*60*60*1000;
     static final class Point{
         final double lat,lng;
         Point(double a,double b){lat=a;lng=b;}
@@ -40,33 +43,75 @@ final class TripLogic {
         }
     }
     static final class Candidate{
-        Fuel.Station station;int group,leg;double rank;
+        Fuel.Station station;int group,leg;double rank,progress,distance;boolean fresh;
     }
     static final class Result{
         Candidate candidate;double price,quantity,pump,extraKm,extraMin,extraCost,score,beforeKm,afterKm;boolean verifiedRange;
     }
     static String groupName(int n){return n==0?"Prima di partire":n==1?"Lungo il percorso":n==2?"All'arrivo":"Durante il ritorno";}
+    static boolean fresh(Fuel.Station s,int fuel,int mode,long now){
+        long stamp=s.communicated[fuel][Fuel.priceMode(s,fuel,mode)];
+        return stamp>0&&stamp<=now+300000&&now-stamp<=FRESH_MS;
+    }
     static List<Candidate> shortlist(Fuel.Dataset d,Corridor out,Corridor back,int fuel,int mode,double quantity,double consumption,double reference){
+        return shortlist(d,out,back,fuel,mode,quantity,consumption,reference,0,-1,-1,false,System.currentTimeMillis());
+    }
+    static List<Candidate> shortlist(Fuel.Dataset d,Corridor out,Corridor back,int fuel,int mode,double quantity,double consumption,double reference,double capacity,int level,int manualRange,boolean full,long now){
         List<List<Candidate>> groups=new ArrayList<List<Candidate>>();for(int i=0;i<4;i++)groups.add(new ArrayList<Candidate>());
         for(Fuel.Station s:d.stations){
             double p=s.priceFor(fuel,mode);if(!(p>0))continue;
+            boolean recent=fresh(s,fuel,mode,now);
             Projection a=out.project(s.lat,s.lng);
             if(a.distance<=CORRIDOR){
                 double edge=Math.min(3,Math.max(.3,out.km*.2));
                 int group=a.progress<=edge?0:a.progress>=out.km-edge?2:1;
-                add(groups.get(group),s,group,0,quantity*p+2*a.distance*1.3*consumption/100*reference);
+                add(groups.get(group),s,group,0,a,a.progress,quantity,p,consumption,reference,capacity,level,manualRange,full,recent);
             }
             if(back!=null){Projection z=back.project(s.lat,s.lng);
-                if(z.distance<=CORRIDOR)add(groups.get(3),s,3,1,quantity*p+2*z.distance*1.3*consumption/100*reference);
+                if(z.distance<=CORRIDOR)add(groups.get(3),s,3,1,z,out.km+z.progress,quantity,p,consumption,reference,capacity,level,manualRange,full,recent);
             }
         }
-        List<Candidate> result=new ArrayList<Candidate>();
-        for(List<Candidate> group:groups){
-            Collections.sort(group,new Comparator<Candidate>(){public int compare(Candidate a,Candidate b){return Double.compare(a.rank,b.rank);}});
-            for(int i=0;i<Math.min(1,group.size());i++)result.add(group.get(i));
-        }return result;
+        Comparator<Candidate> order=new Comparator<Candidate>(){public int compare(Candidate a,Candidate b){if(a.fresh!=b.fresh)return a.fresh?-1:1;return Double.compare(a.rank,b.rank);}};
+        List<Candidate> result=new ArrayList<Candidate>(),all=new ArrayList<Candidate>();
+        for(List<Candidate> group:groups){Collections.sort(group,order);if(!group.isEmpty())result.add(group.get(0));all.addAll(group);}
+        // Include the closest-to-route alternative, not only the cheapest estimates.
+        Candidate near=null;
+        for(Candidate c:all)if(!result.contains(c)&&(near==null||(c.fresh&&!near.fresh)||(c.fresh==near.fresh&&c.distance<near.distance)))near=c;
+        if(near!=null&&result.size()<MAX_CANDIDATES)result.add(near);
+        // Fill remaining slots with useful geographically distinct alternatives.
+        while(result.size()<MAX_CANDIDATES){
+            Candidate best=null;double score=Double.POSITIVE_INFINITY;
+            for(Candidate c:all)if(!result.contains(c)){
+                double separation=Double.POSITIVE_INFINITY;for(Candidate x:result)if(x.leg==c.leg)separation=Math.min(separation,Math.abs(x.progress-c.progress));
+                double rank=c.rank+(c.fresh?0:1000)-Math.min(1.5,separation/50);
+                if(rank<score){score=rank;best=c;}
+            }
+            if(best==null)break;result.add(best);
+        }
+        Collections.sort(result,order);return result;
     }
-    private static void add(List<Candidate> list,Fuel.Station s,int g,int l,double rank){Candidate c=new Candidate();c.station=s;c.group=g;c.leg=l;c.rank=rank;list.add(c);}
+    private static void add(List<Candidate> list,Fuel.Station s,int g,int l,Projection projection,double before,double quantity,double price,double consumption,double reference,double capacity,int level,int manualRange,boolean full,boolean fresh){
+        if(manualRange>=0&&before>Math.max(0,manualRange*.9)+3)return;
+        if(capacity>0&&level>=0){
+            double remaining=capacity*level/100.0-before*consumption/100;
+            if(remaining<Math.min(capacity*.1,Math.max(capacity*.05,1))-.5)return;
+            if(!full&&quantity>capacity-remaining+.5)return;
+        }
+        Candidate c=new Candidate();c.station=s;c.group=g;c.leg=l;c.progress=projection.progress;c.distance=projection.distance;c.fresh=fresh;
+        c.rank=quantity*price+2*projection.distance*1.3*(consumption/100*reference+MINUTE_VALUE*2.0);
+        list.add(c);
+    }
+    static Result referenceStop(List<Result> results){
+        Result best=null;for(Result r:results)if(r.candidate.fresh&&(best==null||r.extraMin<best.extraMin-.01||(Math.abs(r.extraMin-best.extraMin)<=.01&&r.score<best.score)))best=r;return best;
+    }
+    static double practicalCost(Result r){return r.score+r.extraMin*MINUTE_VALUE;}
+    static Result recommend(List<Result> results,double minimum){
+        Result baseline=referenceStop(results);if(baseline==null)return null;
+        Result best=baseline;
+        for(Result r:results)if(r.candidate.fresh&&practicalCost(r)<practicalCost(best)&&
+            (r.extraMin<=baseline.extraMin+.1||baseline.score-r.score>=minimum))best=r;
+        return best;
+    }
     static Result evaluate(Candidate c,Route out,Route back,Route via,int fuel,int mode,double target,double reference,double consumption,double capacity,int level,boolean full){
         return evaluate(c,out,back,via,fuel,mode,target,reference,consumption,capacity,level,full,-1);
     }

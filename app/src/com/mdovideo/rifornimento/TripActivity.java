@@ -30,26 +30,56 @@ public class TripActivity extends Activity {
     private long lastPlan;
     private void build(){
         Ui.Page page=Ui.page(this,"Viaggio",false);
-        LinearLayout c=page.content;
-        origin=new EditText(this);origin.setSingleLine(true);origin.setHint("Posizione attuale");c.addView(Ui.field(this,"Partenza (facoltativa)",origin,null),Ui.wide(this,4));
-        destination=new EditText(this);destination.setSingleLine(true);destination.setHint("Es. Montesilvano, PE");c.addView(Ui.field(this,"Destinazione",destination,null),Ui.wide(this,8));
-        LinearLayout modes=Ui.row(this);
-        roundButton=Ui.button(this,"Solo andata",Ui.TONAL);fullButton=Ui.button(this,"Importo €",Ui.OUTLINED);
-        modes.addView(roundButton,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=Ui.dp(this,6);modes.addView(fullButton,lp);c.addView(modes,Ui.wide(this,8));
+        page.title.setTextSize(28);page.title.setTypeface(android.graphics.Typeface.create("sans-serif",0));
+        LinearLayout c=page.content;c.setPadding(Ui.dp(this,20),Ui.dp(this,4),Ui.dp(this,20),Ui.dp(this,16));
+        origin=new EditText(this);origin.setSingleLine(true);origin.setHint("Posizione attuale");
+        destination=new EditText(this);destination.setSingleLine(true);destination.setHint("Dove vuoi andare?");
+        c.addView(addressRow("Partenza",origin,R.drawable.i_locate),Ui.wide(this,4));
+        View divider=new View(this);divider.setBackgroundColor(Ui.OUTLINE_VARIANT);
+        LinearLayout.LayoutParams rule=new LinearLayout.LayoutParams(-1,Ui.dp(this,1));rule.topMargin=Ui.dp(this,6);rule.bottomMargin=Ui.dp(this,6);c.addView(divider,rule);
+        c.addView(addressRow("Destinazione",destination,R.drawable.i_location),Ui.wide(this,4));
         amount=new EditText(this);amount.setSingleLine(true);amount.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);amount.setText(Fuel.e2(Prefs.budget(this)));
-        final LinearLayout amountBox=Ui.field(this,"Budget (€)",amount,null);c.addView(amountBox,Ui.wide(this,6));
-        roundButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy){round=!round;roundButton.setText(round?"Andata e ritorno":"Solo andata");}}});
-        fullButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy){full=!full;fullButton.setText(full?"Pieno":"Importo €");amountBox.setVisibility(full?View.GONE:View.VISIBLE);}}});
-        int fuel=Prefs.fuel(this),level=Prefs.fillLevel(this),rangeKm=Prefs.rangeKm(this);double cap=Prefs.tankCapacity(this);
-        String vehicle=Prefs.carModel(this).isEmpty()?"Veicolo non configurato":Prefs.carModel(this);
-        c.addView(Ui.text(this,vehicle+" · "+Fuel.NAMES[fuel]+" · "+Fuel.n1(Prefs.consumption(this))+(fuel==3?" kg/100 km":" L/100 km")+(level>=0?" · "+level+"%":"")+(rangeKm>=0?" · "+(Prefs.manualRange(this)>=0?"":"≈ ")+rangeKm+" km":" · autonomia non verificabile"),12,Ui.MUTED),Ui.wide(this,8));
-        calculate=Ui.button(this,"Calcola convenienza",Ui.FILLED);Ui.icon(calculate,R.drawable.i_route);c.addView(calculate,Ui.wide(this,8));
-        status=Ui.text(this,"Confronta il rifornimento prima, durante e alla fine del viaggio.",13,Ui.MUTED);c.addView(status,Ui.wide(this,8));
+        LinearLayout modes=Ui.row(this);
+        roundButton=tripChip("Solo andata ▾",true);fullButton=tripChip(budgetLabel(),false);
+        modes.addView(roundButton,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=Ui.dp(this,8);modes.addView(fullButton,lp);c.addView(modes,Ui.wide(this,14));
+        roundButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)Ui.choiceSheet(TripActivity.this,"Tipo di viaggio",null,new String[]{"Solo andata","Andata e ritorno"},null,null,round?1:0,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){round=n==1;roundButton.setText(round?"Andata e ritorno ▾":"Solo andata ▾");results.removeAllViews();status.setText("");}});}});
+        fullButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)editBudget();}});
+        int fuel=Prefs.fuel(this),level=Prefs.fillLevel(this),rangeKm=Prefs.rangeKm(this);
+        String vehicle=Prefs.carModel(this).isEmpty()?"Veicolo non configurato":Prefs.carModel(this).replaceFirst("(?i)\\s+\\d+(?:MT|AT|DCT).*","");
+        c.addView(Ui.text(this,vehicle+" · "+Fuel.NAMES[fuel]+(level>=0?" · "+level+"%":"")+(rangeKm>=0?" · "+(Prefs.manualRange(this)>=0?"":"≈ ")+rangeKm+" km":""),13,Ui.MUTED),Ui.wide(this,14));
+        calculate=Ui.button(this,"Calcola convenienza",Ui.FILLED);calculate.setTextSize(16);calculate.setMinimumHeight(Ui.dp(this,52));calculate.setMinHeight(Ui.dp(this,52));c.addView(calculate,Ui.wide(this,16));
+        status=Ui.text(this,"",13,Ui.MUTED);c.addView(status,Ui.wide(this,12));
         results=Ui.column(this);c.addView(results,Ui.wide(this,4));
-        c.addView(Ui.text(this,ATTRIBUTION+" · Servizio online beta",11,Ui.MUTED),Ui.wide(this,12));
-        TextView fix=Ui.text(this,"Correggi la mappa · Informazioni sul servizio",12,Ui.ACCENT);fix.setMinHeight(Ui.dp(this,44));fix.setGravity(Gravity.CENTER_VERTICAL);fix.setOnClickListener(new View.OnClickListener(){public void onClick(View w){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.openstreetmap.org/")));}catch(Exception ignored){}}});c.addView(fix);
+        final LinearLayout about=Ui.column(this);about.setVisibility(View.GONE);
+        TextView info=Ui.text(this,"Informazioni e fonti ▾",12,Ui.MUTED);info.setGravity(Gravity.CENTER_VERTICAL);info.setMinHeight(Ui.dp(this,48));info.setOnClickListener(new View.OnClickListener(){public void onClick(View w){about.setVisibility(about.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}});c.addView(info,Ui.wide(this,8));
+        about.addView(Ui.text(this,ATTRIBUTION+" · Servizio online beta",11,Ui.MUTED));
+        TextView fix=Ui.text(this,"Correggi la mappa",12,Ui.ACCENT);fix.setMinHeight(Ui.dp(this,44));fix.setGravity(Gravity.CENTER_VERTICAL);fix.setOnClickListener(new View.OnClickListener(){public void onClick(View w){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.openstreetmap.org/")));}catch(Exception ignored){}}});about.addView(fix);c.addView(about);
+        // Attribution stays visible even when technical details are collapsed.
+        c.addView(Ui.text(this,ATTRIBUTION,10,Ui.MUTED),Ui.wide(this,2));
         calculate.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(busy){cancel();return;}begin();}});
         LinearLayout nav=Ui.column(this);Ui.navigation(this,nav,3);page.bottom.setVisibility(View.VISIBLE);page.bottom.addView(nav,new LinearLayout.LayoutParams(-1,-2));
+        android.text.TextWatcher invalidate=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){if(!busy){results.removeAllViews();status.setText("");}}public void afterTextChanged(android.text.Editable e){}};origin.addTextChangedListener(invalidate);destination.addTextChangedListener(invalidate);
+        c.setFocusableInTouchMode(true);c.requestFocus();
+    }
+    private LinearLayout addressRow(String label,EditText input,int icon){
+        LinearLayout row=Ui.row(this);row.setMinimumHeight(Ui.dp(this,70));
+        ImageView image=new ImageView(this);image.setImageResource(icon);image.setColorFilter(Ui.TEXT);
+        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(Ui.dp(this,24),Ui.dp(this,24));ip.rightMargin=Ui.dp(this,14);row.addView(image,ip);
+        LinearLayout text=Ui.column(this);text.addView(Ui.text(this,label,13,Ui.MUTED));
+        input.setBackground(null);input.setPadding(0,Ui.dp(this,5),0,Ui.dp(this,6));input.setTextSize(19);input.setTextColor(Ui.TEXT);input.setHintTextColor(Ui.TEXT);input.setMinHeight(Ui.dp(this,44));input.setMinimumHeight(Ui.dp(this,44));
+        input.setContentDescription(label);text.addView(input,new LinearLayout.LayoutParams(-1,-2));row.addView(text,new LinearLayout.LayoutParams(0,-2,1));return row;
+    }
+    private Button tripChip(String label,boolean filled){
+        Button b=Ui.button(this,label,filled?Ui.TONAL:Ui.OUTLINED);b.setTextSize(14);b.setTextColor(Ui.TEXT);b.setMinHeight(Ui.dp(this,52));b.setMinimumHeight(Ui.dp(this,52));
+        android.graphics.drawable.GradientDrawable bg=Ui.shape(this,filled?Ui.CONTAINER_HIGH:android.graphics.Color.TRANSPARENT,14);
+        if(!filled)bg.setStroke(Ui.dp(this,1),Ui.OUTLINE_VARIANT);b.setBackground(Ui.ripple(bg,Ui.shape(this,android.graphics.Color.WHITE,14)));return b;
+    }
+    private String budgetLabel(){return full?"Pieno ▾":"Budget "+amount.getText().toString().replaceFirst(",00$","")+" € ▾";}
+    private void editBudget(){
+        Ui.choiceSheet(this,"Rifornimento",null,new String[]{"Importo in euro","Fai il pieno"},null,null,full?1:0,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
+            if(n==1){full=true;fullButton.setText(budgetLabel());results.removeAllViews();status.setText("");return;}
+            Ui.askNumber(TripActivity.this,"Budget",null,"Euro",amount.getText().toString(),500,new Ui.NumberCallback(){public void onNumber(double value){if(!Double.isFinite(value))return;full=false;amount.setText(Fuel.e2(value));fullButton.setText(budgetLabel());results.removeAllViews();status.setText("");}});
+        }});
     }
     private void setBusy(boolean b){busy=b;calculate.setText(b?"Annulla calcolo":"Calcola convenienza");origin.setEnabled(!b);destination.setEnabled(!b);amount.setEnabled(!b);roundButton.setEnabled(!b);fullButton.setEnabled(!b);}
     private void cancel(){generation++;if(worker!=null)worker.interrupt();stopLocation();setBusy(false);status.setText("Calcolo annullato.");}
@@ -121,7 +151,7 @@ public class TripActivity extends Activity {
                 double sum=0;int n=0;for(Fuel.Station s:d.stations){double p=s.priceFor(fuel,mode);if(p>0){sum+=p;n++;}}
                 if(n==0){ui.post(new Runnable(){public void run(){fail(token,"Nessun prezzo disponibile lungo il percorso.");}});return;}
                 final double reference=sum/n,target=fill?Fuel.spaceRemaining(capacity,level):euros/reference;
-                List<TripLogic.Candidate> candidates=TripLogic.shortlist(d,co,cb,fuel,mode,fill?Math.max(target,5):target,consumption,reference);
+                List<TripLogic.Candidate> candidates=TripLogic.shortlist(d,co,cb,fuel,mode,fill?Math.max(target,5):target,consumption,reference,capacity,level,manualRange,fill,System.currentTimeMillis());
                 final List<TripLogic.Result> found=new ArrayList<TripLogic.Result>();int checked=0,failed=0;
                 for(TripLogic.Candidate c:candidates){
                     if(Thread.currentThread().isInterrupted())return;
@@ -135,7 +165,7 @@ public class TripActivity extends Activity {
                     catch(Exception ignored){failed++;}
                     try{Thread.sleep(350);}catch(InterruptedException e){return;}
                 }
-                final int tested=checked,errors=failed,shortlisted=candidates.size();final String date=d.date;
+                final int tested=checked-failed,errors=failed,shortlisted=candidates.size();final String date=d.date;
                 Collections.sort(found,new Comparator<TripLogic.Result>(){public int compare(TripLogic.Result a,TripLogic.Result b){return Double.compare(a.score,b.score);}});
                 ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;setBusy(false);showResults(a,b,out,back,found,tested,shortlisted,errors,date,reference,fill,capacity>0&&level>=0,fuel,mode,euros,capacity,level,manualRange,consumption);}});
             }catch(final Exception e){ui.post(new Runnable(){public void run(){fail(token,"Calcolo non riuscito. "+safe(e));}});}
@@ -143,7 +173,7 @@ public class TripActivity extends Activity {
     }
     private void showResults(TripRouting.Place a,TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,List<TripLogic.Result> found,int tested,int candidates,int errors,String date,double reference,boolean fill,boolean range,int fuel,int mode,double euros,double capacity,int level,int manualRange,double consumption){
         double km=out.km+(back==null?0:back.km),minutes=out.minutes+(back==null?0:back.minutes);
-        status.setText(Fuel.n1(km)+" km · "+Math.round(minutes)+" min stimati · "+tested+"/"+candidates+" candidati verificati"+(errors>0?" · "+errors+" percorsi non disponibili":""));
+        status.setText(Fuel.n1(km)+" km · "+(Math.round(minutes)/60>0?Math.round(minutes)/60+" h ":"")+Math.round(minutes)%60+" min stimati");
         results.removeAllViews();
         results.addView(Ui.text(this,a.label+" – "+b.label,13,Ui.MUTED),Ui.wide(this,4));
         if(!range)results.addView(Ui.text(this,"Capacità o livello non noti: verifica lo spazio per il rifornimento dalla Home.",13,Ui.DANGER),Ui.wide(this,4));
@@ -151,29 +181,39 @@ public class TripActivity extends Activity {
         double limit=Fuel.maxPumpBudget(capacity,level,reference);
         if(!fill&&limit>=0&&euros>limit+.005)results.addView(Ui.text(this,"Alla partenza entra carburante per circa "+Fuel.e2(limit)+" €. Durante il viaggio lo spazio aumenta; verifico il budget alla sosta.",13,Ui.MUTED),Ui.wide(this,4));
         if(found.isEmpty()){results.addView(Ui.text(this,"Nessun rifornimento compatibile verificato. Prova un budget diverso o aggiorna l'autonomia; potrebbe servire più di una sosta.",14,Ui.MUTED),Ui.wide(this,8));return;}
-        TripLogic.Result best=found.get(0);
-        results.addView(resultCard(best,a,b,back!=null,fuel,mode,true),Ui.wide(this,6));
+        double minimum=Prefs.dynamicSaving(this)?Fuel.dynamicThreshold(fill?Fuel.spaceRemaining(capacity,level)*reference:euros):Prefs.manualSaving(this);
+        final TripLogic.Result baseline=TripLogic.referenceStop(found),recommended=TripLogic.recommend(found,minimum);
+        TripLogic.Result best=recommended!=null?recommended:found.get(0);
+        if(recommended==null)results.addView(Ui.text(this,"Nessun prezzo recente verificato. Le alternative seguenti non sono consigliate: controlla il prezzo prima di partire.",13,Ui.DANGER),Ui.wide(this,4));
+        results.addView(resultCard(best,a,b,back!=null,fuel,mode,recommended!=null,baseline),Ui.wide(this,6));
         final LinearLayout others=Ui.column(this);others.setVisibility(View.GONE);
         Button expand=Ui.button(this,"Confronta alternative",Ui.TEXT_ONLY);results.addView(expand,Ui.wide(this,4));expand.setOnClickListener(new View.OnClickListener(){public void onClick(View w){others.setVisibility(others.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}});
-        for(int group=0;group<(back==null?3:4);group++){TripLogic.Result chosen=null;for(TripLogic.Result candidate:found)if(candidate.candidate.group==group){chosen=candidate;break;}if(chosen==null)others.addView(Ui.text(this,TripLogic.groupName(group)+" · nessuna opzione verificata",13,Ui.MUTED),Ui.wide(this,6));else if(chosen!=best)others.addView(resultCard(chosen,a,b,back!=null,fuel,mode,false),Ui.wide(this,6));}
+        if(baseline!=null&&baseline!=best)others.addView(resultCard(baseline,a,b,back!=null,fuel,mode,false,baseline),Ui.wide(this,6));
+        for(TripLogic.Result candidate:found)if(candidate!=best&&candidate!=baseline)others.addView(resultCard(candidate,a,b,back!=null,fuel,mode,false,baseline),Ui.wide(this,6));
         results.addView(others);
-        results.addView(Ui.text(this,"Prezzi CSV MIMIT "+(date.isEmpty()?"(data non disponibile)":date)+"; eventuali prezzi Osservaprezzi già salvati vicino alla partenza. Ricerca entro circa 3 km dal tracciato, un candidato per categoria nella beta. Non include traffico in tempo reale, pedaggi, orari o disponibilità effettiva. "+(fill?"Per il pieno confronto il costo equivalente a parità di carburante finale, valorizzando la differenza a "+Fuel.p3(reference)+" "+Fuel.UNITS[fuel]+".":"Stessa quantità di carburante; costo della sola deviazione aggiunto al prezzo alla pompa."),12,Ui.MUTED),Ui.wide(this,8));
+        final LinearLayout technical=Ui.column(this);technical.setVisibility(View.GONE);
+        Button detail=Ui.button(this,"Come calcolo la convenienza ▾",Ui.TEXT_ONLY);results.addView(detail,Ui.wide(this,4));detail.setOnClickListener(new View.OnClickListener(){public void onClick(View w){technical.setVisibility(technical.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}});
+        technical.addView(Ui.text(this,tested+"/"+candidates+" percorsi verificati"+(errors>0?" · "+errors+" non disponibili":"")+" · CSV MIMIT "+date+". Selezione geometrica entro 3 km, massimo 6 soste candidate. Una sola sosta per viaggio. Prezzi comunicati entro 7 giorni per la raccomandazione; gli altri sono solo alternative da verificare. Valore convenzionale del tempo: 0,15 €/min di deviazione (non una spesa reale). Soglia minima per deviare: "+Fuel.e2(minimum)+" €. "+(fill?"Costo equivalente a parità di carburante finale.":"Stessa quantità di confronto; confronto con la sosta recente più rapida.")+" Traffico, pedaggi e orari non inclusi.",12,Ui.MUTED),Ui.wide(this,4));results.addView(technical);
     }
-    private View resultCard(final TripLogic.Result r,final TripRouting.Place a,final TripRouting.Place b,final boolean round,int fuel,int mode,boolean best){
-        Fuel.Station s=r.candidate.station;LinearLayout c=Ui.card(this);
-        if(best)c.setBackground(Ui.shape(this,android.graphics.Color.parseColor("#14472A"),20));
-        c.addView(Ui.text(this,(best?"Migliore tra i verificati · ":"")+TripLogic.groupName(r.candidate.group),13,best?android.graphics.Color.parseColor("#81C995"):Ui.ACCENT));
-        TextView title=Ui.text(this,s.title,20,Ui.TEXT);title.setTypeface(Ui.medium());c.addView(title,Ui.wide(this,4));
-        c.addView(Ui.text(this,s.address,13,Ui.MUTED));
+
+    private View resultCard(final TripLogic.Result r,final TripRouting.Place a,final TripRouting.Place b,final boolean round,int fuel,int mode,boolean best,TripLogic.Result baseline){
+        Fuel.Station s=r.candidate.station;LinearLayout c=Ui.card(this);int green=android.graphics.Color.parseColor("#81C995");
+        if(best){android.graphics.drawable.GradientDrawable bg=Ui.shape(this,android.graphics.Color.parseColor("#14291E"),20);bg.setStroke(Ui.dp(this,1),android.graphics.Color.parseColor("#315B43"));c.setBackground(bg);}
+        c.addView(Ui.text(this,(best?"Consigliato · ":"")+TripLogic.groupName(r.candidate.group),13,best?green:Ui.MUTED));
+        LinearLayout head=Ui.row(this);TextView title=Ui.text(this,s.title,19,Ui.TEXT);title.setTypeface(Ui.medium());head.addView(title,new LinearLayout.LayoutParams(0,-2,1));TextView price=Ui.text(this,Fuel.p3(r.price)+" "+Fuel.UNITS[fuel],18,Ui.TEXT);price.setPadding(Ui.dp(this,8),0,0,0);head.addView(price);c.addView(head,Ui.wide(this,6));
+        c.addView(Ui.text(this,s.address,12,Ui.MUTED));
         int priceMode=Fuel.priceMode(s,fuel,mode);long stamp=s.communicated[fuel][priceMode];
         String date=stamp>0?new java.text.SimpleDateFormat("dd/MM HH:mm",Locale.ITALY).format(new Date(stamp)):"data non disponibile";
-        c.addView(Ui.text(this,Fuel.p3(r.price)+" "+Fuel.UNITS[fuel]+(fuel<2?" · "+Fuel.modeName(priceMode):"")+" · "+Fuel.n1(r.quantity)+(fuel==3?" kg":" L"),14,Ui.TEXT),Ui.wide(this,6));
-        c.addView(Ui.text(this,"Alla pompa "+Fuel.e2(r.pump)+" € · deviazione +"+Fuel.n1(r.extraKm)+" km / "+Math.round(r.extraMin)+" min",14,Ui.TEXT),Ui.wide(this,4));
+        c.addView(Ui.text(this,"Sosta dopo "+Fuel.n1(r.beforeKm)+" km · +"+Math.round(r.extraMin)+" min / "+Fuel.n1(r.extraKm)+" km",13,Ui.TEXT),Ui.wide(this,8));
+        if(!r.candidate.fresh)c.addView(Ui.text(this,"Prezzo da verificare · "+date,13,Ui.DANGER),Ui.wide(this,4));
+        if(best&&baseline!=null){double savings=baseline.score-r.score;String msg=r==baseline?"Sosta con minore deviazione verificata":savings>=.005?"Risparmi "+Fuel.e2(savings)+" € rispetto alla sosta più rapida":"Scelta con miglior equilibrio tempo e costo";TextView verdict=Ui.text(this,msg,16,green);verdict.setTypeface(Ui.medium());c.addView(verdict,Ui.wide(this,8));}
+        c.addView(Ui.text(this,"Alla pompa "+Fuel.e2(r.pump)+" € · "+Fuel.n1(r.quantity)+(fuel==3?" kg":" L"),14,Ui.TEXT),Ui.wide(this,6));
+        final LinearLayout details=Ui.column(this);details.setVisibility(View.GONE);Button more=Ui.button(this,"Costi e dettagli ▾",Ui.TEXT_ONLY);c.addView(more);more.setOnClickListener(new View.OnClickListener(){public void onClick(View w){details.setVisibility(details.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}});
+        details.addView(Ui.text(this,"Carburante deviazione: "+Fuel.e2(r.extraCost)+" € · costo confrontabile "+Fuel.e2(r.score)+" €",13,Ui.MUTED));
         double cap=Prefs.tankCapacity(this);int level=Prefs.fillLevel(this);
-        if(cap>0&&level>=0){double space=Math.min(cap,Fuel.spaceRemaining(cap,level)+r.beforeKm*Prefs.consumption(this)/100);c.addView(Ui.text(this,"Max alla sosta ≈ "+Fuel.e2(space*r.price)+" €",12,Ui.MUTED),Ui.wide(this,2));}
-        TextView cost=Ui.text(this,Fuel.e2(r.score)+" € · costo confrontabile",19,best?android.graphics.Color.parseColor("#81C995"):Ui.TEXT);cost.setTypeface(Ui.medium());c.addView(cost,Ui.wide(this,4));
-        c.addView(Ui.text(this,(s.live[fuel][priceMode]?"Osservaprezzi":"CSV MIMIT")+" · "+date+(r.verifiedRange?" · autonomia stimata compatibile":""),11,Ui.MUTED),Ui.wide(this,4));
-        Button map=Ui.button(this,"Indicazioni con sosta",Ui.OUTLINED);Ui.icon(map,R.drawable.i_route);c.addView(map,Ui.wide(this,8));map.setOnClickListener(new View.OnClickListener(){public void onClick(View w){openMap(a,b,r,round);}});
+        if(cap>0&&level>=0){double space=Math.min(cap,Fuel.spaceRemaining(cap,level)+r.beforeKm*Prefs.consumption(this)/100);details.addView(Ui.text(this,"Max alla sosta ≈ "+Fuel.e2(space*r.price)+" €",12,Ui.MUTED),Ui.wide(this,4));}
+        details.addView(Ui.text(this,(s.live[fuel][priceMode]?"Osservaprezzi":"CSV MIMIT")+" · "+date+(fuel<2?" · "+Fuel.modeName(priceMode):"")+(r.verifiedRange?" · autonomia stimata compatibile":""),12,Ui.MUTED),Ui.wide(this,4));c.addView(details);
+        Button map=Ui.button(this,"Indicazioni con sosta",best?Ui.FILLED:Ui.OUTLINED);c.addView(map,Ui.wide(this,6));map.setOnClickListener(new View.OnClickListener(){public void onClick(View w){openMap(a,b,r,round);}});
         return c;
     }
     private void openMap(TripRouting.Place a,TripRouting.Place b,TripLogic.Result r,boolean round){

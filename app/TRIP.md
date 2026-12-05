@@ -1,2 +1,5 @@
 # Viaggio 1.46 — beta
 OSRM/FOSSGIS routing.openstreetmap.de, usage policy https://routing.openstreetmap.de/about.html ; attribution © OpenStreetMap contributors, link to correct map. Public community service for light noncommercial testing only, no background requests. First-use consent, one request per 1.2 seconds minimum, max 10 manually initiated plans/day/device, one station per category (max 6 route requests per plan), 30-second cooldown, 5-minute backoff on HTTP 429/403, in-memory 10-minute route cache. Android Geocoder handles addresses; user can input coordinates. No registration or keys. No guaranteed service availability, no offline routing or traffic. Before wider distribution replace public routing with dedicated hosting or embedded BRouter. No real API request verified from development environment. Existing MIMIT data and estimated range calculation unchanged.
+
+## 1.48
+Maximum 6 candidates per plan; 7-day price recency policy, reference fastest verified recent stop, conventional time value 0.15 EUR/min. Older prices not eligible for recommendation. Existing request spacing and daily cap unchanged.

@@ -1,7 +1,7 @@
-# Rifornimento 1.47
+# Rifornimento 1.48
 
-- Autonomia in km accanto al livello carburante, modificabile con il dato del cruscotto; campo vuoto per tornare alla stima automatica.
-- Avviso sul budget superiore allo spazio disponibile, con limite di spesa stimato alla pompa.
-- Viaggio: usa anche l'autonomia manuale come limite prudenziale, indica se il tragitto è fattibile senza sosta e mostra la spesa massima stimata alla sosta.
-- Dopo un rifornimento registrato, livello e autonomia precedenti vengono azzerati come dati non noti, da aggiornare manualmente.
-- Nessun collegamento alla centralina; tutte le autonomie e capacità sono stime.
+- Viaggio riprogettato sul riferimento grafico: indirizzi senza riquadri, icone lineari, budget compatto, palette scura neutra e accento lilla, navigazione coerente.
+- Fino a 6 soste candidate con selezione per zona, prossimità al percorso, prezzo e autonomia.
+- Raccomandazione solo con prezzi comunicati negli ultimi 7 giorni; prezzi vecchi come alternative da verificare.
+- Confronto con la sosta più rapida verificata, non con il budget. Valore convenzionale del tempo 0,15 €/min e soglia minima già configurata.
+- Costi e dettagli espandibili. Aggiornamento workflow Android a Node 24 (checkout e cache v5).

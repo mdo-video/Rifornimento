@@ -1,3 +1,6 @@
 # Design Android — Material 3
 
 Requisito di progetto: ogni nuova schermata e modifica grafica deve seguire Material 3, con Material You quando disponibile, superfici tonali, tipografia coerente, controlli con target accessibili, bottom sheet per scelte brevi, transizioni funzionali e nessuna duplicazione dei comandi. Home minimal: informazioni secondarie a scomparsa; CTA principali visibili. Riutilizzare Ui.java, non creare stili isolati. Evitare nuovi AlertDialog nativi per semplici selezioni; migrare quelli rimanenti progressivamente. Preferire feedback durante operazioni reali, rispettare le impostazioni di animazione di Android. Il progetto usa widget nativi e componenti personalizzati compatibili con la toolchain esistente, non ancora la libreria ufficiale Material Components/Compose.
+
+## Riferimento UI 1.48
+Palette neutra scura #1B1B1B, testo #F2F2F2, accento #D0BCFF (fissi per aderire al riferimento). Viaggio: righe indirizzi con icone 24dp e separatore, controlli rettangolari arrotondati 14dp, un solo pulsante budget, CTA 52dp. Nav con icone lineari e selezione circolare. Dettagli tecnici espandibili. Verificare su dispositivo e screenshot, non confondere mockup con output reale.

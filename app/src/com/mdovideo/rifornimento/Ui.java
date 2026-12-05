@@ -62,20 +62,11 @@ final class Ui {
     private Ui() { }
 
     static void init(Context c) {
-        SURFACE=dynamic(c,"system_neutral1_900",SURFACE);
-        CONTAINER=blend(SURFACE,dynamic(c,"system_neutral1_800",CONTAINER),.55f);
-        CONTAINER_HIGH=dynamic(c,"system_neutral1_800",CONTAINER_HIGH);
-        CONTAINER_HIGHEST=blend(CONTAINER_HIGH,dynamic(c,"system_neutral1_700",CONTAINER_HIGHEST),.45f);
-        TEXT=dynamic(c,"system_neutral1_100",TEXT);
-        MUTED=dynamic(c,"system_neutral2_200",MUTED);
-        OUTLINE=dynamic(c,"system_neutral2_500",OUTLINE);
-        OUTLINE_VARIANT=dynamic(c,"system_neutral2_700",OUTLINE_VARIANT);
-        ACCENT = dynamic(c, "system_accent1_200", ACCENT);
-        ON_ACCENT = dynamic(c, "system_accent1_800", ON_ACCENT);
-        PRIMARY_CONTAINER = dynamic(c, "system_accent1_700", PRIMARY_CONTAINER);
-        ON_PRIMARY_CONTAINER = dynamic(c, "system_accent1_100", ON_PRIMARY_CONTAINER);
-        SECONDARY_CONTAINER = dynamic(c, "system_accent2_700", SECONDARY_CONTAINER);
-        ON_SECONDARY_CONTAINER = dynamic(c, "system_accent2_100", ON_SECONDARY_CONTAINER);
+        SURFACE=Color.parseColor("#1B1B1B");CONTAINER=Color.parseColor("#222222");
+        CONTAINER_HIGH=Color.parseColor("#292929");CONTAINER_HIGHEST=Color.parseColor("#343434");
+        TEXT=Color.parseColor("#F2F2F2");MUTED=Color.parseColor("#B4B4B4");OUTLINE=Color.parseColor("#858585");OUTLINE_VARIANT=Color.parseColor("#383838");
+        ACCENT=Color.parseColor("#D0BCFF");ON_ACCENT=Color.parseColor("#381E72");PRIMARY_CONTAINER=Color.parseColor("#4F378B");ON_PRIMARY_CONTAINER=Color.parseColor("#EADDFF");
+        SECONDARY_CONTAINER=Color.parseColor("#343039");ON_SECONDARY_CONTAINER=Color.parseColor("#EADDFF");
     }
 
     private static int blend(int a,int b,float f){
@@ -169,11 +160,11 @@ final class Ui {
             item.setPadding(0,dp(a,3),0,dp(a,3));
             ImageView image=new ImageView(a);
             image.setImageResource(icons[i]);
-            image.setColorFilter(i==tab?ON_SECONDARY_CONTAINER:MUTED);
+            image.setColorFilter(TEXT);
             image.setScaleType(ImageView.ScaleType.CENTER);
-            if(i==tab)image.setBackground(shape(a,SECONDARY_CONTAINER,20));
-            item.addView(image,new LinearLayout.LayoutParams(dp(a,64),dp(a,32)));
-            TextView label=text(a,names[i],12,i==tab?TEXT:MUTED);
+            if(i==tab)image.setBackground(shape(a,CONTAINER_HIGH,24));
+            item.addView(image,new LinearLayout.LayoutParams(dp(a,44),dp(a,44)));
+            TextView label=text(a,names[i],12,i==tab?TEXT:MUTED);label.setPadding(0,dp(a,3),0,0);
             if(i==tab)label.setTypeface(medium());
             label.setGravity(Gravity.CENTER);
             item.addView(label,new LinearLayout.LayoutParams(-1,-2));

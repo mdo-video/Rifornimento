@@ -12,7 +12,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Prepara i sorgenti
         run: |
           B=$(find app -name build.sh 2>/dev/null | head -1)
@@ -50,7 +50,7 @@ jobs:
           javac -encoding UTF-8 -d /tmp/rifornimento-tests "$PROJ/src/com/mdovideo/rifornimento/Fuel.java" "$PROJ/src/com/mdovideo/rifornimento/History.java" "$PROJ/tests/LogicTest.java"
           java -cp /tmp/rifornimento-tests com.mdovideo.rifornimento.LogicTest
       - name: Cache archivio serbatoi
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: .tank-cache
           key: tanks-v1.39-04b44018e52dbba3
