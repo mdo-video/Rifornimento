@@ -127,3 +127,6 @@ Importazione indice CarImages opzionale e selezione da sezioni datate, test sint
 
 ### 1.74.5 — prestazioni
 Coda foto locale separata, deduplicazione ricerca e scansioni tecniche fuori dal rendering. Benchmark dispositivo aperto.
+
+### 1.75 — manutenzione
+Registro per veicolo, riepilogo spese annuali, scadenze configurabili per data/km e avvisi in app, backup. Promemoria di sistema opt-in e costo complessivo di possesso restano da completare; prossima tappa 1.76–1.79 consolidamento prima della 1.80.

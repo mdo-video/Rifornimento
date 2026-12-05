@@ -93,6 +93,15 @@ public final class StabilityTest{
   check(Prefs.consumption(quick)>0,"missing consumption can be recovered");
   for(int i=4;i<20;i++)check(Garage.createCatalog(quick,"Auto "+i,"",0,5,"Manuale"),"auto expand up to twenty");
   check(Garage.slotsForAdd(quick)==0&&!Garage.createCatalog(quick,"Overflow","",0,5,"Manuale"),"hard limit auto expansion");
+  String mid=Garage.active(quick);
+  Maintenance.Entry e=new Maintenance.Entry(1,"2025-01-01",20000,8500);
+  check(Maintenance.save(quick,mid,-1,e,null),"maintenance add");
+  check(Maintenance.total(Maintenance.entries(quick,mid),"2025-01-01","2025-12-31")==8500,"maintenance annual total");
+  check(!Maintenance.validLog("0,2025-02-29,100,100")&&!Maintenance.validPlan("2025-01-01,-2"),"maintenance invalid");
+  check(Maintenance.status(new Maintenance.Plan("2027-01-01",30000),java.time.LocalDate.parse("2026-12-15"),29000)==2,"soon");
+  check(Maintenance.status(new Maintenance.Plan("",30000),java.time.LocalDate.parse("2026-12-15"),31000)==3,"due mileage");
+  check(Maintenance.status(new Maintenance.Plan("",30000),java.time.LocalDate.parse("2026-12-15"),-1)==4,"unknown mileage");
+  check(!Maintenance.remove(quick,mid,0,new Maintenance.Entry(0,"2025-01-01",20000,8500))&&Maintenance.remove(quick,mid,0,e),"stale delete rejected");
   System.out.println("Stability tests OK (JVM fakes; no Android instrumentation)");
  }
 }

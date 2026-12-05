@@ -85,3 +85,6 @@ Elenco profili in cima alla gestione con miniature e rimozione per riga; conferm
 
 ## Gerarchia 1.74.8
 Una funzione primaria evidente per contesto, valori principali distinti, secondarie outlined/tonal/text, righe neutre compatte, distruttive esplicite nella conferma. Azioni tecniche in disclosure. Tutte le otto Activity di prodotto coinvolte e componenti Ui comuni; nessun cambio dei motori. Verifica visiva ancora necessaria.
+
+## Manutenzione 1.75
+Schermata dedicata dal Garage; hero spese, azione primaria registrazione, scadenze ordinate per urgenza, storico separato e adattivo. Registro e scadenze per ID, backup validato; nessuna notifica di sistema o intervallo automatico.

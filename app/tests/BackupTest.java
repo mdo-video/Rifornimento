@@ -18,6 +18,8 @@ public final class BackupTest{
   check(VehicleCare.record(source,Garage.active(source),120000,1000)&&VehicleCare.setDue(source,Garage.active(source),"bollo","2027-01-31"),"vehicle care source");
   source.getSharedPreferences("widget_snapshot",0).edit().putString("trip_destination","Milano").putString("profile","private-cache").putLong("lat",123).apply();
   Garage.create(source,"Fiat Panda","2014",0,5,"Manuale");Prefs.setTankCapacity(source,40);Prefs.setFillLevel(source,35);Prefs.addLog(source,55);Prefs.setTripReserve(source,25);VehicleCare.record(source,Garage.active(source),20000,2000);VehicleCare.setDue(source,Garage.active(source),"assicurazione","2027-05-01");
+  check(Maintenance.save(source,Garage.active(source),-1,new Maintenance.Entry(0,"2025-01-01",19000,12000),null),"maintenance source");
+  check(Maintenance.setPlan(source,Garage.active(source),0,new Maintenance.Plan("2027-01-01",30000)),"plan source");
   byte[] bytes=BackupFormat.encode(BackupStore.capture(source));BackupFormat.Snapshot parsed=BackupFormat.decode(bytes);
   check(parsed.cars.size()==2&&parsed.entries()==2&&parsed.slots==3,"roundtrip data");
   check(!parsed.cars.get(0).trip.containsKey("lat")&&!parsed.cars.get(0).trip.containsKey("profile"),"no GPS cache");
@@ -26,7 +28,9 @@ public final class BackupTest{
   BackupStore.restore(target,parsed);
   check(Garage.ids(target).size()==2&&Prefs.fillLevel(target)==35&&Prefs.history(target).get(0).euros==55&&Prefs.tripReserve(target)==25,"restore active car");
   check(VehicleCare.odometer(target,Garage.active(target))==20000&&VehicleCare.due(target,Garage.active(target),"assicurazione").equals("2027-05-01"),"restore active care");
+  check(Maintenance.entries(target,Garage.active(target)).size()==1&&Maintenance.entries(target,Garage.active(target)).get(0).cents==12000&&Maintenance.plan(target,Garage.active(target),0).km==30000,"restore maintenance");
   Garage.select(target,Garage.ids(target).get(0));
+  check(Maintenance.entries(target,Garage.active(target)).isEmpty()&&Maintenance.plan(target,Garage.active(target),0).empty(),"maintenance isolation");
   check(Prefs.fillLevel(target)==70&&Prefs.manualRange(target)==618&&Math.abs(Prefs.aciRate(target)-.354)<.00001&&Prefs.history(target).get(0).euros==20,"restore first car");
   check(VehicleCare.odometer(target,Garage.active(target))==120000&&VehicleCare.due(target,Garage.active(target),"bollo").equals("2027-01-31")&&VehicleCare.due(target,Garage.active(target),"assicurazione").isEmpty(),"restore isolated care");
   Prefs.setFuel(target,2);check(Prefs.factoryFuel(target)==0&&Prefs.consumption(target)==8&&Prefs.tankCapacity(target)==30.5&&Prefs.fillLevel(target)==55&&Prefs.tankReviewed(target),"restore separate fuel profile");Prefs.setFuel(target,0);

@@ -29,6 +29,8 @@ final class BackupFormat {
             return (key.equals("trip_origin")||key.equals("trip_destination")||key.equals("trip_label")||key.equals("trip_km"))&&value instanceof String&&((String)value).length()<=4000;
         }
         if(key.equals("car")||key.equals("carDetails")||key.equals("carSource"))return value instanceof String&&((String)value).length()<=4000;
+        if(key.equals(Maintenance.LOG))return value instanceof String&&Maintenance.validLog((String)value);
+        if(Maintenance.planKey(key))return value instanceof String&&Maintenance.validPlan((String)value);
         if(key.equals(VehicleCare.LOG))return value instanceof String&&VehicleCare.validLog((String)value);
         if(VehicleCare.dueKey(key))return value instanceof String&&VehicleCare.validDate((String)value);
         if(key.equals("elog")||key.equals("history_v1"))return value instanceof String&&((String)value).length()<=MAX_STRING;

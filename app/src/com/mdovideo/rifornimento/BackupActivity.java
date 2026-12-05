@@ -17,7 +17,7 @@ public class BackupActivity extends ThemedActivity {
     private void build(){
         Ui.Page page=Ui.page(this,"Backup e ripristino",true);LinearLayout[] panes=Ui.split(page.content,.5f);col=panes[0];LinearLayout right=panes[1];
         LinearLayout summary=Ui.hero(this);summary.addView(Ui.heading(this,"Salva i tuoi dati",24));
-        summary.addView(Ui.text(this,"Garage, storico, consumi, autonomia, tariffe ACI, preferenze e ultimo viaggio di ogni auto.",14,Ui.MUTED),Ui.wide(this,6));col.addView(summary);
+        summary.addView(Ui.text(this,"Garage, storico, manutenzione, consumi, autonomia, tariffe ACI, preferenze e ultimo viaggio di ogni auto.",14,Ui.MUTED),Ui.wide(this,6));col.addView(summary);
         
         export=Ui.button(this,"Esporta backup",Ui.FILLED);restore=Ui.button(this,"Ripristina da file",Ui.OUTLINED);undo=Ui.button(this,"Ripristina copia precedente",Ui.TEXT_ONLY);
         Ui.icon(export,R.drawable.i_download);Ui.icon(restore,R.drawable.i_import);Ui.icon(undo,R.drawable.i_history);col.addView(export,Ui.wide(this,12));col.addView(restore,Ui.wide(this,8));col.addView(undo,Ui.wide(this,8));undo.setVisibility(BackupStore.hasPrevious(this)?View.VISIBLE:View.GONE);

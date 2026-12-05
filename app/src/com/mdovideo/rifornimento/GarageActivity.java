@@ -182,6 +182,13 @@ public class GarageActivity extends ThemedActivity {
         List<History.Entry> entries=Prefs.history(this);double month=History.month(entries,System.currentTimeMillis(),0);
         row(usage,R.drawable.i_euro,"Spese carburante",Fuel.e2(month)+" € questo mese · Apri storico",()->startActivity(new Intent(this,HistoryActivity.class)));
         right.addView(usage);
+        Ui.section(right,"Manutenzione");
+        LinearLayout care=Ui.card(this);
+        int alerts=Maintenance.alerts(this,id,LocalDate.now());
+        care.addView(Ui.heading(this,alerts>0?alerts+" interventi in scadenza o da eseguire":"Registro e interventi programmati",16));
+        care.addView(Ui.text(this,"Tagliandi, pneumatici, freni e spese",13,Ui.MUTED),Ui.wide(this,4));
+        care.addView(action("Apri manutenzione",R.drawable.i_check,alerts>0?Ui.TONAL:Ui.OUTLINED,()->{Intent i=new Intent(this,MaintenanceActivity.class);i.putExtra("vehicle",id);startActivity(i);}),Ui.wide(this,8));
+        right.addView(care);
         Ui.section(right,"Scadenze");
         LinearLayout due=Ui.card(this);
         int[] dueIcons={R.drawable.i_euro,R.drawable.i_check,R.drawable.i_history};
