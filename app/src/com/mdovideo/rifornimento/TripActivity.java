@@ -40,10 +40,10 @@ public class TripActivity extends Activity {
     private void openMaps(){startActivity(new Intent(this,RoutingMapsActivity.class));}
     @Override protected void onResume(){super.onResume();refreshRoutingLabels();}
     private void pickRouting(){
-        Ui.choiceSheet(this,"Motore percorsi","Motore integrato senza app esterna; importa prima le mappe stradali. Il motore companion resta disponibile per confronto.",new String[]{"BRouter integrato (sperimentale)","BRouter offline (app esterna)","OSRM online","Gestione mappe integrate"},new String[]{"Calcolo nel singolo APK","Mantiene la modalità già testata","Server pubblico beta oppure dedicato","Importa i file .rd5"},null,TripRouting.embedded(this)?0:TripRouting.offline(this)?1:2,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
+        Ui.choiceSheet(this,"Motore percorsi","Motore integrato senza app esterna; scarica prima le mappe stradali. Il motore companion resta disponibile per confronto.",new String[]{"BRouter integrato (sperimentale)","BRouter offline (app esterna)","OSRM online","Gestione mappe integrate"},new String[]{"Calcolo nel singolo APK","Mantiene la modalità già testata","Server pubblico beta oppure dedicato","Scarica o importa i file .rd5"},null,TripRouting.embedded(this)?0:TripRouting.offline(this)?1:2,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
             if(n==3){openMaps();return;}
             config().edit().putBoolean("routing_brouter",n!=2).putBoolean("routing_embedded",n==0).apply();refreshRoutingLabels();results.removeAllViews();
-            status.setText(n==0?"Motore integrato selezionato. Importa le mappe, se mancanti.":n==1?"BRouter esterno selezionato.":"OSRM selezionato.");
+            status.setText(n==0?"Motore integrato selezionato. Scarica le mappe, se mancanti.":n==1?"BRouter esterno selezionato.":"OSRM selezionato.");
             if(n==0&&EmbeddedRouting.maps(TripActivity.this).length==0)openMaps();
         }});
     }

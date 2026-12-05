@@ -59,7 +59,7 @@ final class TripRouting {
         try{
             c.setConnectTimeout(12000);c.setReadTimeout(18000);c.setInstanceFollowRedirects(false);c.setUseCaches(false);
             c.setRequestProperty("Accept","application/json");
-            c.setRequestProperty("User-Agent","Rifornimento/1.64 (+https://github.com/mdo-video/Rifornimento)");
+            c.setRequestProperty("User-Agent","Rifornimento/1.65 (+https://github.com/mdo-video/Rifornimento)");
             int code=c.getResponseCode();
             if(code==429||code==403){backoff();throw new IOException("Limite richieste del servizio raggiunto. Riprova più tardi.");}
             if(code!=200&&code!=400)throw new IOException("Servizio percorso non disponibile (HTTP "+code+").");
@@ -148,7 +148,7 @@ final class TripRouting {
         List<TripLogic.Route> legs=new ArrayList<TripLogic.Route>();
         for(int i=0;i<points.length-1;i++){
             if(Thread.currentThread().isInterrupted())throw new InterruptedException();
-            String key=(embedded?"embedded-"+EmbeddedRouting.VERSION+"-car-fast-v1|":"brouter-car-fast-v1|")+coordinate(points[i])+";"+coordinate(points[i+1]);
+            String key=(embedded?"embedded-"+EmbeddedRouting.VERSION+"-car-fast-v1-"+RoutingMapStore.revision(context)+"|":"brouter-car-fast-v1|")+coordinate(points[i])+";"+coordinate(points[i+1]);
             JSONObject root=readCache(key);TripLogic.Route leg=null;
             if(root!=null)try{leg=parseRoute(root,2);}catch(Exception e){try{cacheFile(key).delete();}catch(Exception ignored){}}
             if(leg==null){root=embedded?EmbeddedRouting.leg(context,points[i],points[i+1]):BRouterRouting.leg(context,points[i],points[i+1]);leg=parseRoute(root,2);saveCache(key,root);}

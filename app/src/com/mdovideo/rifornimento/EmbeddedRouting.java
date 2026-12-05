@@ -31,7 +31,7 @@ final class EmbeddedRouting {
         synchronized(LOCK){
             if(Thread.currentThread().isInterrupted())throw new InterruptedException();
             File dir=segments(c);
-            for(TripLogic.Point p:new TripLogic.Point[]{a,b})if(!new File(dir,tile(p)).isFile())throw new IOException("BRouter: manca la mappa "+tile(p)+". Importala in Gestione mappe.");
+            for(TripLogic.Point p:new TripLogic.Point[]{a,b})if(!new File(dir,tile(p)).isFile())throw new IOException("BRouter: manca la mappa "+tile(p)+". Scaricala in Gestione mappe.");
             File profile=new File(profiles(c),PROFILE+".brf");
             RoutingContext rc=new RoutingContext();rc.localFunction=profile.getAbsolutePath();
             rc.memoryclass=(int)Math.max(24,Math.min(96,Runtime.getRuntime().maxMemory()/1024/1024/3));
