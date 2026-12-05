@@ -1,5 +1,6 @@
-# Rifornimento 1.73.1 — ricerca immagini e selezione auto
+# Rifornimento 1.73.2 — aggiornamento del garage esistente
 
-- Elenco Garage unico: fino a cinque auto subito visibili; oltre cinque, espansione nella stessa schermata senza finestra duplicata. Foto e selezione condivise.
-- Foto: ricerca dalla voce del modello su Wikipedia italiana/inglese con controllo del file e licenza su Commons, ricerca Commons come alternativa, tre caricamenti paralleli con sincronizzazione cache, vecchie foto in cache preservate. Miniature arrotondate; nuova opzione Riprova ricerca online.
-- Immagini indicative del modello, non garanzia della variante/colore esatti. Nessuna garanzia di copertura o disponibilità online. Nessuna modifica ai dati tecnici; importazione VCA/EEA ancora da implementare.
+- Tutti i profili già salvati: ricerca foto con nuova cache, mantenendo le immagini precedenti come fallback e le foto personali. Tentativo automatico al primo accesso al Garage.
+- Aggiorna tutte le auto: scarica gli archivi disponibili, completa capacità e consumi mancanti nei profili esistenti senza cambiare auto attiva o sovrascrivere valori, rinnova foto online. ACI continua a usare l'archivio aggiornato senza sovrascrivere tariffe confermate.
+- Distingue consumo dichiarato/da catalogo da quello inserito dall'utente. I consumi dichiarati non sono consumi misurati; per i calcoli preferire dati reali o stime prudenti.
+- Copertura dati e immagini ancora parziale; nessun valore reale inventato. Importazione VCA/EEA ancora da completare.

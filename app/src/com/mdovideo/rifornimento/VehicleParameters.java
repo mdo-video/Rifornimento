@@ -60,6 +60,58 @@ final class VehicleParameters{
             },"vehicle-profile-recovery").start();
         });
     }
+    static String consumptionLabel(String source){
+        String s=source==null?"":source.toLowerCase(java.util.Locale.ROOT);
+        if(s.contains("stima"))return "Consumo indicativo · da verificare";
+        if(s.contains("manuale"))return "Consumo inserito dall'utente";
+        if(s.contains("catalogo")||s.contains("wltp")||s.contains("dichiarato"))return "Consumo dichiarato / da catalogo · non misurato";
+        return "Consumo non verificato";
+    }
+    private static int fillSavedProfile(Context c,String id){
+        SharedPreferences p=Garage.profile(c,id);
+        String model=p.getString("car",""),details=p.getString("carDetails","");
+        if(model.isEmpty())return 0;
+        int selected=Math.max(0,Math.min(3,p.getInt("fuel",0)));
+        int factory=Prefs.declaredFuel(model,p.getInt("factory_fuel_v1",selected)),added=0;
+        int[] fuels=factory>=2?new int[]{0,factory}:new int[]{factory};
+        for(int fuel:fuels){
+            String key=Prefs.parameterKey(model,details,fuel);
+            double tank=p.getFloat(key,0),cons=p.getFloat("cons:"+key,!p.getBoolean("cons_profiles_v1",false)&&selected==fuel?p.getFloat("cons",0):0);
+            double cap=tank>0?0:TankCatalog.lookup(c,model,details,fuel);
+            double value=cons>0?0:officialConsumption(model,details,fuel);
+            String source=value>0?consumptionSource(model,details):"Catalogo locale · variante e carburante corrispondenti";
+            if(cons<=0&&value<=0)try{value=VehicleCatalog.exactConsumption(c.getAssets().open("vehicles.tsv"),model,details,fuel);}catch(Exception ignored){}
+            synchronized(Garage.class){
+                if(!Garage.ids(c).contains(id)||!model.equals(p.getString("car",""))||!details.equals(p.getString("carDetails","")))return added;
+                SharedPreferences.Editor e=p.edit();boolean dirty=false;
+                if(cap>0&&p.getFloat(key,0)<=0){e.putFloat(key,(float)cap);added++;dirty=true;}
+                int current=p.getInt("fuel",0);
+                double existing=p.getFloat("cons:"+key,!p.getBoolean("cons_profiles_v1",false)&&current==fuel?p.getFloat("cons",0):0);
+                if(value>0&&existing<=0){
+                    e.putFloat("cons:"+key,(float)value).putString("cons_source:"+key,source).putBoolean("cons_checked:"+key,true);
+                    if(current==fuel)e.putFloat("cons",(float)value).putString("carSource",source).putBoolean("cons_profiles_v1",true);
+                    added++;dirty=true;
+                }
+                if(dirty)e.apply();
+            }
+        }
+        return added;
+    }
+    static void refreshGarage(final Activity a,final Runnable done){
+        CatalogSync.refresh(a,()->{
+            final Context c=a.getApplicationContext();
+            new Thread(()->{
+                int added=0;for(String id:Garage.ids(c))added+=fillSavedProfile(c,id);
+                final int count=added;
+                a.runOnUiThread(()->{if(a.isFinishing()||a.isDestroyed())return;
+                    FuelWidgets.redraw(a);
+                    android.widget.Toast.makeText(a,"Parametri mancanti recuperati: "+count+". Dati già salvati conservati; controllo foto in corso.",android.widget.Toast.LENGTH_LONG).show();
+                    done.run();
+                    CarPhoto.refreshGarage(a,true,done);
+                });
+            },"garage-profile-refresh").start();
+        });
+    }
     static boolean consumptionConflict(Context c){
         double official=officialConsumption(Prefs.carModel(c),Prefs.carDetails(c),Prefs.fuel(c));
         return !Prefs.consumptionChecked(c)&&official>0&&Prefs.consumption(c)>0&&Math.abs(official-Prefs.consumption(c))>.5;
@@ -81,7 +133,7 @@ final class VehicleParameters{
     private static void editConsumption(final Activity a,final Runnable done){
         final String id=Garage.active(a),model=Prefs.carModel(a),details=Prefs.carDetails(a);final int fuel=Prefs.fuel(a);
         double value=Prefs.consumption(a);
-        Ui.askNumber(a,"Consumo "+Fuel.NAMES[fuel],"Inserisci o conferma il consumo relativo a questa alimentazione, non quello dell'altro serbatoio.",unit(fuel)+"/100 km",value>0?Fuel.n1(value):"",50,n->{
+        Ui.askNumber(a,"Consumo "+Fuel.NAMES[fuel],consumptionLabel(Prefs.carSource(a))+". I valori omologati possono essere molto inferiori a quelli reali. Per autonomia e costi inserisci un consumo misurato o una stima prudenziale.",unit(fuel)+"/100 km",value>0?Fuel.n1(value):"",50,n->{
             if(same(a,id,model,details,fuel)&&n>0&&n<=50){Prefs.setConsumption(a,n);FuelWidgets.redraw(a);done.run();}
         });
     }

@@ -255,6 +255,9 @@ public class SettingsActivity extends ThemedActivity {
             Ui.rule(profile,0);
             managementRow(profile,R.drawable.i_refresh,"Aggiorna dati online","Scarica gli archivi disponibili e verifica i parametri",0,()->VehicleParameters.refreshProfile(this,()->build()));
             root.addView(profile);
+            LinearLayout all=Ui.card(this);
+            managementRow(all,R.drawable.i_refresh,"Aggiorna tutte le auto","Verifica dati mancanti e rinnova le foto online",0,()->VehicleParameters.refreshGarage(this,()->build()));
+            root.addView(all,Ui.wide(this,8));
         }
         Ui.section(root,"Gestione automobili");
         LinearLayout actions=Ui.card(this);

@@ -49,17 +49,43 @@ final class CarPhoto {
   final String token=id+"|"+car+"|"+details+"|"+color;
   view.setTag(token);view.setContentDescription("Immagine indicativa di "+Ui.shortVehicle(car));
   view.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-  final File own=personal(a,id,car,details);
-  final String key=key("v5 "+color+" "+car+" "+details);
-  final File image=new File(a.getCacheDir(),key+".jpg"),credit=new File(a.getCacheDir(),key+".txt");
-  pool.execute(new Runnable(){public void run(){
-   try {
-    if(own.isFile()){
-     Bitmap ownBitmap=BitmapFactory.decodeFile(own.getPath());if(ownBitmap!=null){display(a,view,token,ownBitmap,new String[]{"Foto personale · salvata sul dispositivo"});return;}
+  pool.execute(()->{
+   try{
+    File[] pair=resolve(a.getApplicationContext(),id,car,details,color,false);
+    if(pair==null)return;
+    Bitmap bmp=BitmapFactory.decodeFile(pair[0].getPath());if(bmp==null)return;
+    String[] lines=pair.length==1?new String[]{"Foto personale · salvata sul dispositivo"}:new String(read(new FileInputStream(pair[1]),20000),"UTF-8").split("\n",3);
+    display(a,view,token,bmp,lines);
+   }catch(Exception e){android.util.Log.w("Rifornimento","Foto veicolo non disponibile",e);}
+  });
+ }
+ private static File[] resolve(android.content.Context ctx,String id,String car,String details,int color,boolean force){
+  File own=personal(ctx,id,car,details);if(own.isFile())return new File[]{own};
+  String key=key("v6 "+color+" "+car+" "+details),previous=key("v5 "+color+" "+car+" "+details);
+  File image=new File(ctx.getCacheDir(),key+".jpg"),credit=new File(ctx.getCacheDir(),key+".txt");
+  File oldImage=new File(ctx.getCacheDir(),previous+".jpg"),oldCredit=new File(ctx.getCacheDir(),previous+".txt");
+  synchronized(locks[(key.hashCode()&0x7fffffff)%locks.length]){
+   if(force||!image.isFile()||!credit.isFile()){
+    Long miss=misses.get(key);
+    if(force||miss==null||System.currentTimeMillis()-miss>=300000){
+     File fresh=null,attribution=null;
+     try{
+      fresh=File.createTempFile("photo-refresh-",".jpg",ctx.getCacheDir());
+      attribution=File.createTempFile("photo-refresh-",".txt",ctx.getCacheDir());
+      if(search(car,details,color,fresh,attribution)){
+       if(!fresh.renameTo(image)||!attribution.renameTo(credit))throw new IOException("Cache non aggiornata");
+       misses.remove(key);
+      }else misses.put(key,System.currentTimeMillis());
+     }catch(Exception e){misses.put(key,System.currentTimeMillis());}
+     finally{if(fresh!=null)fresh.delete();if(attribution!=null)attribution.delete();}
     }
-    synchronized(locks[(key.hashCode()&0x7fffffff)%locks.length]){
-    if(!image.exists() || !credit.exists()){
-     Long miss=misses.get(key); if(miss!=null && System.currentTimeMillis()-miss<300000) return;
+   }
+   if(image.isFile()&&credit.isFile())return new File[]{image,credit};
+   if(oldImage.isFile()&&oldCredit.isFile())return new File[]{oldImage,oldCredit};
+   return null;
+  }
+ }
+ private static boolean search(String car,String details,int color,File image,File credit)throws Exception{
      String year=""; java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:19|20)[0-9]{2}").matcher(details); if(m.find())year=m.group();
      String model=Ui.shortVehicle(car).replaceFirst("(?i)\\s+\\d[.,]\\d+\\s*(?:L\\b|\\s|$).*","").trim();
      if(model.isEmpty())model=car;
@@ -101,14 +127,29 @@ final class CarPhoto {
       }catch(Exception ignored){}
      }
      if(!saved&&generation.isEmpty()&&color>0)saved=articlePhoto(model,image,credit);
-     if(!saved)throw new IOException("No suitable vehicle photo");
+     return saved;
+ }
+ private static boolean refreshing;
+ static void refreshGarage(final Activity a,boolean force,Runnable done){
+  synchronized(CarPhoto.class){if(refreshing){if(force)Toast.makeText(a,"Aggiornamento foto già in corso",Toast.LENGTH_SHORT).show();return;}refreshing=true;}
+  final android.content.Context ctx=a.getApplicationContext();
+  final java.util.List<String> ids=Garage.ids(ctx);
+  final java.util.concurrent.atomic.AtomicInteger remaining=new java.util.concurrent.atomic.AtomicInteger(ids.size()),available=new java.util.concurrent.atomic.AtomicInteger();
+  for(String id:ids)pool.execute(()->{
+   try{
+    android.content.SharedPreferences profile=Garage.profile(ctx,id);
+    String car=profile.getString("car",""),details=profile.getString("carDetails","");
+    if(!car.isEmpty()&&resolve(ctx,id,car,details,Math.max(0,Math.min(10,profile.getInt("color:"+car,0))),force)!=null)available.incrementAndGet();
+   }finally{
+    if(remaining.decrementAndGet()==0){
+     synchronized(CarPhoto.class){refreshing=false;}
+     a.runOnUiThread(()->{if(a.isFinishing()||a.isDestroyed())return;
+      if(force)Toast.makeText(a,available.get()+" / "+ids.size()+" auto con foto disponibile (anche in cache)",Toast.LENGTH_LONG).show();
+      done.run();
+     });
     }
-    }
-    final Bitmap bmp=BitmapFactory.decodeFile(image.getPath());if(bmp==null)throw new IOException();
-    final String[] lines=new String(read(new FileInputStream(credit),20000),"UTF-8").split("\n",3);
-    display(a,view,token,bmp,lines);
-   }catch(Exception e){misses.put(key,System.currentTimeMillis());}
-  }});
+   }
+  });
  }
  private static JSONObject pages(String url)throws Exception{
   return new JSONObject(new String(get(url,4000000),"UTF-8")).getJSONObject("query").getJSONObject("pages");

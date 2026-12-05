@@ -12,7 +12,14 @@ import java.util.*;
 
 public class GarageActivity extends ThemedActivity {
     @Override protected void onCreate(Bundle b){super.onCreate(b);}
-    @Override protected void onResume(){super.onResume();build();}
+    @Override protected void onResume(){
+        super.onResume();build();
+        android.content.SharedPreferences migration=getSharedPreferences("profile_refresh",0);
+        if(!migration.getBoolean("photo_v6_attempted",false)){
+            migration.edit().putBoolean("photo_v6_attempted",true).apply();
+            CarPhoto.refreshGarage(this,false,()->build());
+        }
+    }
     private void manage(){
         Intent i=new Intent(this,SettingsActivity.class);i.putExtra(SettingsActivity.EXTRA_VEHICLE,true);startActivity(i);
     }
@@ -74,6 +81,7 @@ public class GarageActivity extends ThemedActivity {
             item.setOnClickListener(v->switchVehicle(id));card.addView(item,Ui.wide(this,6));
         }
         if(ids.size()>5)card.addView(action(showAllVehicles?"Mostra meno":"Mostra tutte ("+ids.size()+")",R.drawable.i_car,Ui.TEXT_ONLY,()->{showAllVehicles=!showAllVehicles;build();}),Ui.wide(this,4));
+        card.addView(action("Aggiorna tutte le auto",R.drawable.i_refresh,Ui.TEXT_ONLY,()->VehicleParameters.refreshGarage(this,()->build())),Ui.wide(this,6));
         parent.addView(card);
     }
     private void build(){build(true);}
@@ -134,6 +142,7 @@ public class GarageActivity extends ThemedActivity {
                 progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             }
             tank.addView(Ui.text(this,(cap>0?"Capacità "+Fuel.n1(cap)+unit:"Capacità da verificare")+" · "+(cons>0?Fuel.n1(cons)+unit+"/100 km":"Consumo da configurare"),12,Ui.MUTED),Ui.wide(this,7));
+            if(cons>0)tank.addView(Ui.text(this,VehicleParameters.consumptionLabel(Prefs.consumptionSourceFor(this,fuel)),12,Ui.MUTED),Ui.wide(this,4));
             if(VehicleParameters.tankConflictFor(this,fuel)||VehicleParameters.consumptionConflictFor(this,fuel))tank.addView(Ui.text(this,"Dati da verificare",13,Ui.WARNING),Ui.wide(this,4));
             tank.setFocusable(true);tank.setContentDescription(Fuel.NAMES[fuel]+", "+(level<0?"livello non registrato":level+" percento")+", "+(range<0?"autonomia non disponibile":range+" km stimati")+", aggiorna livello");
             tank.setOnClickListener(v->VehicleParameters.pickLevel(this,fuel,()->build()));

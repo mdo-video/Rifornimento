@@ -46,3 +46,6 @@ CarPhoto.bind lega il caricamento al profilo e alla vista, non all'auto attiva. 
 
 ## Garage 1.73.1
 Un solo elenco, fino a cinque auto visibili, espandibile in linea per garage più grandi. Fonte foto: pagina modello Wikipedia con corrispondenza titolo e file libero Commons verificato, fallback ricerca Commons, foto indicative. Cache esistente preservata, parallelismo limitato.
+
+## Aggiornamento garage 1.73.2
+Migrazione foto v6 per i profili esistenti; fallback v5. Aggiornamento cumulativo per ID, solo parametri assenti, non cambiare auto attiva. Etichetta del consumo dichiarato distinta da inserimento utente; stima omologata non equivale al dato misurato.
