@@ -62,6 +62,7 @@ final class VehicleParameters{
     }
     static String consumptionLabel(String source){
         String s=source==null?"":source.toLowerCase(java.util.Locale.ROOT);
+        if(s.contains("misurato pieno-pieno"))return "Consumo misurato pieno-pieno · registro utente";
         if(s.contains("stima"))return "Consumo indicativo · da verificare";
         if(s.contains("manuale"))return "Consumo inserito dall'utente";
         if(s.contains("catalogo")||s.contains("wltp")||s.contains("dichiarato"))return "Consumo dichiarato / da catalogo · non misurato";

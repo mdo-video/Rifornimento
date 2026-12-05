@@ -64,3 +64,6 @@ PhotoEra separa regole per carrozzeria e restyling dal colore. Per le serie rico
 
 ## Anteprima colore 1.73.7
 Solo per fonte verificata MY21, dopo ricerca di foto reali nere: trasformazione del blu entro maschera specifica; attribuzione Andrea Ciolli CC BY-SA 4.0 e indicazione modifica. Non applicare una trasformazione generica a immagini arbitrarie. Cache v10 per MY21 nero; se fallisce non ripristinare foto della serie errata.
+
+## Consumo reale 1.74
+Storico monocarburante: card pieno-pieno con media ponderata e costo carburante/km; evidenza campione e conferma esplicita prima di applicare. Nessuna attribuzione arbitraria dei km bifuel. Esportazione CSV per profilo tramite SAF, con valori mancanti vuoti e protezione formule.

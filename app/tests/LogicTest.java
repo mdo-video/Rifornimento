@@ -62,6 +62,22 @@ public class LogicTest {
         List<Fuel.Option> gasOptions=Fuel.bifuelOptions(gasData,3,Fuel.AUTO,5,5,0,100,7.5,1.8);
         check(gasOptions.size()==1&&Math.abs(gasOptions.get(0).total-(10+2.6*.075*1.8+2.6*.05*2))<1e-8,"empty gas outbound petrol, return gas");
         check(Fuel.bifuelOptions(gasData,3,Fuel.AUTO,5,5,0,0,7.5,1.8).isEmpty(),"no reachable station");
+        java.util.List<History.Entry> receipts=java.util.Arrays.asList(
+            new History.Entry(1000,60,0,35,10000,true,""),
+            new History.Entry(2000,20,0,10,10200,false,"=SUM(1)"),
+            new History.Entry(3000,40,0,20,10500,true,""),
+            new History.Entry(4000,45,0,25,10900,true,""));
+        History.Consumption measured=History.measured(receipts,0);
+        check(measured.intervals==2&&measured.km==900&&Math.abs(measured.average()-55.0/9)<1e-9,"weighted full to full");
+        check(Math.abs(measured.costPerKm()-85.0/900)<1e-9,"fuel cost excludes starting full");
+        java.util.List<History.Entry> gap=new java.util.ArrayList<History.Entry>(receipts.subList(0,3));
+        gap.set(1,new History.Entry(2000,20,0,Double.NaN,10200,false,""));
+        check(History.measured(gap,0).intervals==0,"missing quantity breaks chain");
+        gap.set(1,new History.Entry(2000,20,2,10,10200,false,""));
+        check(History.measured(gap,0).intervals==0,"different fuel breaks chain");
+        check(History.measured(receipts,1).intervals==0,"different fuel excluded");
+        String csv=History.csv(receipts,"Panda");
+        check(csv.contains("\"'=SUM(1)\"")&&csv.contains("20,00;10,000;L;2,000"),"CSV locale and formula protection");
         System.out.println("OK history, fuel, cache, tank quantities and live price dates");
     }
 }

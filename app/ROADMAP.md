@@ -112,3 +112,6 @@ Correzione attributo/flag navigazione chiara non presenti nel compile SDK 23; ba
 
 ### 1.71.4 — componenti azione coerenti
 Correzione comune dei pulsanti con icone; gruppi adattivi Home e finestre distributori, stile base condiviso, ripple adattivo, spaziatura righe. Test geometria in CI. Nessuna modifica ai dati o al motore; verifica visiva completa ancora necessaria. Prossima milestone funzionale 1.72.
+
+### 1.74 — consumi reali e prima esportazione professionale
+Calcolo pieno-pieno ponderato per distanza su monocarburante, separazione intervalli incompleti, costo carburante/km, applicazione ai calcoli solo con conferma; registro CSV per veicolo tramite selettore file. Le versioni 1.72–1.73 hanno invece completato numerosi interventi UX, tablet, foto e dati tecnici; i consumi reali erano rimasti aperti. Bifuel: attribuzione km per alimentazione non implementata, consumo manuale. Prossimi: manutenzione e scadenze (1.75), consolidamento/cataloghi (1.76–1.79), registro trasferte e note spese ACI (1.80). I gate commerciali e la verifica dispositivo restano aperti.

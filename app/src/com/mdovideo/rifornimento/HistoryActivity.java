@@ -15,6 +15,8 @@ import java.util.Date;
 public class HistoryActivity extends ThemedActivity {
     private int shown=15;
     private boolean statisticsExpanded;
+    private static final int EXPORT_HISTORY=701;
+    private String pendingCsv;
     @Override protected void onCreate(Bundle state){super.onCreate(state);}
     @Override protected void onResume(){super.onResume();build();}
 
@@ -32,6 +34,56 @@ public class HistoryActivity extends ThemedActivity {
         String message=(e.fuel>=0?Fuel.NAMES[e.fuel]:"Carburante non registrato")+"\nImporto: "+Fuel.e2(e.euros)+" €\nQuantità: "+(History.validQuantity(e.quantity)?Fuel.n1(e.quantity)+" "+unit:"Non registrata")+"\nPrezzo unitario: "+(History.validQuantity(e.quantity)?Fuel.p3(e.unitPrice())+" €/"+unit:"Non registrato")+"\nChilometraggio: "+(e.odometer>=0?e.odometer+" km":"Non registrato")+"\nDistributore: "+(e.station.isEmpty()?"Non registrato":e.station)+(e.full?"\nPieno confermato":"");
         new android.app.AlertDialog.Builder(this).setTitle("Dettagli rifornimento").setMessage(message).setPositiveButton("Modifica",(d,n)->RefuelEditor.show(this,e,x->{boolean ok=Prefs.changeHistory(this,car,index,e,x);if(ok)build();return ok;})).setNeutralButton("Elimina",(d,n)->new android.app.AlertDialog.Builder(this).setTitle("Eliminare il rifornimento?").setMessage("La spesa e le statistiche saranno aggiornate. Il livello attuale del serbatoio non cambia.").setNegativeButton("Annulla",null).setPositiveButton("Elimina",(dd,nn)->{if(Prefs.changeHistory(this,car,index,e,null))build();}).show()).setNegativeButton("Chiudi",null).show();
     }
+    private void exportHistory(List<History.Entry> entries){
+        pendingCsv=History.csv(entries,Prefs.carModel(this)+" · "+Prefs.carDetails(this));
+        android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);intent.setType("text/csv");
+        intent.putExtra(android.content.Intent.EXTRA_TITLE,"Rifornimenti-"+new SimpleDateFormat("yyyy-MM-dd",Locale.ITALY).format(new Date())+".csv");
+        try{startActivityForResult(intent,EXPORT_HISTORY);}catch(Exception ex){pendingCsv=null;android.widget.Toast.makeText(this,"Selettore file non disponibile",android.widget.Toast.LENGTH_LONG).show();}
+    }
+    @Override protected void onActivityResult(int request,int result,android.content.Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=EXPORT_HISTORY)return;
+        final String csv=pendingCsv;pendingCsv=null;
+        if(result!=RESULT_OK||data==null||data.getData()==null)return;
+        if(csv==null){android.widget.Toast.makeText(this,"Riapri lo Storico e ripeti l'esportazione",android.widget.Toast.LENGTH_LONG).show();return;}
+        final android.net.Uri uri=data.getData();
+        new Thread(()->{
+            boolean ok=false;
+            try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out!=null){out.write(csv.getBytes(java.nio.charset.StandardCharsets.UTF_8));out.flush();ok=true;}}
+            catch(Exception ignored){}
+            final boolean saved=ok;runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())android.widget.Toast.makeText(this,saved?"Registro CSV esportato":"Esportazione non riuscita",android.widget.Toast.LENGTH_LONG).show();});
+        },"history-csv").start();
+    }
+    private void consumptionCard(LinearLayout parent,List<History.Entry> entries){
+        Ui.section(parent,"Consumo reale");
+        LinearLayout card=Ui.card(this);
+        if(Prefs.supportedFuels(this).length!=1){
+            card.addView(Ui.text(this,"Per le auto bifuel i chilometri non sono ancora attribuiti ai singoli carburanti. Il consumo per serbatoio resta manuale.",13,Ui.MUTED));
+            parent.addView(card,Ui.wide(this,8));return;
+        }
+        final int fuel=Prefs.fuel(this);
+        History.Consumption measured=History.measured(entries,fuel);
+        if(measured.intervals==0){
+            card.addView(Ui.heading(this,"Dati insufficienti",18));
+            card.addView(Ui.text(this,"Registra due pieni con data e contachilometri, almeno 100 km tra loro, e quantità di tutti i rifornimenti intermedi.",13,Ui.MUTED),Ui.wide(this,6));
+        }else{
+            card.addView(Ui.value(this,Fuel.n1(measured.average())+" "+(fuel==3?"kg":"L")+"/100 km",true));
+            // Mono-fuel only: liters, except dedicated methane profiles.
+            card.addView(Ui.text(this,measured.intervals+" intervalli completi · "+measured.km+" km",13,Ui.MUTED),Ui.wide(this,4));
+            card.addView(Ui.text(this,"Costo carburante: "+String.format(Locale.ITALY,"%.3f",measured.costPerKm())+" €/km",14,Ui.TEXT),Ui.wide(this,4));
+            card.addView(Ui.text(this,"Valido solo se tutti i rifornimenti appartengono alla stessa auto e sono stati registrati.",12,Ui.MUTED),Ui.wide(this,6));
+            final String id=Garage.active(this),model=Prefs.carModel(this),details=Prefs.carDetails(this);
+            android.widget.Button apply=Ui.button(this,"Usa consumo nei calcoli",Ui.OUTLINED);Ui.icon(apply,R.drawable.i_check);
+            apply.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Usare il consumo misurato?").setMessage("Valore attuale: "+Fuel.n1(Prefs.consumption(this))+" · nuovo: "+Fuel.n1(measured.average())+" per 100 km. Conferma che non mancano rifornimenti e che il contachilometri si riferisce allo stesso veicolo. L'autonomia manuale, se impostata, resta invariata.").setNegativeButton("Annulla",null).setPositiveButton("Applica",(d,n)->{
+                if(!VehicleParameters.same(this,id,model,details,fuel)||Prefs.supportedFuels(this).length!=1)return;
+                History.Consumption current=History.measured(Prefs.history(this),fuel);
+                if(current.intervals!=measured.intervals||current.km!=measured.km||Math.abs(current.quantity-measured.quantity)>1e-8){android.widget.Toast.makeText(this,"Registro modificato: ricontrolla la stima",android.widget.Toast.LENGTH_LONG).show();build();return;}
+                Prefs.setOfficialConsumption(this,current.average(),"Misurato pieno-pieno · "+current.km+" km");FuelWidgets.redraw(this);build();
+            }).show());card.addView(apply,Ui.wide(this,8));
+        }
+        parent.addView(card,Ui.wide(this,8));
+    }
     private void build(){
         Ui.Page page=Ui.page(this,"Storico",false);
         LinearLayout[] panes=Ui.split(page.content,.43f);
@@ -43,6 +95,8 @@ public class HistoryActivity extends ThemedActivity {
         int known=0;for(History.Entry e:entries)if(e.time>0)known++;
         LinearLayout metrics=Ui.hero(this);metrics.addView(Ui.text(this,"Spesa questo mese",14,Ui.MUTED));metrics.addView(Ui.value(this,Fuel.e2(month)+" €",true),Ui.wide(this,6));metrics.addView(Ui.text(this,known==0?"Nessuna data disponibile":"Importi con data",13,Ui.MUTED));Ui.rule(metrics,14);
         metrics.addView(Ui.heading(this,Fuel.e2(History.sum(entries))+" €",20),Ui.wide(this,10));metrics.addView(Ui.text(this,"Totale registrato · "+entries.size()+" rifornimenti",13,Ui.MUTED));c.addView(metrics,Ui.wide(this,12));
+        consumptionCard(c,entries);
+        if(!entries.isEmpty()){android.widget.Button export=Ui.button(this,"Esporta registro CSV",Ui.OUTLINED);Ui.icon(export,R.drawable.i_download);export.setOnClickListener(v->exportHistory(entries));c.addView(export,Ui.wide(this,8));}
         final LinearLayout stats=Ui.column(this);stats.setVisibility(statisticsExpanded?View.VISIBLE:View.GONE);
         final android.widget.Button details=Ui.button(this,statisticsExpanded?"Nascondi statistiche":"Mostra statistiche",Ui.TEXT_ONLY);c.addView(details,Ui.wide(this,6));c.addView(stats);
         details.setOnClickListener(new View.OnClickListener(){public void onClick(View v){statisticsExpanded=!statisticsExpanded;stats.setVisibility(statisticsExpanded?View.VISIBLE:View.GONE);details.setText(statisticsExpanded?"Nascondi statistiche":"Mostra statistiche");}});

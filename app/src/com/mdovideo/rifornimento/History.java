@@ -47,6 +47,70 @@ final class History {
         }
         return b.toString();
     }
+    /** Full-to-full estimate for one fuel only. A partial fill counts toward
+     * the following full. Missing, unordered or incompatible records break
+     * the chain; the starting full's quantity is never counted. */
+    static final class Consumption {
+        final int intervals,km;final double quantity,cost;
+        Consumption(int n,int km,double q,double cost){this.intervals=n;this.km=km;quantity=q;this.cost=cost;}
+        double average(){return km>0?100*quantity/km:Double.NaN;}
+        double costPerKm(){return km>0?cost/km:Double.NaN;}
+    }
+    static Consumption measured(List<Entry> records,int fuel){
+        if(fuel<0||fuel>3)return new Consumption(0,0,0,0);
+        List<Entry> ordered=new ArrayList<Entry>(records);
+        ordered.sort((x,y)->Long.compare(x.time,y.time));
+        Entry start=null,previous=null;double q=0,cost=0,totalQ=0,totalCost=0;int n=0,totalKm=0;
+        for(Entry e:ordered){
+            if(!validEntry(e)||e.time<=0||e.fuel!=fuel){
+                start=null;previous=null;q=cost=0;continue;
+            }
+            if(previous!=null&&(e.time<=previous.time||(e.odometer>=0&&previous.odometer>=0&&e.odometer<previous.odometer))){
+                start=null;q=cost=0;
+            }
+            if(start!=null&&e.odometer>=0&&e.odometer<start.odometer){start=null;q=cost=0;}
+            if(start!=null){
+                if(!validQuantity(e.quantity)){start=null;q=cost=0;}
+                else{
+                    q+=e.quantity;cost+=e.euros;
+                    if(e.full){
+                        int distance=e.odometer<0?-1:e.odometer-start.odometer;
+                        double avg=distance>0?100*q/distance:0;
+                        if(distance>=100&&distance<=3000&&avg>=.5&&avg<=50){
+                            n++;totalKm+=distance;totalQ+=q;totalCost+=cost;
+                        }
+                        start=null;q=cost=0;
+                    }
+                }
+            }
+            if(e.full&&e.odometer>=0){start=e;q=cost=0;}
+            previous=e;
+        }
+        return new Consumption(n,totalKm,totalQ,totalCost);
+    }
+    private static String decimal(double v,int places){return String.format(java.util.Locale.ITALY,"%."+places+"f",v);}
+    private static String cell(String s){
+        if(s==null)s="";
+        // Prevent spreadsheet formula interpretation of user-entered text.
+        String trimmed=s.trim();
+        if(!trimmed.isEmpty()&&"=+-@".indexOf(trimmed.charAt(0))>=0)s="'"+s;
+        return "\""+s.replace("\"","\"\"")+"\"";
+    }
+    static String csv(List<Entry> entries,String vehicle){
+        StringBuilder out=new StringBuilder("\uFEFFData;Veicolo;Carburante;Importo EUR;Quantita;Unita;Prezzo unitario EUR;Contachilometri km;Pieno;Distributore\r\n");
+        java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",java.util.Locale.ITALY);
+        for(Entry e:entries){
+            if(!validEntry(e))continue;
+            boolean quantity=validQuantity(e.quantity)&&e.fuel>=0;
+            out.append(cell(e.time>0?fmt.format(new java.util.Date(e.time)):"")).append(';')
+               .append(cell(vehicle)).append(';').append(cell(e.fuel>=0?Fuel.NAMES[e.fuel]:"")).append(';')
+               .append(decimal(e.euros,2)).append(';').append(quantity?decimal(e.quantity,3):"").append(';')
+               .append(quantity?(e.fuel==3?"kg":"L"):"").append(';').append(quantity?decimal(e.unitPrice(),3):"").append(';')
+               .append(e.odometer>=0?Integer.toString(e.odometer):"").append(';').append(e.full?"Si":"No").append(';')
+               .append(cell(e.station)).append("\r\n");
+        }
+        return out.toString();
+    }
     static double sum(List<Entry> list){double total=0;for(Entry e:list)total+=e.euros;return total;}
     static double month(List<Entry> list,long now,int offset){
         Calendar from=Calendar.getInstance();from.setTimeInMillis(now);
