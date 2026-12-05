@@ -1,5 +1,5 @@
-# Rifornimento 1.74.3 — ricerca fotografica per generazione
+# Rifornimento 1.74.4 — ricerca colore su generazioni
 
-- Nuovo percorso generale: sezioni Wikipedia IT/EN con intervalli di produzione, selezione univoca dell'intervallo, candidati della sezione e indice CarImages per generazioni con ordinale esplicito, ordinamento per colore e vista, verifica live della licenza Commons.
-- Importazione dell'indice CC0 in CI quando disponibile; se fallisce resta la ricerca per sezioni. Nessuna foto generica del modello in assenza di una serie identificabile; nessun riuso cache precedenti non verificate. Foto personali e percorsi specifici Panda/Ypsilon preservati.
-- 24 fixture sintetiche per famiglie diverse e test su intervalli ambigui, colore e vista. Non equivalgono a verifiche fotografiche live o su Android. Copertura delle generazioni e colori incompleta, niente promessa di identificazione esatta del restyling.
+- Collega anche generazioni denominate A/B/C quando la sequenza datata è completa e coerente. Cerca nell'indice CarImages e nella categoria Commons della generazione, oltre alle immagini della sezione Wikipedia.
+- Include categorie cromatiche dei file nella selezione; esatto prima di grigio/argento compatibile. Confronta risultati IT/EN prima di scegliere; per le serie generiche non mostra colori diversi quando ne è richiesto uno. Nessun uso del colore dominante dello sfondo.
+- Cache v12: rinnova foto automatiche già salvate, preserva foto personali. Test aggiunti. Non garantisce una foto per ogni colore o restyling; nessuna verifica visiva automatica.

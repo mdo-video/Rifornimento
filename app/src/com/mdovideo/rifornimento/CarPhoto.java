@@ -22,7 +22,7 @@ final class CarPhoto {
  static String colorName(int color){return PhotoColor.label(color);}
  private static String modelFamily(String car){return Ui.shortVehicle(car).replaceFirst("(?i)\\s+\\d[.,]\\d+\\s*(?:L\\b|\\s|$).*","").trim();}
  private static int era(String car,String details){return PhotoEra.era(modelFamily(car),PhotoEra.firstYear(details));}
- private static String cacheKey(int color,String car,String details){return key("v11 "+color+" "+car+" "+details);}
+ private static String cacheKey(int color,String car,String details){return key("v12 "+color+" "+car+" "+details);}
  private static String key(String value){return UUID.nameUUIDFromBytes(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();}
  private static File personal(android.content.Context c,String id,String car,String details){return new File(c.getFilesDir(),"car-photo-"+key(id+" "+car+" "+details)+".jpg");}
  static boolean hasPersonal(android.content.Context c,String id,String car,String details){return personal(c,id,car,details).isFile();}
@@ -229,6 +229,7 @@ final class CarPhoto {
   // A catalog range must fit one generation. An open-ended engine range is
   // not proof of later model years: use only its stated start.
   int now=Calendar.getInstance().get(Calendar.YEAR);
+  ArrayList<RankedPhoto> allCandidates=new ArrayList<>();
   for(String language:new String[]{"it","en"}){
    try{
     String prefix="https://"+language+".wikipedia.org/w/api.php?action=parse&format=json&redirects=1&page="+URLEncoder.encode(model,"UTF-8");
@@ -243,6 +244,7 @@ final class CarPhoto {
      PhotoGeneration.Period p=PhotoGeneration.period(sec.optString("index"),heading,model,now);if(p!=null)periods.add(p);
     }
     PhotoGeneration.Period chosen=PhotoGeneration.select(periods,years[0],years[1]);if(chosen==null)continue;
+    chosen=PhotoGeneration.resolveOrdinal(chosen,periods,model);
     JSONObject content=new JSONObject(new String(get(prefix+"&prop=images&section="+URLEncoder.encode(chosen.section,"UTF-8"),2000000),"UTF-8")).getJSONObject("parse");
     JSONArray names=content.optJSONArray("images");LinkedHashSet<String> files=new LinkedHashSet<>();
     if(names!=null)for(int j=0;j<names.length();j++){String f=names.optString(j);if(f.matches("(?i).*\\.(?:jpg|jpeg|png|webp)$"))files.add(f);}
@@ -255,6 +257,15 @@ final class CarPhoto {
       if(p.length==3&&p[0].equals(PhotoGeneration.slug(model))&&PhotoGeneration.ordinalMatch(chosen,p[1])&&files.add(p[2]))added++;
      }
     }catch(IOException ignored){}
+    // Query the actual generation category, not the model's generic category.
+    String category=PhotoGeneration.category(model,chosen);
+    if(!category.isEmpty()){
+     try{
+      String url=COMMONS+"?action=query&format=json&list=categorymembers&cmnamespace=6&cmtype=file&cmlimit=100&cmtitle="+URLEncoder.encode("Category:"+category,"UTF-8");
+      JSONArray members=new JSONObject(new String(get(url,2000000),"UTF-8")).getJSONObject("query").getJSONArray("categorymembers");
+      for(int j=0;j<members.length();j++){String f=members.getJSONObject(j).optString("title");if(f.startsWith("File:")&&f.matches("(?i).*\\.(?:jpg|jpeg|png|webp)$"))files.add(f.substring(5));}
+     }catch(Exception ignored){}
+    }
     ArrayList<RankedPhoto> candidates=new ArrayList<>();ArrayList<String> batch=new ArrayList<>(files);
     for(int offset=0;offset<Math.min(batch.size(),120);offset+=20){
      StringBuilder titles=new StringBuilder();for(int j=offset;j<Math.min(batch.size(),offset+20);j++){if(titles.length()>0)titles.append('|');titles.append("File:").append(batch.get(j));}
@@ -264,21 +275,38 @@ final class CarPhoto {
        try{
         JSONObject page=result.getJSONObject(it.next()),info=page.getJSONArray("imageinfo").getJSONObject(0),meta=info.getJSONObject("extmetadata");
         String title=page.optString("title"),description=val(meta,"ImageDescription");
-        if(!PhotoGeneration.modelMatch(model,title+" "+description))continue;
+        StringBuilder categories=new StringBuilder();JSONArray tags=page.optJSONArray("categories");
+        if(tags!=null)for(int j=0;j<tags.length();j++){JSONObject tag=tags.optJSONObject(j);if(tag!=null)categories.append(' ').append(tag.optString("title"));}
+        String evidence=title+" "+description+" "+categories+" "+val(meta,"Categories");
+        if(!PhotoGeneration.modelMatch(model,evidence))continue;
+        // Reject explicitly contradictory generation categories.
+        boolean contradictory=false;
+        if(tags!=null)for(int j=0;j<tags.length();j++){JSONObject tag=tags.optJSONObject(j);if(tag==null)continue;String tagName=tag.optString("title");
+         if(PhotoGeneration.modelMatch(model,tagName)){int n=PhotoGeneration.ordinal(tagName);if(n>0&&chosen.ordinal>0&&n!=chosen.ordinal){contradictory=true;break;}}
+        }
+        if(contradictory)continue;
         int captured=PhotoEra.firstYear(val(meta,"DateTimeOriginal"));if(captured>0&&captured<chosen.start)continue;
         // A filename explicitly identifying another generation is contradictory.
         int ordinal=PhotoGeneration.ordinal(title);if(ordinal>0&&chosen.ordinal>0&&ordinal!=chosen.ordinal)continue;
-        int score=PhotoGeneration.score(title,description,color);if(score<0)continue;
+        int score=PhotoGeneration.score(title,description,0);if(score<0)continue;
+        int tier=PhotoGeneration.colorTier(color,evidence);score+=tier*200;
         String note=" · serie da sezione "+language+".wikipedia.org: "+chosen.start+"–"+chosen.end;
-        if(color>0&&!PhotoColor.matches(color,title+" "+description))note+=" · colore non corrispondente";
+        if(color>0&&tier==1)note+=" · tonalità vicina";
+        else if(color>0&&tier==0)note+=" · colore non corrispondente";
         candidates.add(new RankedPhoto(info,score,note));
        }catch(Exception ignored){}
       }
      }catch(Exception ignored){}
     }
-    candidates.sort((x,y)->Integer.compare(y.score,x.score));
-    for(RankedPhoto candidate:candidates)try{if(saveLicensed(candidate.info,image,credit,candidate.note))return true;}catch(Exception ignored){}
+    allCandidates.addAll(candidates);
    }catch(Exception ex){android.util.Log.w("Rifornimento","Ricerca serie "+language,ex);}
+  }
+  // Compare both languages before accepting a different color. For a requested
+  // color do not display a known mismatch; a neutral placeholder is honest.
+  allCandidates.sort((x,y)->Integer.compare(y.score,x.score));
+  for(RankedPhoto candidate:allCandidates){
+   if(color>0&&candidate.note.contains("colore non corrispondente"))continue;
+   try{if(saveLicensed(candidate.info,image,credit,candidate.note))return true;}catch(Exception ignored){}
   }
   return false;
  }

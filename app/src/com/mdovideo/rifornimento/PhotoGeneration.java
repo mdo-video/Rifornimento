@@ -58,6 +58,29 @@ final class PhotoGeneration {
  static boolean modelMatch(String model,String evidence){
   String e=" "+norm(evidence)+" ";for(String word:norm(model).split(" "))if(!word.isEmpty()&&!e.contains(" "+word+" "))return false;return true;
  }
+ // Lettered generations (e.g. Model A/B) may use the ordinal index only
+ // when the complete dated sequence starts at A and follows A, B, C...
+ static Period resolveOrdinal(Period chosen,List<Period> input,String model){
+  if(chosen.ordinal>0)return chosen;
+  String family=norm(model);family=family.substring(family.indexOf(' ')+1);
+  ArrayList<Period> sorted=new ArrayList<>(input);sorted.sort((x,y)->Integer.compare(x.start,y.start));
+  if(sorted.size()<2||sorted.size()>ORD.length)return chosen;
+  int result=0;
+  for(int i=0;i<sorted.size();i++){
+   Period p=sorted.get(i);
+   if(p.end==0||!norm(p.heading).matches(".*\\b"+Pattern.quote(family)+" "+(char)('a'+i)+"\\b.*"))return chosen;
+   if(i>0&&p.start<sorted.get(i-1).end)return chosen;
+   if(p.section.equals(chosen.section))result=i+1;
+  }
+  return result==0?chosen:new Period(chosen.section,chosen.heading,chosen.start,chosen.end,result);
+ }
+ static String category(String model,Period p){return p.ordinal>0&&p.ordinal<=ORD.length?model+" ("+ORD[p.ordinal-1]+" generation)":"";}
+ static int colorTier(int color,String evidence){
+  if(color==0)return 0;
+  if(PhotoColor.matches(color,evidence))return 2;
+  for(int alternative:PhotoColor.priorities(color))if(alternative!=color&&PhotoColor.matches(alternative,evidence))return 1;
+  return 0;
+ }
  static boolean ordinalMatch(Period p,String slug){
   if(p.ordinal<=0||p.ordinal>ORD.length)return false;
   return norm(slug).equals(ORD[p.ordinal-1])||norm(slug).equals("mk"+p.ordinal)||norm(slug).equals("mk "+p.ordinal);

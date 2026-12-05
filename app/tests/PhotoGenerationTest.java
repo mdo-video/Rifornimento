@@ -48,6 +48,14 @@ public class PhotoGenerationTest{
   check(PhotoGeneration.score("Opel Agila front","black",2)>PhotoGeneration.score("Opel Agila rear","blue",2),"color and view ranking");
   check(Arrays.equals(PhotoGeneration.years("973 / 2002 · 58 CV"),new int[]{2002,2002}),"profile year");
   check(PhotoGeneration.modelMatch("Opel Agila","Opel Agila A")&&!PhotoGeneration.modelMatch("Opel Agila","Opel Astra"),"model exact words");
+  PhotoGeneration.Period letterA=PhotoGeneration.period("1","Agila A (2000–2007)","Opel Agila",2026),letterB=PhotoGeneration.period("2","Agila B (2008–2014)","Opel Agila",2026);
+  PhotoGeneration.Period resolved=PhotoGeneration.resolveOrdinal(letterA,Arrays.asList(letterA,letterB),"Opel Agila");
+  check(resolved.ordinal==1&&PhotoGeneration.ordinalMatch(resolved,"first"),"lettered first generation joins index");
+  check(PhotoGeneration.category("Opel Agila",resolved).equals("Opel Agila (first generation)"),"actual category query");
+  check(PhotoGeneration.resolveOrdinal(letterA,Arrays.asList(letterA),"Opel Agila").ordinal==0,"no incomplete sequence inference");
+  check(PhotoGeneration.colorTier(3,"Category:Silver Opel hatchbacks")==1,"silver compatible with grey");
+  check(PhotoGeneration.colorTier(3,"Category:Grey Opel automobiles")==2,"exact grey first");
+  check(PhotoGeneration.colorTier(3,"Category:Red Opel hatchbacks")==0,"reject unrelated color");
   System.out.println("24 generation fixtures + ambiguity and ranking tests OK");
  }
 }
