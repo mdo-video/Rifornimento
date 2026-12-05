@@ -18,11 +18,12 @@ def extract(content,fuel):
    cells=[norm(v) for v in row]
    if columns is None:
     cost=next((i for i,x in enumerate(cells) if 'costo' in x and ('chilometr' in x or 'km' in x)),None)
-    model=next((i for i,x in enumerate(cells) if 'modello' in x or 'descrizione' in x),None)
+    model=next((i for i,x in enumerate(cells) if 'modello' in x or 'descrizione' in x or 'veicolo' in x),None)
     brand=next((i for i,x in enumerate(cells) if 'marca' in x or 'costruttore' in x),None)
-    if cost is not None and model is not None: columns=(brand,model,cost)
+    fuel_col=next((i for i,x in enumerate(cells) if 'alimentazione' in x or x.strip() in ('carburante','fuel')),None)
+    if cost is not None and model is not None: columns=(brand,model,cost,fuel_col)
     continue
-   brand,model,cost=columns
+   brand,model,cost,fuel_col=columns
    if max(model,cost)>=len(row) or not row[model]:continue
    name=' '.join(str(row[i]).strip() for i in [brand,model] if i is not None and i<len(row) and row[i] is not None)
    name=' '.join(name.split())
@@ -31,8 +32,8 @@ def extract(content,fuel):
    if not 0<rate<20:continue
    f=fuel
    if f<0:
-    lower=norm(name)
-    if 'metano' in lower or 'natural power' in lower or re.search(r'\bcng\b',lower):f=3
+    lower=norm(name+' '+(str(row[fuel_col] or '') if fuel_col is not None and fuel_col<len(row) else ''))
+    if 'metano' in lower or 'natural power' in lower or re.search(r'\b(?:cng|bifuel met)\b',lower):f=3
     elif 'gpl' in lower or 'lpg' in lower:f=2
     elif 'metano' in sheet and 'gpl' not in sheet:f=3
     elif 'gpl' in sheet and 'metano' not in sheet:f=2

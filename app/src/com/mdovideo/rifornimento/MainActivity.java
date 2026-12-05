@@ -122,6 +122,7 @@ public class MainActivity extends Activity {
         UpdateJob.schedule(this);
         PriceJob.schedule(this);
         if (!Prefs.setupDone(this)) return;
+        VehicleParameters.fillMissing(this);
         if (android.os.Build.VERSION.SDK_INT>=33 && !UpdateJob.permissionGranted(this) && !UpdateJob.prefs(this).getBoolean("asked_v135",false)) {
             UpdateJob.prefs(this).edit().putBoolean("asked_v135",true).apply();
             requestPermissions(new String[]{UpdateJob.PERMISSION}, 2);

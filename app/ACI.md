@@ -3,3 +3,6 @@ Source: https://aci.gov.it/servizio/fringe-benefit/ (annual tables; ACI site CC 
 
 ## 1.58
 Partial verified imports are kept independently. Coverage report records source status and counts; unknown fuel labels are omitted rather than guessed. Annual conventional data is not the weekly reimbursement rate.
+
+## 1.60
+Vehicle setup uses conservative exact matching for automatic values, candidate confirmation and alternate-name search. Mixed fuel spreadsheets may use explicit fuel column; no fuel guessed. Commercial release requires reviewing dataset redistribution and upstream rights, ODbL share-alike/attribution, ACI annual-data terms and distinct authenticated reimbursement service. Coverage remains incomplete.

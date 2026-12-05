@@ -23,13 +23,19 @@ final class TripOptions {
         final int[] levels={15,20,25,30};
         Ui.choiceSheet(a,"Riserva minima","Da conservare prima di ogni sosta e a destinazione.",new String[]{"15%","20%","25%","30%"},new String[]{"Minimo consigliato","Margine aggiuntivo","Margine ampio","Massimo margine"},null,(Prefs.tripReserve(a)-15)/5,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){Prefs.setTripReserve(a,levels[n]);changed.run();}});
     }
-    private static void chooseReference(final Activity a,final Runnable changed){
-        final List<AciCatalog.Entry> matches=year()==2026?AciCatalog.match(a):new ArrayList<AciCatalog.Entry>();
+    static void chooseReference(final Activity a,final Runnable changed){chooseReference(a,Prefs.carModel(a),changed);}
+    private static void searchReference(final Activity a,final Runnable changed){
+        final android.widget.EditText query=new android.widget.EditText(a);query.setSingleLine(true);query.setText(Prefs.carModel(a));
+        new android.app.AlertDialog.Builder(a).setTitle("Cerca modello ACI").setView(query).setNegativeButton("Annulla",null).setPositiveButton("Cerca",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){chooseReference(a,query.getText().toString().trim(),changed);}}).show();
+    }
+    private static void chooseReference(final Activity a,String query,final Runnable changed){
+        List<AciCatalog.Entry> result=new ArrayList<AciCatalog.Entry>();try{if(year()==2026)result=AciCatalog.match(a.getAssets().open("aci2026.tsv"),query,Prefs.carDetails(a),Prefs.fuel(a));}catch(Exception ignored){}
+        final List<AciCatalog.Entry> matches=result;
         if(matches.isEmpty()){
-            Ui.choiceSheet(a,"Nessuna corrispondenza","Modello non trovato nell’archivio convenzionale disponibile, che può avere una copertura parziale. Non viene stimata una tariffa per un’auto diversa.",new String[]{"Consulta tabelle ACI","Annulla"},null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(n==0)try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(TABLE)));}catch(Exception ignored){}}});return;
+            Ui.choiceSheet(a,"Nessuna corrispondenza","Modello non trovato nell’archivio convenzionale disponibile, che può avere una copertura parziale. Non viene stimata una tariffa per un’auto diversa.",new String[]{"Cerca con un altro nome","Consulta tabelle ACI","Annulla"},null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(n==0)searchReference(a,changed);else if(n==1)try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(TABLE)));}catch(Exception ignored){}}});return;
         }
-        String[] names=new String[matches.size()],details=new String[matches.size()];for(int i=0;i<names.length;i++){names[i]=matches.get(i).name;details[i]=format(matches.get(i).rate)+" €/km";}
-        Ui.choiceSheet(a,"Corrispondenze ACI 2026","Conferma la versione esatta. Tariffe annuali convenzionali, non costi settimanali.",names,details,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){AciCatalog.Entry e=matches.get(n);Prefs.setAciReference(a,e.rate,e.name);changed.run();}});
+        String[] names=new String[matches.size()+1],details=new String[names.length];for(int i=0;i<matches.size();i++){names[i]=matches.get(i).name;details[i]=format(matches.get(i).rate)+" €/km";}names[matches.size()]="Cerca con un altro nome";details[matches.size()]="Se la variante esatta non compare";
+        Ui.choiceSheet(a,"Corrispondenze ACI 2026","Conferma la versione esatta. Tariffe annuali convenzionali, non costi settimanali.",names,details,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(n==matches.size()){searchReference(a,changed);return;}AciCatalog.Entry e=matches.get(n);Prefs.setAciReference(a,e.rate,e.name);changed.run();}});
     }
     static void aci(final Activity a,final Runnable changed){
         double current=rate(a);

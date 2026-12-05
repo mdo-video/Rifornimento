@@ -29,9 +29,12 @@ public class SettingsActivity extends Activity {
     }
 
     private void vehicleSaved() {
-        addingVehicle=false;FuelWidgets.redraw(this);
-        if (quickVehicle) finish();
-        else build();
+        addingVehicle=false;VehicleParameters.fillMissing(this);FuelWidgets.redraw(this);
+        if(!Prefs.carModel(this).isEmpty()&&(Prefs.tankCapacity(this)<=0||TripOptions.rate(this)<=0)){VehicleParameters.review(this,new Runnable(){public void run(){finishVehicle();}});return;}
+        finishVehicle();
+    }
+    private void finishVehicle(){
+        if(quickVehicle)finish();else build();
     }
 
     private void build() {
@@ -91,6 +94,7 @@ public class SettingsActivity extends Activity {
         col.addView(Ui.settingRow(this,R.drawable.i_fuel,"Riserva minima",Prefs.tripReserve(this)+"% · prima delle soste e a destinazione",0,null,new View.OnClickListener(){public void onClick(View v){TripOptions.reserve(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
         col.addView(Ui.settingRow(this,R.drawable.i_euro,"Tariffa rimborso ACI",TripOptions.rate(this)>0?TripOptions.format(TripOptions.rate(this))+" €/km · "+TripOptions.source(this):"Da configurare per il veicolo",0,null,new View.OnClickListener(){public void onClick(View v){TripOptions.aci(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
         // ---- Auto ----
+        VehicleParameters.fillMissing(this);
         Ui.section(col, "Auto");
         col.addView(Ui.settingRow(this, R.drawable.i_car, "Garage",
                 Prefs.carModel(this).isEmpty() ? "Inserisci marca, modello, cilindrata e anno" : Prefs.carModel(this) + " · "+Garage.ids(this).size()+"/"+Garage.slots(this)+" auto", 0, null,
@@ -110,10 +114,8 @@ public class SettingsActivity extends Activity {
                     }
                 }), Ui.wide(this, 4));
 
-        col.addView(Ui.settingRow(this,R.drawable.i_car,"Capacità serbatoio",Prefs.tankCapacity(this)>0?Fuel.n1(Prefs.tankCapacity(this))+(Prefs.fuel(this)==3?" kg":" L"):"Da impostare dal manuale del veicolo",0,null,new View.OnClickListener(){public void onClick(View v){
-            double current=Prefs.tankCapacity(a);double suggestion=current>0?current:TankCatalog.lookup(a,Prefs.carModel(a),Prefs.carDetails(a),Prefs.fuel(a));
-            Ui.askNumber(a,"Capacità serbatoio",current>0?"Verifica il valore salvato.":suggestion>0?"Suggerimento da "+TankCatalog.CREDIT+". Conferma o correggi dal manuale.":"Capacità utile indicata nel manuale.",Prefs.fuel(a)==3?"kg":"L",suggestion>0?Fuel.n1(suggestion):"",250,new Ui.NumberCallback(){public void onNumber(double n){Prefs.setTankCapacity(a,n);build();}});
-        }}),Ui.wide(this,4));
+        col.addView(Ui.settingRow(this,R.drawable.i_car,"Capacità serbatoio",Prefs.tankCapacity(this)>0?Fuel.n1(Prefs.tankCapacity(this))+(Prefs.fuel(this)==3?" kg":" L"):"Da verificare · cerca variante",0,null,new View.OnClickListener(){public void onClick(View v){VehicleParameters.tank(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
+        col.addView(Ui.settingRow(this,R.drawable.i_car,"Dati del veicolo","Serbatoio e tariffa ACI · "+Prefs.carModel(this),0,null,new View.OnClickListener(){public void onClick(View v){VehicleParameters.review(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
         // ---- Convenienza ----
         Ui.section(col, "Convenienza");
         col.addView(Ui.settingRow(this, R.drawable.i_trend, "Convenienza automatica",

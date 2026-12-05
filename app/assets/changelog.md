@@ -1,7 +1,6 @@
-# Rifornimento 1.59 — backup e ripristino
+# Rifornimento 1.60 — dati veicolo
 
-- Impostazioni: esportazione e ripristino del garage, storico, capacità, livelli, autonomia, consumi, tariffe ACI, preferenze e ultimo viaggio per auto.
-- Ripristino disponibile anche al primo avvio. File portabile .rifornimento con verifica SHA-256 e limite dimensione; anteprima prima di sostituire i dati.
-- Copia locale precedente, staging dei profili e recupero dopo interruzione. Non include GPS, foto, cache prezzi o APK; include indirizzi dei viaggi salvati e non è cifrato.
-- Test JVM del formato, corruzione, ripristino tra profili identici, recupero e annullamento ripristino.
-- Preparazione alla migrazione della firma. Firma legacy invariata: la migrazione effettiva richiede verifica del backup su dispositivo e nuova chiave privata sotto controllo del proprietario.
+- Ricerca della capacità del serbatoio al cambio auto e alla riapertura, senza sovrascrivere valori già salvati.
+- Dati veicolo: configurazione guidata serbatoio e ACI, candidati da confermare per cilindrata/anno/potenza e ricerca ACI con nome alternativo. Valori mancanti espliciti, nessuna capacità GPL/metano ricavata da serbatoi benzina.
+- Migliorata la lettura delle tabelle ACI miste quando l'alimentazione compare in una colonna dedicata; copertura da verificare nei log. Le tariffe annuali restano convenzionali.
+- Test per profili manuali, varianti, carburanti e alias. Firma legacy invariata; vendita subordinata a revisione licenze, migrazione firma e test sul dispositivo.

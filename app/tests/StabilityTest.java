@@ -25,6 +25,8 @@ public final class StabilityTest{
   check(AciCatalog.exact(matches("0\tFIAT PANDA\t0.3540\n1\tFIAT PANDA\t0.4\n"))!=null,"exact fuel match");
   check(AciCatalog.exact(matches("0\tFIAT PANDA\t0.3540\n0\tFIAT PANDA\t0.4\n"))==null,"ambiguous rates");
   check(AciCatalog.exact(matches("0\tFIAT PANDA 1.2\t0.4\n"))==null,"similar not automatic");
+  check(AciCatalog.match(new ByteArrayInputStream("0\tVOLKSWAGEN GOLF 1.6\t0.4\n".getBytes("UTF-8")),"VW Golf","1598 / 2014",0).size()==1,"brand alias");
+  check(AciCatalog.exact(AciCatalog.match(new ByteArrayInputStream("0\tVOLKSWAGEN GOLF 1.6\t0.4\n".getBytes("UTF-8")),"VW Golf","1598 / 2014",0))==null,"alias needs confirmation");
   check(ReleaseIntegrity.asset("https://github.com/mdo-video/Rifornimento/releases/download/v1.58/Rifornimento.apk","v1.58"),"official asset");
   check(!ReleaseIntegrity.asset("https://evil.example/Rifornimento.apk","v1.58"),"wrong asset");
   check(!ReleaseIntegrity.downloadHost(new URL("http://github.com/x"))&&!ReleaseIntegrity.downloadHost(new URL("https://github.com.evil.example/x")),"reject unsafe redirect");

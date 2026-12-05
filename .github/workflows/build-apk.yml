@@ -93,7 +93,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: .aci-cache
-          key: aci-2026-xlsx-v2-${{ hashFiles('app/tools/build_aci.py') }}
+          key: aci-2026-xlsx-v3-${{ hashFiles('app/tools/build_aci.py') }}
       - name: Archivio ACI convenzionale
         run: |
           mkdir -p .aci-cache "$PROJ/assets"

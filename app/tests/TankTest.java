@@ -8,6 +8,10 @@ public class TankTest{
         if(TankCatalog.lookup(new FileInputStream(args[0]),name,2014,2014,875,86,3)!=0)throw new AssertionError("wrong fuel");
         String raw=name+"\t2011\t2018\t875\t86\t0\t35\n"+name+"\t2011\t2018\t875\t86\t0\t37\n";
         if(TankCatalog.lookup(new ByteArrayInputStream(raw.getBytes("UTF-8")),name,2014,2014,875,86,0)!=0)throw new AssertionError("ambiguous");
+        String sample="Fiat Panda 1.2 69 CV\t2012\t2020\t1242\t69\t0\t37\nFiat Panda 1.2 70 CV\t2012\t2020\t1242\t70\t0\t35\n";
+        if(TankCatalog.candidates(new ByteArrayInputStream(sample.getBytes("UTF-8")),"Fiat Panda","1242 / 2014",0).size()!=2)throw new AssertionError("manual profile candidates");
+        if(TankCatalog.candidates(new ByteArrayInputStream(sample.getBytes("UTF-8")),"Fiat Panda","1242 / 2014",3).size()!=0)throw new AssertionError("no kg/l mix");
+        if(TankCatalog.Spec.parse("1242 / 2014– · 69 CV")==null)throw new AssertionError("open production range");
         System.out.println("Tank catalog tests OK");
     }
 }

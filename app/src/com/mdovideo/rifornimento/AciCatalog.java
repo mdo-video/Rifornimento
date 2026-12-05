@@ -7,6 +7,8 @@ final class AciCatalog {
     static final int YEAR=2026;
     static final class Entry{String name;double rate;int score;boolean exact;public String toString(){return name;}}
     static String norm(String x){return Normalizer.normalize(x==null?"":x,Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replace(',','.').replaceAll("[^a-z0-9.]+"," ").trim().replaceAll(" +"," ");}
+    private static String compact(String s){return norm(s).replace(" ","");}
+    private static String brand(String s){return s.equals("mercedes")?"mercedesbenz":s.equals("vw")?"volkswagen":s;}
     static List<Entry> match(Context c){
         try{return match(c.getAssets().open("aci2026.tsv"),Prefs.carModel(c),Prefs.carDetails(c),Prefs.fuel(c));}catch(Exception e){return new ArrayList<Entry>();}
     }
@@ -21,8 +23,15 @@ final class AciCatalog {
                 int f;double rate;try{f=Integer.parseInt(row[0]);rate=Double.parseDouble(row[2]);}catch(Exception e){continue;}
                 if(f!=fuel||!(rate>0&&rate<20))continue;
                 String name=norm(row[1]);Set<String> words=new HashSet<String>(Arrays.asList(name.split(" ")));
-                if(!words.contains(q[0])||!words.contains(q[1]))continue;
+                String compactName=compact(name),make=brand(q[0]);
+                String normalizedName=compactName.startsWith("vw")?"volkswagen"+compactName.substring(2):compactName;
+                if(!normalizedName.startsWith(make)&&!(make.equals("mercedesbenz")&&normalizedName.startsWith("mercedes")))continue;
+                int modelStart=q.length>2&&(q[0].equals("alfa")&&q[1].equals("romeo")||q[0].equals("land")&&q[1].equals("rover")||q[0].equals("mercedes")&&q[1].equals("benz"))?2:1;
+                String modelToken=q[modelStart];String rest=normalizedName.substring(Math.min(normalizedName.length(),normalizedName.startsWith(make)?make.length():q[0].length()));
+                if(!words.contains(modelToken)&&!rest.startsWith(modelToken))continue;
                 int score=0;for(String word:words)if(tokens.contains(word))score+=word.matches("[0-9]+(\\.[0-9]+)?")?4:2;
+                for(String word:words)if(word.matches("[0-9]+(cv|hp)")&&info.contains(word.replaceAll("(cv|hp)$","")+" cv"))score+=5;
+                for(String word:words)if(word.matches("[0-9]+\\.[0-9]+")&&info.contains(word+"l"))score+=5;
                 boolean exact=name.equals(query);
                 if(seen.add(name+"|"+rate)){Entry e=new Entry();e.name=row[1];e.rate=rate;e.score=score;e.exact=exact;found.add(e);}
             }
