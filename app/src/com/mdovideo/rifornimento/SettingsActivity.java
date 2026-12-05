@@ -157,8 +157,8 @@ public class SettingsActivity extends ThemedActivity {
             String[] labels={"Solo costo","Leggera","Equilibrata (predefinita)","Alta","Massima"};
             String[] descriptions={"0 €/km · resta valida la soglia minima","0,10 €/km A/R aggiuntivo","0,20 €/km A/R aggiuntivo","0,30 €/km A/R aggiuntivo","0,50 €/km A/R aggiuntivo"};
             int selected=-1;for(int i=0;i<weights.length;i++)if(Math.abs(Prefs.detourWeight(this)-weights[i])<.001)selected=i;
-            Ui.choiceSheet(this,"Quanto conta la distanza?","Peso virtuale per tempo e disagio, non una spesa reale né una tariffa ACI. Il carburante del tragitto è già incluso nel costo totale.",labels,descriptions,null,selected,(d,n)->{
-                Prefs.setDetourWeight(this,weights[n]);new Thread(()->FuelWidgets.refreshSaved(getApplicationContext())).start();build();
+            Ui.choiceSheet(this,"Quanto conta la distanza?","Peso virtuale per tempo e disagio, non una spesa reale né una tariffa ACI. Il carburante del tragitto è già incluso nel costo totale.",labels,descriptions,null,selected,(dialog,choice)->{
+                Prefs.setDetourWeight(this,weights[choice]);new Thread(()->FuelWidgets.refreshSaved(getApplicationContext())).start();build();
             });
         }),Ui.wide(this,4));
         col=group(right,"Prezzi carburante","Fonte e aggiornamento dei prezzi",R.drawable.i_fuel);
