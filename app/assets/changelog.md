@@ -1,5 +1,6 @@
-# Rifornimento 1.74.4 — ricerca colore su generazioni
+# Rifornimento 1.74.5 — prestazioni
 
-- Collega anche generazioni denominate A/B/C quando la sequenza datata è completa e coerente. Cerca nell'indice CarImages e nella categoria Commons della generazione, oltre alle immagini della sezione Wikipedia.
-- Include categorie cromatiche dei file nella selezione; esatto prima di grigio/argento compatibile. Confronta risultati IT/EN prima di scegliere; per le serie generiche non mostra colori diversi quando ne è richiesto uno. Nessun uso del colore dominante dello sfondo.
-- Cache v12: rinnova foto automatiche già salvate, preserva foto personali. Test aggiunti. Non garantisce una foto per ogni colore o restyling; nessuna verifica visiva automatica.
+- Foto già disponibili: coda locale indipendente dalla rete e cache bitmap 8 MB; richieste automatiche mancanti accorpate per chiave. Mantiene cache v12 e foto personali. Tentativi senza risultato limitati anche dopo riavvio (15 minuti; ricerca manuale esclusa).
+- Indice foto letto una volta per processo; riuso dei metadati fra le due lingue. Nessuna modifica ai criteri di selezione generazione/colore.
+- Home, Garage e Impostazioni: niente scansione completa serbatoi o ACI durante rendering; recupero per profilo asincrono, tentativi ravvicinati evitati, refresh UI solo se i parametri cambiano. Le operazioni esplicite di verifica/viaggio conservano la ricerca completa.
+- Migrazione foto precedente non ricostruisce più tutta la pagina al termine. Prestazioni reali su Android ancora da misurare; nessun benchmark millisecondi dichiarato.

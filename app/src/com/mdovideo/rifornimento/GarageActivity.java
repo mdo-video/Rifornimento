@@ -17,7 +17,7 @@ public class GarageActivity extends ThemedActivity {
         android.content.SharedPreferences migration=getSharedPreferences("profile_refresh",0);
         if(!migration.getBoolean("photo_v12_attempted",false)){
             migration.edit().putBoolean("photo_v12_attempted",true).apply();
-            CarPhoto.refreshGarage(this,false,()->build());
+            CarPhoto.refreshGarage(this,false,()->{});
         }
     }
     private String completedId="";
@@ -50,7 +50,7 @@ public class GarageActivity extends ThemedActivity {
     }
     private void switchVehicle(String id){
         if(id.equals(Garage.active(this)))return;
-        if(Garage.select(this,id)){VehicleParameters.fillMissing(this);build(false);completeActive();}
+        if(Garage.select(this,id)){build(false);completeActive();}
         else error("Cambio auto non riuscito");
     }
     private boolean showAllVehicles;
@@ -107,7 +107,7 @@ public class GarageActivity extends ThemedActivity {
             left.addView(Ui.text(this,"Configura l'automobile per visualizzare autonomia, consumi e scadenze.",14,Ui.MUTED),Ui.wide(this,12));
             left.addView(action("Configura auto",R.drawable.i_add,Ui.FILLED,()->addVehicle()),Ui.wide(this,8));return;
         }
-        VehicleParameters.fillMissing(this);
+        VehicleParameters.fillKnown(this);
         int[] fuels=Prefs.supportedFuels(this);
         boolean dual=fuels.length>1;
         Ui.section(left,"Stato del veicolo");
@@ -166,7 +166,7 @@ public class GarageActivity extends ThemedActivity {
             selection.addView(Ui.text(this,"Per confrontare i distributori. Non cambia l'alimentazione reale dell'auto.",12,Ui.MUTED),Ui.wide(this,2));
             left.addView(selection,Ui.wide(this,10));
         }
-        double aci=TripOptions.rate(this);
+        double aci=TripOptions.cachedRate(this);
         LinearLayout technical=Ui.card(this);
         row(technical,R.drawable.i_euro,"Tariffa ACI",aci>0?TripOptions.format(aci)+" €/km · "+TripOptions.source(this):"Non trovata · facoltativa per viaggi",()->TripOptions.aci(this,()->build()));
         Ui.rule(technical,0);

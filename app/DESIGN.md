@@ -76,3 +76,6 @@ Ricerca e conferma breve, niente revisione obbligatoria dopo salvataggio. Auto e
 
 ## Foto 1.74.3
 Per modelli non curati, generazione da sezioni datate Wikipedia IT/EN; intervalli concorrenti rifiutati. Candidati della sezione e indice CC0 CarImages unito solo su modello e ordinale espliciti. Verifica licenze Commons, ordinamento metadati colore/vista, cache v11. Foto personali preservate. Fonti e limiti in PHOTO-DATA.md.
+
+## Prestazioni 1.74.5
+Cache v12 invariata; caricamento locale separato dalla rete, bitmap LRU 8 MB, coalescing per chiave, indice in memoria e metadati riusati. UI usa dati salvati o regole ufficiali leggere; recupero completo per ID su worker. Misurazione Android ancora necessaria.

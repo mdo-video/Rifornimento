@@ -29,10 +29,10 @@ public class SettingsActivity extends ThemedActivity {
         if(state==null&&getIntent().getBooleanExtra(EXTRA_ADD,false))ui.post(()->beginAdd());
     }
 
-    @Override protected void onResume(){super.onResume();if(!quickVehicle)build();}
+    @Override protected void onResume(){super.onResume();if(!quickVehicle){build();final String id=Garage.active(this);VehicleParameters.completeAutomatically(this,id,()->{if(id.equals(Garage.active(this)))build();});}}
 
     private void vehicleSaved() {
-        addingVehicle=false;VehicleParameters.fillMissing(this);FuelWidgets.redraw(this);
+        addingVehicle=false;VehicleParameters.fillKnown(this);FuelWidgets.redraw(this);
         if(!quickVehicle)VehicleParameters.completeAutomatically(this,Garage.active(this),()->build());
         finishVehicle();
     }
@@ -134,9 +134,9 @@ public class SettingsActivity extends ThemedActivity {
         col=group(left,"Viaggio","Riserva, rimborsi e mappe",R.drawable.i_route);
         col.addView(Ui.settingRow(this,R.drawable.i_location,"Mappe offline",EmbeddedRouting.maps(this).length+" zone disponibili",0,null,new View.OnClickListener(){public void onClick(View v){startActivity(new Intent(SettingsActivity.this,RoutingMapsActivity.class));}}),Ui.wide(this,4));
         col.addView(Ui.settingRow(this,R.drawable.i_fuel,"Riserva minima",Prefs.tripReserve(this)+"% · prima delle soste e a destinazione",0,null,new View.OnClickListener(){public void onClick(View v){TripOptions.reserve(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
-        col.addView(Ui.settingRow(this,R.drawable.i_euro,"Tariffa rimborso ACI",TripOptions.rate(this)>0?TripOptions.format(TripOptions.rate(this))+" €/km · "+TripOptions.source(this):"Da configurare per il veicolo",0,null,new View.OnClickListener(){public void onClick(View v){TripOptions.aci(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
+        col.addView(Ui.settingRow(this,R.drawable.i_euro,"Tariffa rimborso ACI",TripOptions.cachedRate(this)>0?TripOptions.format(TripOptions.cachedRate(this))+" €/km · "+TripOptions.source(this):"Da configurare per il veicolo",0,null,new View.OnClickListener(){public void onClick(View v){TripOptions.aci(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
         // ---- Auto ----
-        VehicleParameters.fillMissing(this);
+        VehicleParameters.fillKnown(this);
         col=group(left,"Automobile","Auto attiva e gestione del garage",R.drawable.i_car);
         vehicleGroup(col);
         // ---- Convenienza ----
@@ -222,7 +222,7 @@ public class SettingsActivity extends ThemedActivity {
         String capacity=Prefs.tankCapacity(this)>0?Fuel.n1(Prefs.tankCapacity(this))+" "+unit:"Da configurare";
         vehicleRow(body,R.drawable.i_fuel,"Capacità serbatoio",capacity+(VehicleParameters.tankConflict(this)?" · Da verificare":""),()->VehicleParameters.tank(this,()->build()));
         Ui.rule(body,0);
-        double aci=TripOptions.rate(this);
+        double aci=TripOptions.cachedRate(this);
         String details=(Prefs.tankCapacity(this)<=0||Prefs.consumption(this)<=0||aci<=0||VehicleParameters.tankConflict(this)||VehicleParameters.consumptionConflict(this))?"Dati mancanti o da verificare":"Variante, dati tecnici e tariffa ACI";
         vehicleRow(body,R.drawable.i_settings,"Verifica dati veicolo",details,()->VehicleParameters.review(this,()->build(),()->build()));
     }
@@ -317,7 +317,7 @@ public class SettingsActivity extends ThemedActivity {
     private void removeVehicle(final java.util.List<String> ids){
         String[] names=new String[ids.size()];for(int i=0;i<names.length;i++)names[i]=Garage.title(this,ids.get(i));
         Ui.choiceSheet(this,"Rimuovi automobile","Il veicolo e il suo storico non saranno più visibili nel garage.",names,null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,final int n){
-            Ui.choiceSheet(SettingsActivity.this,"Rimuovere "+namesFor(ids.get(n))+"?","L'operazione non è reversibile dall'app.",new String[]{"Rimuovi","Annulla"},null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int choice){if(choice==0){if(Garage.remove(SettingsActivity.this,ids.get(n))){VehicleParameters.fillMissing(SettingsActivity.this);build();}else Toast.makeText(SettingsActivity.this,"Rimozione non riuscita",Toast.LENGTH_SHORT).show();}}});
+            Ui.choiceSheet(SettingsActivity.this,"Rimuovere "+namesFor(ids.get(n))+"?","L'operazione non è reversibile dall'app.",new String[]{"Rimuovi","Annulla"},null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int choice){if(choice==0){if(Garage.remove(SettingsActivity.this,ids.get(n))){VehicleParameters.fillKnown(SettingsActivity.this);build();}else Toast.makeText(SettingsActivity.this,"Rimozione non riuscita",Toast.LENGTH_SHORT).show();}}});
         }});
     }
     private String namesFor(String id){return Garage.title(this,id);}

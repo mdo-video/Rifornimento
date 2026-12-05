@@ -124,3 +124,6 @@ Un solo salvataggio dopo la scelta della variante, recupero dati non bloccante, 
 
 ### 1.74.3 — ricerca fotografica generale per generazione
 Importazione indice CarImages opzionale e selezione da sezioni datate, test sintetici su 24 famiglie. Verifica live e copertura ancora aperte.
+
+### 1.74.5 — prestazioni
+Coda foto locale separata, deduplicazione ricerca e scansioni tecniche fuori dal rendering. Benchmark dispositivo aperto.

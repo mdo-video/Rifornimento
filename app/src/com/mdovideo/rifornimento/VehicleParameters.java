@@ -16,13 +16,15 @@ final class VehicleParameters{
         return 0;
     }
     private static String consumptionSource(String model,String details){return TankCatalog.quboNaturalPower(model,details)?"Fiat · consumo combinato dichiarato (stima prudenziale)":"Lancia · WLTP dicembre 2021 (limite superiore)";}
-    static void fillMissing(Context c){
+    static void fillKnown(Context c){fillMissing(c,false);}
+    static void fillMissing(Context c){fillMissing(c,true);}
+    private static void fillMissing(Context c,boolean scan){
         if(Prefs.carModel(c).isEmpty())return;
         synchronized(Garage.class){
             String model=Prefs.carModel(c),details=Prefs.carDetails(c);
             for(int fuel:Prefs.supportedFuels(c)){
                 if(Prefs.tankCapacityFor(c,fuel)<=0){
-                    double value=TankCatalog.lookup(c,model,details,fuel);if(value>0)Prefs.suggestTank(c,fuel,value);
+                    double value=scan?TankCatalog.lookup(c,model,details,fuel):TankCatalog.officialCapacity(model,details,fuel);if(value>0)Prefs.suggestTank(c,fuel,value);
                 }
                 double cons=officialConsumption(model,details,fuel);
                 if(cons>0)Prefs.suggestConsumption(c,fuel,cons,consumptionSource(model,details));
@@ -125,8 +127,25 @@ final class VehicleParameters{
         }catch(Exception e){android.util.Log.w("Rifornimento","Verifica tariffa ACI",e);}
     }
     private static final java.util.concurrent.ExecutorService autoWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static final Map<String,Long> autoAttempts=new HashMap<>();
+    private static String profileState(Context c,String id){
+        SharedPreferences p=Garage.profile(c,id);
+        String model=p.getString("car",""),details=p.getString("carDetails","");
+        StringBuilder s=new StringBuilder(model+"|"+details);
+        for(int fuel=0;fuel<4;fuel++){String k=Prefs.parameterKey(model,details,fuel);s.append('|').append(p.getFloat(k,0)).append('|').append(p.getFloat("cons:"+k,0)).append('|').append(p.getFloat("aci_ref:"+k,0));}
+        return s.toString();
+    }
     static void completeAutomatically(Activity a,String id,Runnable done){
         final Context c=a.getApplicationContext();
+        if(!pendingData(c,id))return;
+        SharedPreferences p=Garage.profile(c,id);
+        String signature=id+"|"+profileState(c,id)+"|"+CatalogFiles.installed(c).lastModified();
+        synchronized(autoAttempts){
+            long now=System.currentTimeMillis();Long last=autoAttempts.get(signature);
+            if(last!=null&&now-last>=0&&now-last<10*60*1000L)return;
+            if(autoAttempts.size()>100)autoAttempts.clear();autoAttempts.put(signature,now);
+        }
+        final String before=profileState(c,id);
         autoWorker.execute(()->{
             try{
                 if(!Garage.ids(c).contains(id))return;
@@ -134,7 +153,7 @@ final class VehicleParameters{
                 if(pendingData(c,id)&&!CatalogSync.recent(c)){CatalogSync.refreshQuiet(c);fillSavedProfile(c,id);recoverAci(c,id);}
                 FuelWidgets.redraw(c);
             }catch(Exception e){android.util.Log.w("Rifornimento","Completamento profilo",e);}
-            finally{a.runOnUiThread(()->{if(!a.isFinishing()&&!a.isDestroyed())done.run();});}
+            finally{if(!before.equals(profileState(c,id)))a.runOnUiThread(()->{if(!a.isFinishing()&&!a.isDestroyed())done.run();});}
         });
     }
     static void refreshGarage(final Activity a,final Runnable done){

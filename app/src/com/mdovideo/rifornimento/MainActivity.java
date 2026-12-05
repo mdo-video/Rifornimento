@@ -117,7 +117,9 @@ public class MainActivity extends ThemedActivity {
         UpdateJob.schedule(this);
         PriceJob.schedule(this);
         if (!Prefs.setupDone(this)) return;
-        VehicleParameters.fillMissing(this);
+        VehicleParameters.fillKnown(this);
+        final String vehicleId=Garage.active(this);
+        VehicleParameters.completeAutomatically(this,vehicleId,()->{if(foreground&&vehicleId.equals(Garage.active(this)))render();});
         if (android.os.Build.VERSION.SDK_INT>=33 && !UpdateJob.permissionGranted(this) && !UpdateJob.prefs(this).getBoolean("asked_v135",false)) {
             UpdateJob.prefs(this).edit().putBoolean("asked_v135",true).apply();
             requestPermissions(new String[]{UpdateJob.PERMISSION}, 2);

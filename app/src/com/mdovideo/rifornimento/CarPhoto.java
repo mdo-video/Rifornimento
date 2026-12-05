@@ -11,6 +11,12 @@ import java.util.*;
 
 final class CarPhoto {
  private static final java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(3);
+ // Local thumbnails never wait behind remote Wikimedia requests.
+ private static final java.util.concurrent.ExecutorService local=java.util.concurrent.Executors.newFixedThreadPool(2);
+ private static final Map<String,List<Runnable>> waiting=new HashMap<>();
+ private static final android.util.LruCache<String,Bitmap> decoded=new android.util.LruCache<String,Bitmap>(8*1024*1024){
+  @Override protected int sizeOf(String key,Bitmap bmp){return bmp.getByteCount();}
+ };
  private static final Map<String,Long> misses=Collections.synchronizedMap(new HashMap<String,Long>());
  private static final Object[] locks=new Object[32];
  static{for(int i=0;i<locks.length;i++)locks[i]=new Object();}
@@ -56,11 +62,40 @@ final class CarPhoto {
   view.setTag(token);view.setContentDescription("Immagine indicativa di "+Ui.shortVehicle(car));
   view.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
   if(status!=null){status.setText(color==0?"Ricerca foto della serie…":"Colore: "+colorName(color)+" · ricerca foto");status.setVisibility(android.view.View.VISIBLE);}
-  pool.execute(()->{
-   try{
-    File[] pair=resolve(a.getApplicationContext(),id,car,details,color,false);
+  final android.content.Context ctx=a.getApplicationContext();
+  Runnable publish=()->{
+   try{showPair(a,view,token,status,car,details,color,cached(ctx,id,car,details,color));}
+   catch(Exception e){android.util.Log.w("Rifornimento","Lettura foto",e);}
+  };
+  local.execute(()->{
+   if(cached(ctx,id,car,details,color)!=null){publish.run();return;}
+   String lookup=cacheKey(color,car,details);
+   boolean start;
+   synchronized(waiting){
+    List<Runnable> callbacks=waiting.get(lookup);start=callbacks==null;
+    if(start){callbacks=new ArrayList<>();waiting.put(lookup,callbacks);}
+    callbacks.add(publish);
+   }
+   if(start)pool.execute(()->{
+    try{resolve(ctx,id,car,details,color,false);}
+    finally{
+     List<Runnable> callbacks;synchronized(waiting){callbacks=waiting.remove(lookup);}
+     if(callbacks!=null)for(Runnable callback:callbacks)local.execute(callback);
+    }
+   });
+  });
+ }
+ private static File[] cached(android.content.Context ctx,String id,String car,String details,int color){
+  File own=personal(ctx,id,car,details);if(own.isFile())return new File[]{own};
+  String k=cacheKey(color,car,details);
+  File image=new File(ctx.getCacheDir(),k+".jpg"),credit=new File(ctx.getCacheDir(),k+".txt");
+  return image.isFile()&&credit.isFile()?new File[]{image,credit}:null;
+ }
+ private static void showPair(Activity a,ImageView view,String token,TextView status,String car,String details,int color,File[] pair)throws Exception{
     if(pair==null){photoStatus(a,view,token,status,era(car,details)>0?"Foto della serie non trovata":color==0?"Foto non disponibile":"Colore: "+colorName(color)+" · foto non trovata");return;}
-    Bitmap bmp=BitmapFactory.decodeFile(pair[0].getPath());if(bmp==null)return;
+    String bitmapKey=pair[0].getPath()+":"+pair[0].lastModified()+":"+pair[0].length();
+    Bitmap bmp=decoded.get(bitmapKey);
+    if(bmp==null){bmp=BitmapFactory.decodeFile(pair[0].getPath());if(bmp==null)return;decoded.put(bitmapKey,bmp);}
     String[] lines=pair.length==1?new String[]{"Foto personale · salvata sul dispositivo"}:new String(read(new FileInputStream(pair[1]),20000),"UTF-8").split("\n",3);
     boolean own=pair.length==1;
     boolean simulated=!own&&lines[0].contains("colore simulato");
@@ -69,14 +104,13 @@ final class CarPhoto {
     if(color>0&&!own&&!verified&&!simulated)lines[0]+=" · colore scelto non verificato ("+colorName(color)+")";
     display(a,view,token,bmp,lines);
     photoStatus(a,view,token,status,message);
-   }catch(Exception e){android.util.Log.w("Rifornimento","Foto veicolo non disponibile",e);}
-  });
  }
  private static void photoStatus(Activity a,ImageView view,String token,TextView status,String message){
   if(status==null)return;
   a.runOnUiThread(()->{if(!a.isFinishing()&&!a.isDestroyed()&&token.equals(view.getTag())){status.setText(message);status.setVisibility(message.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);}});
  }
  private static File[] resolve(android.content.Context ctx,String id,String car,String details,int color,boolean force){
+  if(!force){File[] hit=cached(ctx,id,car,details,color);if(hit!=null)return hit;}
   File own=personal(ctx,id,car,details);if(own.isFile())return new File[]{own};
   String key=cacheKey(color,car,details),previous=key((color==0?"v5 ":"v7 ")+color+" "+car+" "+details);
   File image=new File(ctx.getCacheDir(),key+".jpg"),credit=new File(ctx.getCacheDir(),key+".txt");
@@ -84,15 +118,16 @@ final class CarPhoto {
   synchronized(locks[(key.hashCode()&0x7fffffff)%locks.length]){
    if(force||!image.isFile()||!credit.isFile()){
     Long miss=misses.get(key);
-    if(force||miss==null||System.currentTimeMillis()-miss>=300000){
+    long absent=ctx.getSharedPreferences("photo_misses_v12",0).getLong(key,0),age=System.currentTimeMillis()-absent;
+    if(force||((miss==null||System.currentTimeMillis()-miss>=300000)&&(absent==0||age<0||age>=15*60*1000L))){
      File fresh=null,attribution=null;
      try{
       fresh=File.createTempFile("photo-refresh-",".jpg",ctx.getCacheDir());
       attribution=File.createTempFile("photo-refresh-",".txt",ctx.getCacheDir());
       if(search(ctx,car,details,color,fresh,attribution)){
        if(!fresh.renameTo(image)||!attribution.renameTo(credit))throw new IOException("Cache non aggiornata");
-       misses.remove(key);failures.remove(key);
-      }else{misses.put(key,System.currentTimeMillis());failures.put(key,"Nessuna immagine libera corrispondente");}
+       misses.remove(key);failures.remove(key);ctx.getSharedPreferences("photo_misses_v12",0).edit().remove(key).apply();
+      }else{misses.put(key,System.currentTimeMillis());failures.put(key,"Nessuna immagine libera corrispondente");ctx.getSharedPreferences("photo_misses_v12",0).edit().putLong(key,System.currentTimeMillis()).apply();}
      }catch(Exception e){misses.put(key,System.currentTimeMillis());failures.put(key,safeError(e));android.util.Log.w("Rifornimento","Ricerca foto",e);}
      finally{if(fresh!=null)fresh.delete();if(attribution!=null)attribution.delete();}
     }
@@ -219,6 +254,21 @@ final class CarPhoto {
    }
   });
  }
+ private static Map<String,List<String[]>> photoIndex;
+ private static synchronized List<String[]> indexFor(android.content.Context ctx,String model){
+  if(photoIndex==null){
+   Map<String,List<String[]>> loaded=new HashMap<>();
+   try(BufferedReader br=new BufferedReader(new InputStreamReader(ctx.getAssets().open("photo-index.tsv"),"UTF-8"))){
+    String line;while((line=br.readLine())!=null){
+     String[] parts=line.split("\\t",-1);if(parts.length!=3)continue;
+     List<String[]> rows=loaded.get(parts[0]);if(rows==null){rows=new ArrayList<>();loaded.put(parts[0],rows);}
+     rows.add(new String[]{parts[1],parts[2]});
+    }
+   }catch(IOException ignored){}
+   photoIndex=loaded;
+  }
+  List<String[]> rows=photoIndex.get(PhotoGeneration.slug(model));return rows==null?Collections.emptyList():rows;
+ }
  private static final class RankedPhoto{
   JSONObject info;int score;String note;
   RankedPhoto(JSONObject i,int s,String n){info=i;score=s;note=n;}
@@ -230,6 +280,7 @@ final class CarPhoto {
   // not proof of later model years: use only its stated start.
   int now=Calendar.getInstance().get(Calendar.YEAR);
   ArrayList<RankedPhoto> allCandidates=new ArrayList<>();
+  Map<String,JSONObject> metadata=new HashMap<>();
   for(String language:new String[]{"it","en"}){
    try{
     String prefix="https://"+language+".wikipedia.org/w/api.php?action=parse&format=json&redirects=1&page="+URLEncoder.encode(model,"UTF-8");
@@ -250,13 +301,10 @@ final class CarPhoto {
     if(names!=null)for(int j=0;j<names.length();j++){String f=names.optString(j);if(f.matches("(?i).*\\.(?:jpg|jpeg|png|webp)$"))files.add(f);}
     // The optional manifest is CC0 metadata only. Join by explicit ordinal and
     // exact model slug, never by whole-frame color or a guessed generation.
-    try(BufferedReader br=new BufferedReader(new InputStreamReader(ctx.getAssets().open("photo-index.tsv"),"UTF-8"))){
-     String line;int added=0;
-     while((line=br.readLine())!=null&&added<80){
-      String[] p=line.split("\\t",-1);
-      if(p.length==3&&p[0].equals(PhotoGeneration.slug(model))&&PhotoGeneration.ordinalMatch(chosen,p[1])&&files.add(p[2]))added++;
-     }
-    }catch(IOException ignored){}
+    int added=0;
+    for(String[] row:indexFor(ctx,model)){
+     if(PhotoGeneration.ordinalMatch(chosen,row[0])&&files.add(row[1])&&++added>=80)break;
+    }
     // Query the actual generation category, not the model's generic category.
     String category=PhotoGeneration.category(model,chosen);
     if(!category.isEmpty()){
@@ -268,12 +316,20 @@ final class CarPhoto {
     }
     ArrayList<RankedPhoto> candidates=new ArrayList<>();ArrayList<String> batch=new ArrayList<>(files);
     for(int offset=0;offset<Math.min(batch.size(),120);offset+=20){
-     StringBuilder titles=new StringBuilder();for(int j=offset;j<Math.min(batch.size(),offset+20);j++){if(titles.length()>0)titles.append('|');titles.append("File:").append(batch.get(j));}
+     StringBuilder titles=new StringBuilder();ArrayList<JSONObject> results=new ArrayList<>();
+     for(int j=offset;j<Math.min(batch.size(),offset+20);j++){
+      String filename="File:"+batch.get(j),k=filename.replace('_',' ').trim();
+      JSONObject cached=metadata.get(k);if(cached!=null){results.add(cached);continue;}
+      if(titles.length()>0)titles.append('|');titles.append(filename);
+     }
      try{
-      JSONObject result=pages(COMMONS+"?action=query&format=json"+INFO+"&titles="+URLEncoder.encode(titles.toString(),"UTF-8"));
-      for(Iterator<String> it=result.keys();it.hasNext();){
+      if(titles.length()>0){
+       JSONObject result=pages(COMMONS+"?action=query&format=json"+INFO+"&titles="+URLEncoder.encode(titles.toString(),"UTF-8"));
+       for(Iterator<String> it=result.keys();it.hasNext();){JSONObject page=result.getJSONObject(it.next());metadata.put(page.optString("title").replace('_',' ').trim(),page);results.add(page);}
+      }
+      for(JSONObject page:results){
        try{
-        JSONObject page=result.getJSONObject(it.next()),info=page.getJSONArray("imageinfo").getJSONObject(0),meta=info.getJSONObject("extmetadata");
+        JSONObject info=page.getJSONArray("imageinfo").getJSONObject(0),meta=info.getJSONObject("extmetadata");
         String title=page.optString("title"),description=val(meta,"ImageDescription");
         StringBuilder categories=new StringBuilder();JSONArray tags=page.optJSONArray("categories");
         if(tags!=null)for(int j=0;j<tags.length();j++){JSONObject tag=tags.optJSONObject(j);if(tag!=null)categories.append(' ').append(tag.optString("title"));}

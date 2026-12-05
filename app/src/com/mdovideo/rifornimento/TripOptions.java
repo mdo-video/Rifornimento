@@ -10,8 +10,13 @@ final class TripOptions {
     static String format(double rate){return String.format(Locale.ITALY,"%.4f",rate);}
     static double suggestion(Activity a){
         if(year()!=2026)return 0;
+        double cached=cachedSuggestion(a);if(cached>0)return cached;
+        AciCatalog.Entry exact=AciCatalog.exact(AciCatalog.match(a));return exact==null?0:exact.rate;
+    }
+    static double cachedRate(Activity a){double saved=Prefs.aciRate(a);return saved>0&&Prefs.aciYear(a)==year()?saved:cachedSuggestion(a);}
+    private static double cachedSuggestion(Activity a){
+        if(year()!=2026)return 0;
         if(Prefs.aciReference(a)>0)return Prefs.aciReference(a);
-        AciCatalog.Entry exact=AciCatalog.exact(AciCatalog.match(a));if(exact!=null)return exact.rate;
         if(Prefs.factoryFuel(a)!=0)return 0;
         String name=(Prefs.carModel(a)+" "+Prefs.carDetails(a)).toLowerCase(Locale.ROOT);
         if(name.contains("fiat")&&name.contains("panda")&&name.contains("twinair")&&(name.contains("0.9")||name.contains("0,9"))&&(name.contains("85 hp")||name.contains("85 cv")||name.contains("85cv"))&&name.contains("fwd")&&!name.contains("4x4")&&!name.contains("cross"))return .3540;
