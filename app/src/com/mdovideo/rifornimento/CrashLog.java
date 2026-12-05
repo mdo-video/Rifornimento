@@ -13,6 +13,7 @@ public class CrashLog extends Application {
     private static File report(Context c){return new File(c.getFilesDir(),"last_crash.txt");}
     @Override public void onCreate(){
         super.onCreate();
+        if(!BackupStore.recover(this))android.util.Log.e("Rifornimento","Recupero backup in attesa; non sovrascrivere i dati");
         final Thread.UncaughtExceptionHandler original=Thread.getDefaultUncaughtExceptionHandler();
         if(original==null)return;
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler(){public void uncaughtException(Thread t,Throwable e){

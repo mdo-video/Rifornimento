@@ -1615,5 +1615,6 @@ public class MainActivity extends Activity {
         });
         page.bottom.setVisibility(View.VISIBLE);
         page.bottom.addView(go, new LinearLayout.LayoutParams(-1, -2));
+        Button restore=Ui.button(this,"Ho già un backup",Ui.TEXT_ONLY);restore.setOnClickListener(new View.OnClickListener(){public void onClick(View v){startActivity(new Intent(MainActivity.this,BackupActivity.class));}});page.bottom.addView(restore,Ui.wide(this,4));
     }
 }

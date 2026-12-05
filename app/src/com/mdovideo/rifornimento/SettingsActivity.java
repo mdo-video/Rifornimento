@@ -131,6 +131,8 @@ public class SettingsActivity extends Activity {
         col.addView(Ui.settingRow(this,R.drawable.i_trend,"Fonte prezzi MIMIT",Prefs.livePrices(this)?"Osservaprezzi + CSV · zona approssimata":"CSV giornaliero",0,null,new View.OnClickListener(){public void onClick(View w){
             Ui.choiceSheet(a,"Fonte prezzi","Il portale riceve solo le coordinate arrotondate della zona. Fonte: MIMIT Osservaprezzi.",new String[]{"Osservaprezzi + CSV","Solo CSV giornaliero"},new String[]{"Ricerca in primo piano, CSV di riserva","Nessun invio della posizione al portale"},new int[]{R.drawable.i_trend,R.drawable.i_fuel},Prefs.livePrices(a)?0:1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){Prefs.setLivePrices(a,n==0);build();}});
         }}),Ui.wide(this,4));
+        Ui.section(col,"Dati personali");
+        col.addView(Ui.settingRow(this,R.drawable.i_history,"Backup e ripristino","Esporta o trasferisci garage, storico e preferenze",0,null,new View.OnClickListener(){public void onClick(View v){startActivity(new Intent(SettingsActivity.this,BackupActivity.class));}}),Ui.wide(this,4));
         // ---- App ----
         Ui.section(col, "App");
         col.addView(Ui.settingRow(this,R.drawable.i_update,"Notifiche aggiornamenti",UpdateJob.allowed(this)?"Attive · controllo ogni 15 min circa":"Disattivate · tocca per abilitarle",0,null,new View.OnClickListener(){public void onClick(View v){Intent i=new Intent("android.settings.APP_NOTIFICATION_SETTINGS");i.putExtra("android.provider.extra.APP_PACKAGE",getPackageName());try{startActivity(i);}catch(Exception e){startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));}}}),Ui.wide(this,4));

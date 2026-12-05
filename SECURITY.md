@@ -9,3 +9,6 @@ The existing beta signing private key must be treated as compromised because it 
 4. Stop legacy distribution after migration, remove archived key from current tree and review history/release assets. Deleting a public copy does not revoke a key already copied.
 
 Official documentation: https://developer.android.com/studio/publish/app-signing and https://developer.android.com/tools/apksigner .
+
+## 1.59
+Portable backup and restore implemented using Android's Storage Access Framework. Versioned format with SHA-256 integrity (not encryption or authentication), strict allowlist, bounded size, preview, staged profiles and rollback journal. Export includes saved trip addresses; keep the file private. Real-device export/import and clean-install migration must be tested before rotating the signature. Legacy key remains in use for this transitional build. No new key generated or uploaded.

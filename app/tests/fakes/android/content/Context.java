@@ -10,6 +10,7 @@ public class Context{
  public static class Assets{public InputStream open(String name)throws IOException{throw new FileNotFoundException(name);}}
  static class Mem implements SharedPreferences{
   final Map<String,Object> values=new HashMap<String,Object>();
+  public Map<String,?> getAll(){return new HashMap<String,Object>(values);}
   public String getString(String k,String d){return (String)values.getOrDefault(k,d);}
   public int getInt(String k,int d){return (Integer)values.getOrDefault(k,d);}
   public long getLong(String k,long d){return (Long)values.getOrDefault(k,d);}
