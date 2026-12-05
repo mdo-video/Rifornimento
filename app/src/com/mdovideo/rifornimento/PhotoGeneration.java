@@ -1,0 +1,74 @@
+package com.mdovideo.rifornimento;
+import java.util.*;
+import java.util.regex.*;
+import java.text.Normalizer;
+/** Conservative generation interval matching; no model-specific year defaults. */
+final class PhotoGeneration {
+ static String norm(String s){return Normalizer.normalize(s==null?"":s,Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+"," ").trim().replaceAll(" +"," ");}
+ static String slug(String s){return norm(s).replace(' ','-');}
+ static final String[] ORD={"first","second","third","fourth","fifth","sixth","seventh","eighth","ninth","tenth","eleventh","twelfth"};
+ static final String[] IT={"prima","seconda","terza","quarta","quinta","sesta","settima","ottava","nona","decima","undicesima","dodicesima"};
+ static final String[] ROM={"i","ii","iii","iv","v","vi","vii","viii","ix","x","xi","xii"};
+ static final Pattern RANGE=Pattern.compile("(?<!\\d)((?:19|20)\\d{2})\\s*[-–—−]\\s*((?:19|20)\\d{2}|present|presente|oggi|current|attuale|in produzione)(?!\\d)",Pattern.CASE_INSENSITIVE);
+ static final Pattern YEAR=Pattern.compile("(?<!\\d)(?:19|20)\\d{2}(?!\\d)");
+ static final class Period {
+  final String section,heading;final int start,end,ordinal;
+  Period(String s,String h,int a,int b,int o){section=s;heading=h;start=a;end=b;ordinal=o;}
+ }
+ static int ordinal(String heading){
+  String t=norm(heading);
+  for(int i=0;i<ORD.length;i++){
+   String group="(?:"+ORD[i]+"|"+IT[i]+"|"+ROM[i]+"|"+(i+1)+"(?:st|nd|rd|th)?)";
+   if(t.matches(".*\\b"+group+"\\s+(?:generation|generazione|serie|series)\\b.*")||t.matches(".*\\b(?:generation|generazione|serie|series|mk|mark)\\s+"+group+"\\b.*")||t.matches(".*\\bmk"+(i+1)+"\\b.*"))return i+1;
+  }
+  return 0;
+ }
+ static Period period(String section,String heading,String model,int now){
+  String n=norm(heading),m=norm(model);if(n.isEmpty()||m.isEmpty())return null;
+  String family=m.substring(m.indexOf(' ')+1);
+  // A dated model heading, or an explicitly named generation/series.
+  if(!(n.contains("generation")||n.contains("generazione")||n.contains("serie")||n.contains("series")||n.contains("facelift")||n.contains("restyling")||n.contains("mk")||(" "+n+" ").contains(" "+family+" ")))return null;
+  if(n.matches(".*\\b(?:sales|vendite|recall|richiami|motori|engines|motorizzazioni|motorsport|concept|awards|premi|production figures|sicurezza|safety)\\b.*"))return null;
+  Matcher r=RANGE.matcher(heading);
+  if(r.find()){
+   int start=Integer.parseInt(r.group(1)),end=r.group(2).matches("\\d{4}")?Integer.parseInt(r.group(2)):now;
+   if(start<=end&&end<=now+1)return new Period(section,heading,start,end,ordinal(heading));
+  }
+  Matcher y=YEAR.matcher(heading);if(y.find())return new Period(section,heading,Integer.parseInt(y.group()),0,ordinal(heading));
+  return null;
+ }
+ static Period select(List<Period> input,int start,int end){
+  if(start<1886||end<start)return null;
+  ArrayList<Period> sorted=new ArrayList<>(input);sorted.sort((x,y)->Integer.compare(x.start,y.start));
+  Period best=null;
+  for(int i=0;i<sorted.size();i++){
+   Period p=sorted.get(i);int limit=p.end;
+   if(limit==0){for(int j=i+1;j<sorted.size();j++)if(sorted.get(j).start>p.start){limit=sorted.get(j).start-1;break;}}
+   if(limit==0||start<p.start||end>limit)continue;
+   if(best!=null)return null; // competing intervals, not a confident identification
+   best=new Period(p.section,p.heading,p.start,limit,p.ordinal);
+  }
+  return best;
+ }
+ static int[] years(String details){
+  Matcher y=Pattern.compile("/\\s*((?:19|20)\\d{2})(?:\\s*[-–—]\\s*((?:19|20)\\d{2})?)?").matcher(details==null?"":details);
+  if(!y.find())return new int[]{0,0};
+  int start=Integer.parseInt(y.group(1));return new int[]{start,y.group(2)==null?start:Integer.parseInt(y.group(2))};
+ }
+ static boolean modelMatch(String model,String evidence){
+  String e=" "+norm(evidence)+" ";for(String word:norm(model).split(" "))if(!word.isEmpty()&&!e.contains(" "+word+" "))return false;return true;
+ }
+ static boolean ordinalMatch(Period p,String slug){
+  if(p.ordinal<=0||p.ordinal>ORD.length)return false;
+  return norm(slug).equals(ORD[p.ordinal-1])||norm(slug).equals("mk"+p.ordinal)||norm(slug).equals("mk "+p.ordinal);
+ }
+ static int score(String title,String description,int color){
+  String t=norm(title),d=norm(description);
+  if((" "+t+" ").matches(".*\\b(?:interior|engine|logo|dashboard|wheel|brochure|badge|wordmark|diagram|drawing|concept|instrument|cockpit|seat|seats|chassis|crash|steering|motor|innenraum|schema)\\b.*"))return -1;
+  int score=10;
+  if((t+" "+d).matches(".*\\b(?:front|frontal|frontale|vorne|avant)\\b.*"))score+=40;
+  if((t+" "+d).matches(".*\\b(?:rear|heck|posteriore|arriere)\\b.*"))score-=8;
+  if(color>0&&PhotoColor.matches(color,title+" "+description))score+=100;
+  return score;
+ }
+}

@@ -73,3 +73,6 @@ Conservare il valore grezzo per fonte catalogo, derivare il valore operativo cen
 
 ## Inserimento auto 1.74.2
 Ricerca e conferma breve, niente revisione obbligatoria dopo salvataggio. Auto espansione atomica entro 20 posti. Recupero dati per ID su worker, refresh cataloghi silenzioso con limite temporale. Dati mancanti non bloccano la creazione, ma non autorizzano calcoli privi di parametri; ACI solo riferimento esatto.
+
+## Foto 1.74.3
+Per modelli non curati, generazione da sezioni datate Wikipedia IT/EN; intervalli concorrenti rifiutati. Candidati della sezione e indice CC0 CarImages unito solo su modello e ordinale espliciti. Verifica licenze Commons, ordinamento metadati colore/vista, cache v11. Foto personali preservate. Fonti e limiti in PHOTO-DATA.md.

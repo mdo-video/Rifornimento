@@ -121,3 +121,6 @@ Stima di viaggio separata dai dati grezzi, applicata anche a profili catalogo es
 
 ### 1.74.2 — onboarding veicolo rapido
 Un solo salvataggio dopo la scelta della variante, recupero dati non bloccante, espansione gratuita entro 20 posti. Profili incompleti consentiti senza dati inventati; copertura cataloghi ancora aperta.
+
+### 1.74.3 — ricerca fotografica generale per generazione
+Importazione indice CarImages opzionale e selezione da sezioni datate, test sintetici su 24 famiglie. Verifica live e copertura ancora aperte.

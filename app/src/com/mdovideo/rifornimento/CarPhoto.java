@@ -22,7 +22,7 @@ final class CarPhoto {
  static String colorName(int color){return PhotoColor.label(color);}
  private static String modelFamily(String car){return Ui.shortVehicle(car).replaceFirst("(?i)\\s+\\d[.,]\\d+\\s*(?:L\\b|\\s|$).*","").trim();}
  private static int era(String car,String details){return PhotoEra.era(modelFamily(car),PhotoEra.firstYear(details));}
- private static String cacheKey(int color,String car,String details){return key((era(car,details)==2021&&color==2?"v10 ":era(car,details)>0?"v9 ":color==0?"v6 ":"v8 ")+color+" "+car+" "+details);}
+ private static String cacheKey(int color,String car,String details){return key("v11 "+color+" "+car+" "+details);}
  private static String key(String value){return UUID.nameUUIDFromBytes(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();}
  private static File personal(android.content.Context c,String id,String car,String details){return new File(c.getFilesDir(),"car-photo-"+key(id+" "+car+" "+details)+".jpg");}
  static boolean hasPersonal(android.content.Context c,String id,String car,String details){return personal(c,id,car,details).isFile();}
@@ -55,7 +55,7 @@ final class CarPhoto {
   final String token=id+"|"+car+"|"+details+"|"+color;
   view.setTag(token);view.setContentDescription("Immagine indicativa di "+Ui.shortVehicle(car));
   view.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-  if(status!=null){status.setText(color==0?"":"Colore: "+colorName(color)+" · ricerca foto");status.setVisibility(color==0?android.view.View.GONE:android.view.View.VISIBLE);}
+  if(status!=null){status.setText(color==0?"Ricerca foto della serie…":"Colore: "+colorName(color)+" · ricerca foto");status.setVisibility(android.view.View.VISIBLE);}
   pool.execute(()->{
    try{
     File[] pair=resolve(a.getApplicationContext(),id,car,details,color,false);
@@ -65,7 +65,7 @@ final class CarPhoto {
     boolean own=pair.length==1;
     boolean simulated=!own&&lines[0].contains("colore simulato");
     boolean verified=color>0&&!own&&!simulated&&pair[0].getName().equals(cacheKey(color,car,details)+".jpg")&&!lines[0].contains("colore non corrispondente");
-    String message=own?"Foto personale":simulated?"Colore: "+colorName(color)+" · simulato":color==0?(era(car,details)>0?"Serie compatibile · foto indicativa":""):lines[0].contains("colore non corrispondente")?"Serie corretta · colore diverso":verified?"Colore: "+colorName(color)+(lines[0].contains("tonalità vicina")?" · tonalità vicina":" · da descrizione foto"):"Colore: "+colorName(color)+" · foto indicativa";
+    String message=own?"Foto personale":simulated?"Colore: "+colorName(color)+" · simulato":color==0?"Serie compatibile · foto indicativa":lines[0].contains("colore non corrispondente")?"Serie corretta · colore diverso":verified?"Colore: "+colorName(color)+(lines[0].contains("tonalità vicina")?" · tonalità vicina":" · da descrizione foto"):"Colore: "+colorName(color)+" · foto indicativa";
     if(color>0&&!own&&!verified&&!simulated)lines[0]+=" · colore scelto non verificato ("+colorName(color)+")";
     display(a,view,token,bmp,lines);
     photoStatus(a,view,token,status,message);
@@ -89,7 +89,7 @@ final class CarPhoto {
      try{
       fresh=File.createTempFile("photo-refresh-",".jpg",ctx.getCacheDir());
       attribution=File.createTempFile("photo-refresh-",".txt",ctx.getCacheDir());
-      if(search(car,details,color,fresh,attribution)){
+      if(search(ctx,car,details,color,fresh,attribution)){
        if(!fresh.renameTo(image)||!attribution.renameTo(credit))throw new IOException("Cache non aggiornata");
        misses.remove(key);failures.remove(key);
       }else{misses.put(key,System.currentTimeMillis());failures.put(key,"Nessuna immagine libera corrispondente");}
@@ -98,19 +98,11 @@ final class CarPhoto {
     }
    }
    if(image.isFile()&&credit.isFile())return new File[]{image,credit};
-   if(era(car,details)>0)return null; // No old, unvalidated generation fallback.
-   if(oldImage.isFile()&&oldCredit.isFile())return new File[]{oldImage,oldCredit};
-   if(color>0){
-    for(String version:new String[]{"v6 "+color+" ","v5 "+color+" ","v6 0 ","v5 0 "}){
-     String fallback=key(version+car+" "+details);
-     File f=new File(ctx.getCacheDir(),fallback+".jpg"),creditFallback=new File(ctx.getCacheDir(),fallback+".txt");
-     if(f.isFile()&&creditFallback.isFile())return new File[]{f,creditFallback};
-    }
-   }
+   // Previous caches were not generation-validated. Keep personal photos only.
    return null;
   }
  }
- private static boolean search(String car,String details,int color,File image,File credit)throws Exception{
+ private static boolean search(android.content.Context ctx,String car,String details,int color,File image,File credit)throws Exception{
      Exception networkFailure=null;
      String year=""; java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:19|20)[0-9]{2}").matcher(details); if(m.find())year=m.group();
      String model=modelFamily(car);
@@ -124,6 +116,11 @@ final class CarPhoto {
      }
      int era=PhotoEra.era(model,PhotoEra.firstYear(details));
      boolean saved=false;
+     // For uncurated models use dated generation sections first. Never choose a
+     // generic article lead image or generic model results for a dated vehicle.
+     if(era==0&&generation.isEmpty()){
+      return structuredPhoto(ctx,model,details,color,image,credit);
+     }
      // Prefer the model article's freely licensed lead image; verify its Commons
      // file metadata independently. Known generation and preferred color are
      // attempted with the existing search first, rather than silently ignoring them.
@@ -221,6 +218,69 @@ final class CarPhoto {
     }
    }
   });
+ }
+ private static final class RankedPhoto{
+  JSONObject info;int score;String note;
+  RankedPhoto(JSONObject i,int s,String n){info=i;score=s;note=n;}
+ }
+ private static boolean structuredPhoto(android.content.Context ctx,String model,String details,int color,File image,File credit)throws Exception{
+  int[] years=PhotoGeneration.years(details);
+  if(years[0]==0)return false;
+  // A catalog range must fit one generation. An open-ended engine range is
+  // not proof of later model years: use only its stated start.
+  int now=Calendar.getInstance().get(Calendar.YEAR);
+  for(String language:new String[]{"it","en"}){
+   try{
+    String prefix="https://"+language+".wikipedia.org/w/api.php?action=parse&format=json&redirects=1&page="+URLEncoder.encode(model,"UTF-8");
+    JSONObject parsed=new JSONObject(new String(get(prefix+"&prop=sections%7Cdisplaytitle",2000000),"UTF-8")).getJSONObject("parse");
+    if(!PhotoGeneration.norm(parsed.optString("title")).equals(PhotoGeneration.norm(model)))continue;
+    JSONArray sections=parsed.optJSONArray("sections");if(sections==null)continue;
+    ArrayList<PhotoGeneration.Period> periods=new ArrayList<>();
+    for(int i=0;i<sections.length();i++){
+     JSONObject sec=sections.getJSONObject(i);
+     if(!"2".equals(sec.optString("level")))continue;
+     String heading=Html.fromHtml(sec.optString("line")).toString();
+     PhotoGeneration.Period p=PhotoGeneration.period(sec.optString("index"),heading,model,now);if(p!=null)periods.add(p);
+    }
+    PhotoGeneration.Period chosen=PhotoGeneration.select(periods,years[0],years[1]);if(chosen==null)continue;
+    JSONObject content=new JSONObject(new String(get(prefix+"&prop=images&section="+URLEncoder.encode(chosen.section,"UTF-8"),2000000),"UTF-8")).getJSONObject("parse");
+    JSONArray names=content.optJSONArray("images");LinkedHashSet<String> files=new LinkedHashSet<>();
+    if(names!=null)for(int j=0;j<names.length();j++){String f=names.optString(j);if(f.matches("(?i).*\\.(?:jpg|jpeg|png|webp)$"))files.add(f);}
+    // The optional manifest is CC0 metadata only. Join by explicit ordinal and
+    // exact model slug, never by whole-frame color or a guessed generation.
+    try(BufferedReader br=new BufferedReader(new InputStreamReader(ctx.getAssets().open("photo-index.tsv"),"UTF-8"))){
+     String line;int added=0;
+     while((line=br.readLine())!=null&&added<80){
+      String[] p=line.split("\\t",-1);
+      if(p.length==3&&p[0].equals(PhotoGeneration.slug(model))&&PhotoGeneration.ordinalMatch(chosen,p[1])&&files.add(p[2]))added++;
+     }
+    }catch(IOException ignored){}
+    ArrayList<RankedPhoto> candidates=new ArrayList<>();ArrayList<String> batch=new ArrayList<>(files);
+    for(int offset=0;offset<Math.min(batch.size(),120);offset+=20){
+     StringBuilder titles=new StringBuilder();for(int j=offset;j<Math.min(batch.size(),offset+20);j++){if(titles.length()>0)titles.append('|');titles.append("File:").append(batch.get(j));}
+     try{
+      JSONObject result=pages(COMMONS+"?action=query&format=json"+INFO+"&titles="+URLEncoder.encode(titles.toString(),"UTF-8"));
+      for(Iterator<String> it=result.keys();it.hasNext();){
+       try{
+        JSONObject page=result.getJSONObject(it.next()),info=page.getJSONArray("imageinfo").getJSONObject(0),meta=info.getJSONObject("extmetadata");
+        String title=page.optString("title"),description=val(meta,"ImageDescription");
+        if(!PhotoGeneration.modelMatch(model,title+" "+description))continue;
+        int captured=PhotoEra.firstYear(val(meta,"DateTimeOriginal"));if(captured>0&&captured<chosen.start)continue;
+        // A filename explicitly identifying another generation is contradictory.
+        int ordinal=PhotoGeneration.ordinal(title);if(ordinal>0&&chosen.ordinal>0&&ordinal!=chosen.ordinal)continue;
+        int score=PhotoGeneration.score(title,description,color);if(score<0)continue;
+        String note=" · serie da sezione "+language+".wikipedia.org: "+chosen.start+"–"+chosen.end;
+        if(color>0&&!PhotoColor.matches(color,title+" "+description))note+=" · colore non corrispondente";
+        candidates.add(new RankedPhoto(info,score,note));
+       }catch(Exception ignored){}
+      }
+     }catch(Exception ignored){}
+    }
+    candidates.sort((x,y)->Integer.compare(y.score,x.score));
+    for(RankedPhoto candidate:candidates)try{if(saveLicensed(candidate.info,image,credit,candidate.note))return true;}catch(Exception ignored){}
+   }catch(Exception ex){android.util.Log.w("Rifornimento","Ricerca serie "+language,ex);}
+  }
+  return false;
  }
  private static JSONObject pages(String url)throws Exception{
   return new JSONObject(new String(get(url,4000000),"UTF-8")).getJSONObject("query").getJSONObject("pages");

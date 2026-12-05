@@ -15,8 +15,8 @@ public class GarageActivity extends ThemedActivity {
     @Override protected void onResume(){
         super.onResume();build();completeActive();
         android.content.SharedPreferences migration=getSharedPreferences("profile_refresh",0);
-        if(!migration.getBoolean("photo_v10_attempted",false)){
-            migration.edit().putBoolean("photo_v10_attempted",true).apply();
+        if(!migration.getBoolean("photo_v11_attempted",false)){
+            migration.edit().putBoolean("photo_v11_attempted",true).apply();
             CarPhoto.refreshGarage(this,false,()->build());
         }
     }

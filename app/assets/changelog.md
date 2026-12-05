@@ -1,6 +1,5 @@
-# Rifornimento 1.74.2 — inserimento auto rapido
+# Rifornimento 1.74.3 — ricerca fotografica per generazione
 
-- Garage: Aggiungi automobile direttamente dalla lista. Cerca variante, conferma una sola volta con colore facoltativo; ampliamento gratuito al salvataggio (3/5/10/15/20) senza altra finestra. Nomi leggibili e dati essenziali nei risultati.
-- Rientro diretto nel Garage: niente scheda obbligatoria di verifica, niente ricerca ACI manuale all'inserimento. Recupero asincrono locale di consumi/serbatoi e riferimento ACI esatto, aggiornamento silenzioso degli archivi quando necessario e non recente. Foto tramite caricatore esistente.
-- Se un consumo manca, salva il profilo senza inventarlo; i calcoli che lo richiedono restano da configurare. Nessuna tariffa ACI o capacità inventata. I livelli reali dei serbatoi rimangono a carico dell'utente; tariffa ACI convenzionale distinta dal rimborso confermato.
-- Non è un nuovo catalogo universale: la copertura dei dati resta quella disponibile. Test di capacità, isolamento e profili incompleti.
+- Nuovo percorso generale: sezioni Wikipedia IT/EN con intervalli di produzione, selezione univoca dell'intervallo, candidati della sezione e indice CarImages per generazioni con ordinale esplicito, ordinamento per colore e vista, verifica live della licenza Commons.
+- Importazione dell'indice CC0 in CI quando disponibile; se fallisce resta la ricerca per sezioni. Nessuna foto generica del modello in assenza di una serie identificabile; nessun riuso cache precedenti non verificate. Foto personali e percorsi specifici Panda/Ypsilon preservati.
+- 24 fixture sintetiche per famiglie diverse e test su intervalli ambigui, colore e vista. Non equivalgono a verifiche fotografiche live o su Android. Copertura delle generazioni e colori incompleta, niente promessa di identificazione esatta del restyling.
