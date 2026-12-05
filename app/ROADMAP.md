@@ -103,3 +103,6 @@ Registro per veicolo con importo, carburante, data, quantità e prezzo unitario 
 
 ### 1.71.1 — Home dashboard e confronto separato
 Home con riepilogo auto/autonomia, livelli individuali, azioni rapide registrazione e viaggio, una raccomandazione, accesso al confronto completo, spesa mensile e stato dati. Confronto in sottoschermata con filtri, ordinamenti e dettagli esistenti. Footer invariato e senza azione sovrapposta. Nessuna modifica al motore. Test Android di entrambe le schermate, ritorno e stati vuoti necessari. 1.72 rimane prossima milestone.
+
+### 1.71.2 — Aspetto e bordo consigliato
+Tre modalità tema per le otto attività, palette semantiche e dialog nativi adattivi; bordo verde discreto per la raccomandazione in Home e confronto. Tema scuro resta predefinito, preferenza locale. Widget launcher non modificati. Verifica visiva e compilazione necessarie; 1.72 resta prossima.

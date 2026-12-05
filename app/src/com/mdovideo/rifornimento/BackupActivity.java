@@ -7,7 +7,7 @@ import android.view.View;
 import android.widget.*;
 import java.io.*;
 import java.util.*;
-public class BackupActivity extends Activity {
+public class BackupActivity extends ThemedActivity {
     private static final int EXPORT=901,IMPORT=902;
     private LinearLayout col;
     private TextView status;

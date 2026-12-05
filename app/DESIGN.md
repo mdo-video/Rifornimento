@@ -13,3 +13,6 @@ Un solo vettore per concetto, in res/drawable/i_*. Footer, impostazioni, pulsant
 
 ## Home dashboard 1.71.1
 La Home è un punto di partenza, non il motore di ricerca completo: auto e autonomia dominanti, azioni rapide, un solo distributore consigliato con nome/prezzo e risparmio secondario, spesa mensile e stato dati. Il confronto completo ha un titolo proprio, back e controlli dedicati. Footer canonico invariato; nessun pulsante fisso aggiuntivo. Dati mancanti espliciti. Non nascondere avvisi di disponibilità e aggiornamento. Verifica su schermi piccoli e font grandi prima di stabilizzare.
+
+## Aspetto 1.71.2
+Palette semantiche chiare e scure centralizzate in Ui; modalità Scuro (predefinita per compatibilità), Chiaro, Automatico (segue uiMode). ThemedActivity applica il tema nativo di widget/dialog e ricrea schermate al cambio. Preferenza locale al dispositivo, esclusa dal backup veicoli. Card raccomandata: sfondo neutro, bordo verde 1 dp e risparmio verde; nessuna variazione al layout o al motore. Footer identico per geometria e icone, colori adattivi. Widget launcher esclusi dalla revisione. Validare su Android tutti i dialog, contrasto, cambio tema e ritorno alle attività.

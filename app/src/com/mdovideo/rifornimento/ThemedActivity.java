@@ -1,0 +1,17 @@
+package com.mdovideo.rifornimento;
+import android.app.Activity;
+import android.os.Bundle;
+/** Apply native widget and dialog theme before layout inflation; refresh resumed screens after a theme change. */
+public abstract class ThemedActivity extends Activity {
+    private boolean appliedLight;
+    @Override protected void onCreate(Bundle state){
+        appliedLight=Appearance.isLight(this);
+        setTheme(appliedLight?R.style.AppThemeLight:R.style.AppTheme);
+        super.onCreate(state);Ui.init(this);
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        if(appliedLight!=Appearance.isLight(this)){recreate();return;}
+        Ui.init(this);
+    }
+}

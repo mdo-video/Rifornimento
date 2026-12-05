@@ -10,7 +10,7 @@ import android.view.*;
 import java.io.*;
 import java.util.*;
 
-public class RoutingMapsActivity extends Activity {
+public class RoutingMapsActivity extends ThemedActivity {
     private static final int PICK=114;
     private static final long MAX_FILE=600L*1024*1024;
     private TextView status,listing;

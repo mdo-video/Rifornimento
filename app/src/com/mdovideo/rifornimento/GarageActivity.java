@@ -10,7 +10,7 @@ import java.time.temporal.ChronoUnit;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
-public class GarageActivity extends Activity {
+public class GarageActivity extends ThemedActivity {
     private static final String EXTRA_MANAGE="manage_garage";
     @Override protected void onCreate(Bundle b){super.onCreate(b);}
     @Override protected void onResume(){super.onResume();build();}

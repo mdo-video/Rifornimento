@@ -50,7 +50,9 @@ final class Ui {
     static int MUTED = Color.parseColor("#CAC4D0");
     static int OUTLINE = Color.parseColor("#938F99");
     static int OUTLINE_VARIANT = Color.parseColor("#49454F");
-    static final int DANGER = Color.parseColor("#FFB4AB");
+    static int DANGER = Color.parseColor("#FFB4AB");
+    static int HERO, NAV_ACTIVE, SUCCESS, SUCCESS_BORDER, SUCCESS_BG, WARNING, WARNING_BG, DANGER_BG;
+    static boolean light;
 
     static int ACCENT = Color.parseColor("#A8C7FA");
     static int ON_ACCENT = Color.parseColor("#062E6F");
@@ -62,6 +64,15 @@ final class Ui {
     private Ui() { }
 
     static void init(Context c) {
+        light=Appearance.isLight(c);
+        if(light){
+            SURFACE=Color.parseColor("#FAF9FC");CONTAINER=Color.parseColor("#F0EFF3");CONTAINER_HIGH=Color.parseColor("#E9E7ED");CONTAINER_HIGHEST=Color.parseColor("#E0DEE5");
+            TEXT=Color.parseColor("#201E24");MUTED=Color.parseColor("#595660");OUTLINE=Color.parseColor("#77737D");OUTLINE_VARIANT=Color.parseColor("#D1CDD7");
+            ACCENT=Color.parseColor("#6545A4");ON_ACCENT=Color.WHITE;PRIMARY_CONTAINER=Color.parseColor("#EADDFF");ON_PRIMARY_CONTAINER=Color.parseColor("#291447");
+            SECONDARY_CONTAINER=Color.parseColor("#E9E1F2");ON_SECONDARY_CONTAINER=Color.parseColor("#38294B");
+            HERO=Color.parseColor("#F0EAF8");NAV_ACTIVE=Color.parseColor("#EADDFF");SUCCESS=Color.parseColor("#236B40");SUCCESS_BORDER=Color.parseColor("#528C65");SUCCESS_BG=Color.parseColor("#E1F1E5");WARNING=Color.parseColor("#865000");WARNING_BG=Color.parseColor("#F7E7CE");DANGER=Color.parseColor("#B3261E");DANGER_BG=Color.parseColor("#F9DEDC");return;
+        }
+        HERO=Color.parseColor("#29262F");NAV_ACTIVE=Color.parseColor("#40384E");SUCCESS=Color.parseColor("#81C995");SUCCESS_BORDER=Color.parseColor("#477B58");SUCCESS_BG=Color.parseColor("#1F4A33");WARNING=Color.parseColor("#F5B971");WARNING_BG=Color.parseColor("#4A3A22");DANGER=Color.parseColor("#FFB4AB");DANGER_BG=Color.parseColor("#5C2B27");
         SURFACE=Color.parseColor("#1B1B1B");CONTAINER=Color.parseColor("#222222");
         CONTAINER_HIGH=Color.parseColor("#292929");CONTAINER_HIGHEST=Color.parseColor("#343434");
         TEXT=Color.parseColor("#F2F2F2");MUTED=Color.parseColor("#B4B4B4");OUTLINE=Color.parseColor("#858585");OUTLINE_VARIANT=Color.parseColor("#383838");
@@ -102,6 +113,7 @@ final class Ui {
     static Page page(final Activity a, String title, boolean back) {
         init(a);
         a.getWindow().setStatusBarColor(SURFACE);a.getWindow().setNavigationBarColor(CONTAINER);
+        View decor=a.getWindow().getDecorView();int flags=decor.getSystemUiVisibility();int bars=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;decor.setSystemUiVisibility(light?flags|bars:flags&~bars);
         Page p = new Page();
         p.root = new FrameLayout(a);
         p.root.setBackgroundColor(SURFACE);
@@ -166,7 +178,7 @@ final class Ui {
             image.setImageResource(icons[i]);
             image.setColorFilter(i==tab?ACCENT:MUTED);
             image.setScaleType(ImageView.ScaleType.CENTER);
-            if(i==tab)image.setBackground(shape(a,Color.parseColor("#40384E"),22));
+            if(i==tab)image.setBackground(shape(a,NAV_ACTIVE,22));
             item.addView(image,new LinearLayout.LayoutParams(dp(a,44),dp(a,44)));
             TextView label=text(a,names[i],13,MUTED);label.setPadding(0,dp(a,4),0,0);
             label.setMaxLines(2);label.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
@@ -239,9 +251,11 @@ final class Ui {
     }
 
     // Shared roles, not screen-specific decoration. Navigation deliberately unchanged.
+    static int fuelColor(int f){return Color.parseColor(light?(f==0?"#8A5700":f==1?"#285B9B":f==2?"#6545A4":"#236B54"):(f==0?"#D6A557":f==1?"#A8C7FA":f==2?"#B9A5E8":"#81B9A1"));}
+    static LinearLayout recommended(Context c){LinearLayout l=card(c);GradientDrawable bg=shape(c,CONTAINER,24);bg.setStroke(dp(c,1),SUCCESS_BORDER);l.setBackground(bg);return l;}
     static TextView heading(Context c,String title,int sp){TextView v=text(c,title,sp,TEXT);v.setTypeface(medium());return v;}
     static TextView value(Context c,String value,boolean primary){TextView v=text(c,value,primary?36:24,primary?ACCENT:TEXT);v.setTypeface(medium());return v;}
-    static LinearLayout hero(Context c){LinearLayout l=card(c);l.setBackground(shape(c,Color.parseColor("#29262F"),24));return l;}
+    static LinearLayout hero(Context c){LinearLayout l=card(c);l.setBackground(shape(c,HERO,24));return l;}
     static void rule(LinearLayout parent,int top){Context c=parent.getContext();View v=new View(c);v.setBackgroundColor(OUTLINE_VARIANT);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(c,1));lp.topMargin=dp(c,top);parent.addView(v,lp);}
     static void plainRow(LinearLayout r){Context c=r.getContext();r.setBackground(ripple(null,shape(c,Color.WHITE,12)));r.setMinimumHeight(dp(c,56));r.setPadding(dp(c,8),dp(c,10),dp(c,8),dp(c,10));}
     static GradientDrawable shape(Context c, int color, int radiusDp) {
@@ -282,7 +296,7 @@ final class Ui {
         GradientDrawable bg = shape(c, fill, 24);
         if (style == OUTLINED) bg.setStroke(dp(c, 1), OUTLINE);
         b.setBackground(ripple(bg, shape(c, Color.WHITE, 24)));
-        b.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{0x66E6E0E9,style == FILLED ? ON_ACCENT : style == TONAL ? ON_SECONDARY_CONTAINER : ACCENT}));
+        b.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{blend(TEXT,SURFACE,.55f),style == FILLED ? ON_ACCENT : style == TONAL ? ON_SECONDARY_CONTAINER : ACCENT}));
         b.setMinHeight(dp(c, 48));
         b.setMinimumHeight(dp(c, 48));
         b.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
@@ -401,7 +415,7 @@ final class Ui {
         i.setImageResource(icon);
         i.setColorFilter(tint == DANGER ? DANGER : MUTED);
         i.setScaleType(ImageView.ScaleType.CENTER);
-        i.setBackground(shape(c, tint == DANGER ? Color.parseColor("#5C2B27") : CONTAINER_HIGHEST, 20));
+        i.setBackground(shape(c, tint == DANGER ? DANGER_BG : CONTAINER_HIGHEST, 20));
         r.addView(i, new LinearLayout.LayoutParams(dp(c, 40), dp(c, 40)));
         LinearLayout mid = column(c);
         mid.setPadding(dp(c, 16), 0, dp(c, 8), 0);

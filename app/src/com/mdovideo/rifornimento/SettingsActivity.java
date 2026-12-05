@@ -13,7 +13,7 @@ import android.widget.Switch;
 import android.widget.Toast;
 
 /** Impostazioni: una schermata a liste, tutta in Material 3. */
-public class SettingsActivity extends Activity {
+public class SettingsActivity extends ThemedActivity {
 
     static final String EXTRA_VEHICLE = "open_vehicle";
     private boolean quickVehicle,addingVehicle;
@@ -76,6 +76,12 @@ public class SettingsActivity extends Activity {
         root.setPadding(Ui.dp(this, 12), Ui.dp(this, 0), Ui.dp(this, 12), Ui.dp(this, 24));
 
         root.addView(Ui.text(this,"Personalizza il funzionamento dell’app.",14,Ui.MUTED),Ui.wide(this,6));
+        LinearLayout appearance=group(root,"Aspetto","Tema e colori",R.drawable.i_settings);
+        appearance.addView(Ui.settingRow(this,R.drawable.i_settings,"Tema",Appearance.label(this),0,null,v->{
+            Ui.choiceSheet(this,"Tema dell'app","Stesso layout e stesse funzioni in tutte le modalità.",new String[]{"Scuro","Chiaro","Automatico"},new String[]{"Palette scura attuale","Palette chiara ad alto contrasto","Segue il tema del sistema"},null,Appearance.mode(this),(d,n)->{
+                if(Appearance.mode(this)!=n){Appearance.set(this,n);recreate();}
+            });
+        }),Ui.wide(this,4));
         // ---- Rifornimento ----
         LinearLayout col=group(root,"Rifornimento","Budget, spesa media e registro",R.drawable.i_fuel);
         col.addView(Ui.settingRow(this, R.drawable.i_euro, "Spesa media per il pieno",

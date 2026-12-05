@@ -12,7 +12,7 @@ import android.widget.*;
 import java.util.*;
 import java.io.*;
 
-public class TripActivity extends Activity {
+public class TripActivity extends ThemedActivity {
     private final Handler ui=new Handler(Looper.getMainLooper());
     private EditText origin,destination,amount;
     private Button fullButton,calculate;
@@ -523,7 +523,7 @@ public class TripActivity extends Activity {
         ui.post(()->{if(token!=generation||isDestroyed())return;finishProgress();setBusy(false);if(chosen==null){results.removeAllViews();collapseForm();status.setText(Fuel.n1(base)+" km · percorso calcolato");LinearLayout c=Ui.card(this);c.addView(Ui.text(this,"Nessun piano bifuel verificato",20,Ui.TEXT));c.addView(Ui.text(this,"Non ho trovato soste sufficienti senza consumare le riserve. Verifica livelli e distributori prima di partire.",14,Ui.MUTED),Ui.wide(this,6));results.addView(c);addAci(base);}else showDual(a,b,out,back,tanks,chosen,count,budget);});
     }
     // Shared presentation components: cost first, itinerary second, technical details last.
-    private int fuelColor(int fuel){return android.graphics.Color.parseColor(fuel==0?"#D6A557":fuel==1?"#A8C7FA":fuel==2?"#B9A5E8":"#81B9A1");}
+    private int fuelColor(int fuel){return Ui.fuelColor(fuel);}
     private TextView heading(String label,int size){return Ui.heading(this,label,size);}
     private String duration(double min){long m=Math.round(min);return (m>=60?m/60+" h ":"")+m%60+" min";}
     private void section(String title){results.addView(heading(title,22),Ui.wide(this,22));}
@@ -734,7 +734,7 @@ public class TripActivity extends Activity {
         results.addView(Ui.text(this,"Piano indicativo verificato sulle distanze stradali. Controlla prezzi, accessi, livelli e disponibilità del carburante.",12,Ui.MUTED),Ui.wide(this,12));
     }
     private View resultCard(final TripLogic.Result r,final TripRouting.Place a,final TripRouting.Place b,final boolean round,int fuel,int mode,boolean best,TripLogic.Result baseline){
-        Fuel.Station s=r.candidate.station;LinearLayout c=Ui.card(this);int green=android.graphics.Color.parseColor("#81C995");
+        Fuel.Station s=r.candidate.station;LinearLayout c=Ui.card(this);int green=Ui.SUCCESS;
         c.addView(Ui.text(this,(best?"Consigliato · ":"")+TripLogic.groupName(r.candidate.group),13,best?green:Ui.MUTED));
         LinearLayout head=Ui.row(this);TextView title=Ui.text(this,s.title,17,Ui.TEXT);title.setTypeface(Ui.medium());head.addView(title,new LinearLayout.LayoutParams(0,-2,1));TextView price=Ui.text(this,Fuel.e2(r.pump)+" €",18,Ui.TEXT);price.setPadding(Ui.dp(this,8),0,0,0);head.addView(price);c.addView(head,Ui.wide(this,6));
         c.addView(Ui.text(this,s.address,12,Ui.MUTED));
@@ -765,7 +765,7 @@ public class TripActivity extends Activity {
             double diff=s.delta;
             if(Math.abs(diff)<.005)c.addView(Ui.text(this,"Costo equivalente",21,Ui.TEXT),Ui.wide(this,5));
             else{
-                int color=diff>0?android.graphics.Color.parseColor("#81C995"):Ui.TEXT;
+                int color=diff>0?Ui.SUCCESS:Ui.TEXT;
                 c.addView(Ui.text(this,Fuel.e2(Math.abs(diff))+" €"+(Double.isFinite(s.percent)?" · "+Fuel.n1(Math.abs(s.percent))+"%":""),23,color),Ui.wide(this,4));
                 c.addView(Ui.text(this,diff>0?"Risparmio stimato":"Costo stimato in più",13,Ui.TEXT),Ui.wide(this,4));
             }

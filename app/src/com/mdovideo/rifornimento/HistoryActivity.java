@@ -12,7 +12,7 @@ import java.util.Locale;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
-public class HistoryActivity extends Activity {
+public class HistoryActivity extends ThemedActivity {
     private int shown=15;
     private boolean statisticsExpanded;
     @Override protected void onCreate(Bundle state){super.onCreate(state);}

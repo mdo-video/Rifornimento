@@ -40,20 +40,11 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
-public class MainActivity extends Activity {
+public class MainActivity extends ThemedActivity {
 
     private static final int REQ_LOCATION = 1;
-    private static final int GREEN = Color.parseColor("#81C995");
     private static final long REFRESH_AFTER = 10L * 60 * 1000;
     // Colori della scelta migliore (verde) e delle etichette risparmio/costo.
-    private static final int G_BG = Color.parseColor("#14472A");
-    private static final int G_DARK = Color.parseColor("#0E3320");
-    private static final int G_LINE = Color.parseColor("#2F6B49");
-    private static final int G_BRIGHT = Color.parseColor("#4ADE80");
-    private static final int G_ON = Color.parseColor("#06210F");
-    private static final int GOOD_BG = Color.parseColor("#1F4A33");
-    private static final int AMBER = Color.parseColor("#F5B971");
-    private static final int AMBER_BG = Color.parseColor("#4A3A22");
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private LocationManager lm;
@@ -561,7 +552,7 @@ public class MainActivity extends Activity {
         FuelEditor(Bundle draft){
             full=draft!=null?draft.getBoolean("full"):isFullTank();
             level=draft!=null?draft.getInt("level",-1):Prefs.fillLevel(MainActivity.this);
-            dialog=new android.app.Dialog(MainActivity.this,android.R.style.Theme_Material_NoActionBar);
+            dialog=new android.app.Dialog(MainActivity.this,Appearance.isLight(MainActivity.this)?R.style.AppThemeLight:R.style.AppTheme);
             LinearLayout root=Ui.column(MainActivity.this);root.setBackgroundColor(Ui.SURFACE);root.setPadding(Ui.dp(MainActivity.this,16),Ui.dp(MainActivity.this,8),Ui.dp(MainActivity.this,16),Ui.dp(MainActivity.this,8));
             LinearLayout top=Ui.row(MainActivity.this);
             TextView title=Ui.text(MainActivity.this,"Rifornimento",23,Ui.TEXT);title.setTypeface(Ui.medium());title.setGravity(Gravity.CENTER_VERTICAL);top.addView(title,new LinearLayout.LayoutParams(0,-1,1));
@@ -592,7 +583,7 @@ public class MainActivity extends Activity {
             range.setInputType(InputType.TYPE_CLASS_NUMBER);range.setHint("Automatico");
             body.addView(Ui.field(MainActivity.this,"Autonomia cruscotto (km)",range,null),Ui.wide(MainActivity.this,6));
             rangeHint=Ui.text(MainActivity.this,"",12,Ui.MUTED);body.addView(rangeHint,Ui.wide(MainActivity.this,2));
-            limitHint=Ui.text(MainActivity.this,"",13,AMBER);body.addView(limitHint,Ui.wide(MainActivity.this,8));
+            limitHint=Ui.text(MainActivity.this,"",13,Ui.WARNING);body.addView(limitHint,Ui.wide(MainActivity.this,8));
             summary=Ui.text(MainActivity.this,"",15,Ui.TEXT);summary.setTypeface(Ui.medium());body.addView(summary,Ui.wide(MainActivity.this,8));
             confirm=Ui.button(MainActivity.this,"Conferma",Ui.FILLED);root.addView(confirm,Ui.wide(MainActivity.this,8));
             eurosMode.setOnClickListener(new View.OnClickListener(){public void onClick(View w){full=false;amountField.setVisibility(View.VISIBLE);update();}});
@@ -636,7 +627,7 @@ public class MainActivity extends Activity {
             if(c>0&&level>=0){
                 String msg="Spazio disponibile: "+Fuel.n1(Fuel.spaceRemaining(c,level))+" "+unit+(max>=0?" · ≈ "+Fuel.e2(max)+" € alla pompa":"");
                 if(!full&&max>=0&&a>max+.005)msg="Budget oltre il pieno stimato. "+msg+". La quantità sarà limitata.";
-                limitHint.setText(msg);limitHint.setTextColor(!full&&max>=0&&a>max+.005?AMBER:Ui.MUTED);limitHint.setVisibility(View.VISIBLE);
+                limitHint.setText(msg);limitHint.setTextColor(!full&&max>=0&&a>max+.005?Ui.WARNING:Ui.MUTED);limitHint.setVisibility(View.VISIBLE);
             }else limitHint.setVisibility(View.GONE);
             if(full){
                 if(c>0&&level>=0){double q=Fuel.spaceRemaining(c,level);summary.setText("Per il pieno: "+Fuel.n1(q)+" "+unit+(ref>0?" · ≈ "+Fuel.e2(q*ref)+" €":""));}
@@ -842,7 +833,7 @@ public class MainActivity extends Activity {
         col.addView(controls,Ui.wide(this,4));
         double maxBudget=Fuel.maxPumpBudget(Prefs.tankCapacity(this),Prefs.fillLevel(this),reference);
         if(!isFullTank()&&maxBudget>=0&&budget>maxBudget+.005){
-            TextView limit=Ui.text(this,"Budget oltre il pieno · max stimato "+Fuel.e2(maxBudget)+" € ("+litresText(litres)+(fuel==3?" kg":" L")+") ▾",12,AMBER);
+            TextView limit=Ui.text(this,"Budget oltre il pieno · max stimato "+Fuel.e2(maxBudget)+" € ("+litresText(litres)+(fuel==3?" kg":" L")+") ▾",12,Ui.WARNING);
             limit.setMinHeight(Ui.dp(this,32));limit.setGravity(Gravity.CENTER_VERTICAL);limit.setOnClickListener(new View.OnClickListener(){public void onClick(View w){budgetDialog();}});col.addView(limit,Ui.wide(this,2));
         }
         if(lastPosition!=null)FuelWidgets.snapshot(this,data,lastPosition,litres,cons,isFullTank());
@@ -868,7 +859,7 @@ public class MainActivity extends Activity {
             int level=Prefs.fillLevelFor(this,f),r=Prefs.rangeFor(this,f);
             LinearLayout tile=Ui.column(this);tile.setPadding(0,Ui.dp(this,6),Ui.dp(this,10),Ui.dp(this,6));
             LinearLayout label=Ui.row(this);label.addView(Ui.text(this,Fuel.NAMES[f],13,Ui.MUTED),new LinearLayout.LayoutParams(0,-2,1));label.addView(Ui.heading(this,level<0?"—":level+"%",16));tile.addView(label);
-            if(level>=0){android.widget.ProgressBar bar=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(100);bar.setProgress(level);int color=Color.parseColor(f==0?"#D6A557":f==1?"#A8C7FA":f==2?"#B9A5E8":"#81B9A1");bar.setProgressTintList(android.content.res.ColorStateList.valueOf(color));bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ui.OUTLINE_VARIANT));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.dp(this,6));lp.topMargin=Ui.dp(this,6);tile.addView(bar,lp);}
+            if(level>=0){android.widget.ProgressBar bar=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(100);bar.setProgress(level);int color=Ui.fuelColor(f);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(color));bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ui.OUTLINE_VARIANT));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.dp(this,6));lp.topMargin=Ui.dp(this,6);tile.addView(bar,lp);}
             if(dual)tile.addView(Ui.text(this,r<0?"Da configurare":"≈ "+r+" km",12,Ui.MUTED),Ui.wide(this,4));
             final int selected=f;tile.setMinimumHeight(Ui.dp(this,48));tile.setFocusable(true);tile.setContentDescription(Fuel.NAMES[f]+", aggiorna livello");Ui.clickable(tile);tile.setOnClickListener(v->VehicleParameters.pickLevel(this,selected,()->render()));tanks.addView(tile,new LinearLayout.LayoutParams(0,-2,1));
         }
@@ -910,12 +901,12 @@ public class MainActivity extends Activity {
     }
     private String readableAddress(String address){return address==null||address.trim().isEmpty()||address.trim().equalsIgnoreCase("null")?"":address.trim();}
     private View dashboardStation(Fuel.Option best,Fuel.Option nearest,int fuel,double qty){
-        LinearLayout card=Ui.card(this);
+        LinearLayout card=Ui.recommended(this);
         card.addView(Ui.text(this,"Distributore consigliato",13,Ui.MUTED));
         LinearLayout head=Ui.row(this);head.setGravity(Gravity.TOP);LinearLayout name=Ui.column(this);name.addView(Ui.heading(this,best.s.title,20));String address=readableAddress(best.s.address);if(!address.isEmpty())name.addView(Ui.text(this,address,13,Ui.MUTED),Ui.wide(this,3));name.addView(Ui.text(this,Fuel.n1(best.km)+" km stimati"+(fuel<2?" · "+Fuel.modeName(best.mode):""),13,Ui.MUTED),Ui.wide(this,3));head.addView(name,new LinearLayout.LayoutParams(0,-2,1));
         TextView price=priceView(best.price,Fuel.UNITS[fuel],23,Ui.TEXT,Ui.MUTED);price.setPadding(Ui.dp(this,8),0,0,0);head.addView(price,new LinearLayout.LayoutParams(-2,-2));card.addView(head,Ui.wide(this,8));Ui.rule(card,12);
         double saving=nearest.total-best.total;
-        if(best!=nearest&&saving>=.005)card.addView(Ui.text(this,Fuel.e2(saving)+" € di risparmio netto stimato",16,GREEN),Ui.wide(this,10));else card.addView(Ui.text(this,"Ti conviene restare vicino",16,Ui.TEXT),Ui.wide(this,10));
+        if(best!=nearest&&saving>=.005)card.addView(Ui.text(this,Fuel.e2(saving)+" € di risparmio netto stimato",16,Ui.SUCCESS),Ui.wide(this,10));else card.addView(Ui.text(this,"Ti conviene restare vicino",16,Ui.TEXT),Ui.wide(this,10));
         card.addView(Ui.text(this,Fuel.e2(best.total)+" € complessivi · "+Fuel.n1(qty)+(fuel==3?" kg":" L")+" · strada A/R inclusa",13,Ui.MUTED),Ui.wide(this,5));
         if(Prefs.supportedFuels(this).length==2)card.addView(Ui.text(this,"Stima con i carburanti disponibili; verifica autonomia e commutazione.",12,Ui.MUTED),Ui.wide(this,5));
         card.addView(Ui.text(this,priceSource(best,fuel),12,Ui.MUTED),Ui.wide(this,5));
@@ -1025,7 +1016,7 @@ public class MainActivity extends Activity {
         if(data!=null)info.addView(Ui.text(this,Fuel.stationsInZone(data)+" distributori entro "+(int)Fuel.ZONE_KM+" km",11,Ui.MUTED),Ui.wide(this,3));
         boolean warning=locating||pricesRefreshing||latestFix==null||stale||status.length()>0||priceStatus.length()>0||Fuel.cacheDue(getFilesDir(),System.currentTimeMillis());
         String summary=(data==null?"Stato dati":"Prezzi "+(data.date.isEmpty()?"salvati":"del "+data.date))+(warning||!liveStatus.isEmpty()?" · verifica aggiornamento":"");
-        TextView toggle=Ui.text(this,summary+(statusExpanded?" ▴":" ▾"),12,warning?AMBER:Ui.MUTED);
+        TextView toggle=Ui.text(this,summary+(statusExpanded?" ▴":" ▾"),12,warning?Ui.WARNING:Ui.MUTED);
         toggle.setGravity(Gravity.CENTER_VERTICAL);toggle.setMinHeight(Ui.dp(this,32));toggle.setFocusable(true);
         toggle.setOnClickListener(new View.OnClickListener(){public void onClick(View w){statusExpanded=!statusExpanded;render();}});
         if(locating||pricesRefreshing||loading){
@@ -1141,8 +1132,8 @@ public class MainActivity extends Activity {
                     bg = Ui.CONTAINER_HIGH;
                 } else if (diff >= 0.05) {
                     label = Fuel.e2(diff) + " € in meno";
-                    fg = G_BRIGHT;
-                    bg = GOOD_BG;
+                    fg = Ui.SUCCESS;
+                    bg = Ui.SUCCESS_BG;
                 } else if (diff > 0) {
                     label = Fuel.e2(diff) + " € in meno";
                     fg = Ui.MUTED;
@@ -1153,8 +1144,8 @@ public class MainActivity extends Activity {
                     bg = Ui.CONTAINER_HIGH;
                 } else {
                     label = Fuel.e2(-diff) + " € in più";
-                    fg = AMBER;
-                    bg = AMBER_BG;
+                    fg = Ui.WARNING;
+                    bg = Ui.WARNING_BG;
                 }
                 LinearLayout extra = Ui.column(this);
                 extra.addView(Ui.text(this,label,14,fg));
@@ -1258,7 +1249,7 @@ public class MainActivity extends Activity {
         LinearLayout card = Ui.column(this);
         int p = Ui.dp(this, 16);
         card.setPadding(p, p, p, p);
-        card.setBackground(Ui.shape(this,Color.parseColor("#29262F"),24));
+        GradientDrawable recommendedBg=Ui.shape(this,Ui.CONTAINER,24);recommendedBg.setStroke(Ui.dp(this,1),Ui.SUCCESS_BORDER);card.setBackground(recommendedBg);
 
         LinearLayout head = Ui.row(this);
         head.setGravity(Gravity.TOP);
@@ -1279,7 +1270,7 @@ public class MainActivity extends Activity {
         box.setPadding(bp,bp,bp,bp);
         box.setPadding(0,0,0,0);
 
-        TextView outcome=Ui.text(this,same?"Ti conviene restare vicino":Fuel.e2(saving)+" €",same?20:36,same?Ui.TEXT:GREEN);
+        TextView outcome=Ui.text(this,same?"Ti conviene restare vicino":Fuel.e2(saving)+" €",same?20:36,same?Ui.TEXT:Ui.SUCCESS);
         outcome.setTypeface(Ui.medium());box.addView(outcome,new LinearLayout.LayoutParams(-1,-2));
         String explanation=same?"È il distributore più vicino tra quelli con un prezzo disponibile.":"Rispetto al più vicino: "+nearest.s.title+(fuel<2?" · "+Fuel.modeName(nearest.mode):"")+".";
         TextView context=Ui.text(this,explanation,13,Ui.MUTED);
@@ -1296,7 +1287,7 @@ public class MainActivity extends Activity {
         }else if(same){
             detail.addView(Ui.text(this,"Ha anche il costo complessivo più basso (o equivalente al centesimo).",13,Ui.MUTED),Ui.wide(this,5));
         }
-        View rule=new View(this);rule.setBackgroundColor(G_LINE);
+        View rule=new View(this);rule.setBackgroundColor(Ui.SUCCESS_BORDER);
         LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,Ui.dp(this,1));divider.topMargin=Ui.dp(this,8);divider.bottomMargin=Ui.dp(this,4);detail.addView(rule,divider);
         detail.addView(calcRow("Alla pompa · circa "+litresText(litres)+(fuel==3?" kg":" L"),Fuel.e2(litres*best.price)+" €",false));
         detail.addView(calcRow("Carburante per il viaggio A/R",Fuel.e2(roadCost(best,litres))+" €",false));
@@ -1440,14 +1431,14 @@ public class MainActivity extends Activity {
         all.setPadding(0, Ui.dp(this, 4), 0, 0);
         left.addView(all);
         if (headline != null) {
-            TextView h = Ui.text(this, headline, 15, highlight ? Ui.ON_PRIMARY_CONTAINER : GREEN);
+            TextView h = Ui.text(this, headline, 15, highlight ? Ui.ON_PRIMARY_CONTAINER : Ui.SUCCESS);
             h.setTypeface(Ui.medium());
             h.setPadding(0, Ui.dp(this, 8), 0, 0);
             left.addView(h);
         }
         if (detail != null) {
             boolean good = !highlight && detail.startsWith("Risparmio");
-            TextView dt = Ui.text(this, detail, highlight ? 12 : 13, highlight ? soft : good ? GREEN : Ui.MUTED);
+            TextView dt = Ui.text(this, detail, highlight ? 12 : 13, highlight ? soft : good ? Ui.SUCCESS : Ui.MUTED);
             dt.setPadding(0, Ui.dp(this, highlight ? 2 : 4), 0, 0);
             left.addView(dt);
         }
