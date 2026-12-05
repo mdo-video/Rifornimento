@@ -32,10 +32,23 @@ final class EmbeddedRouting {
         synchronized(LOCK){
             if(Thread.currentThread().isInterrupted())throw new InterruptedException();
             File dir=segments(c);
-            for(TripLogic.Point p:new TripLogic.Point[]{a,b})if(!new File(dir,tile(p)).isFile())throw new IOException("BRouter: manca la mappa "+tile(p)+". Scaricala in Gestione mappe.");
+            for(TripLogic.Point p:new TripLogic.Point[]{a,b})if(!new File(dir,tile(p)).isFile()||new File(dir,tile(p)).length()<1024)throw RoutingFailure.missing(tile(p));
             File profile=new File(profiles(c,routeProfile),routeProfile+".brf");
-            RoutingContext rc=new RoutingContext();rc.localFunction=profile.getAbsolutePath();
-            rc.memoryclass=(int)Math.max(24,Math.min(96,Runtime.getRuntime().maxMemory()/1024/1024/3));
+            Runtime runtime=Runtime.getRuntime();
+            int memory=(int)Math.max(24,Math.min(96,runtime.maxMemory()/1024/1024/3));
+            try{return run(dir,profile,a,b,memory);}
+            catch(RoutingFailure first){
+                if(first.kind!=RoutingFailure.MEMORY||Thread.currentThread().isInterrupted())throw first;
+                long free=runtime.maxMemory()-(runtime.totalMemory()-runtime.freeMemory());
+                int next=RoutingFailure.retryMemory(memory,runtime.maxMemory(),free);
+                if(next==memory)throw first;
+                android.util.Log.i("Rifornimento","BRouter: retry memory "+memory+" -> "+next+" MB");
+                return run(dir,profile,a,b,next);
+            }
+        }
+    }
+    private static JSONObject run(File dir,File profile,TripLogic.Point a,TripLogic.Point b,int memory)throws Exception{
+            RoutingContext rc=new RoutingContext();rc.localFunction=profile.getAbsolutePath();rc.memoryclass=memory;
             RoutingParamCollector collector=new RoutingParamCollector();
             List<OsmNodeNamed> waypoints=collector.readPositions(new double[]{a.lng,b.lng},new double[]{a.lat,b.lat});
             Map<String,String> params=new HashMap<String,String>();params.put("timode","0");collector.setParams(rc,waypoints,params);
@@ -47,9 +60,8 @@ final class EmbeddedRouting {
                 engine.doRun(120000);
                 if(caller.isInterrupted())throw new InterruptedException();
                 OsmTrack track=engine.getFoundTrack();
-                if(engine.getErrorMessage()!=null||track==null)throw new IOException("BRouter: percorso non disponibile. Controlla tutte le mappe attraversate o prova una tappa più breve.");
+                if(engine.getErrorMessage()!=null||track==null)throw RoutingFailure.classify(engine.getErrorMessage());
                 return BRouterRouting.convert(new FormatJson(rc).format(track));
             }finally{done.set(true);monitor.interrupt();}
-        }
     }
 }

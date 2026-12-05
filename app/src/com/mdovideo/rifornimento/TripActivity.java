@@ -169,6 +169,25 @@ public class TripActivity extends Activity {
     }
     private void cancel(){generation++;if(worker!=null)worker.interrupt();stopLocation();setBusy(false);status.setText("Calcolo annullato.");}
     private void fail(int token,String message){if(token!=generation||isDestroyed())return;stopLocation();setBusy(false);status.setText(message);}
+    private void routingFailed(int token,Exception error){
+        fail(token,"Calcolo non riuscito. "+safe(error));
+        if(token!=generation||isDestroyed()||!(error instanceof RoutingFailure))return;
+        RoutingFailure failure=(RoutingFailure)error;
+        LinearLayout help=Ui.card(this);
+        if(failure.kind==RoutingFailure.MISSING&&!failure.tile.isEmpty()){
+            Button maps=Ui.button(this,"Scarica mappa "+failure.tile,Ui.FILLED);
+            maps.setOnClickListener(v->{Intent intent=new Intent(this,RoutingMapsActivity.class);intent.putExtra("missing_tile",failure.tile);startActivity(intent);});
+            help.addView(maps,Ui.wide(this,4));
+        }else if(failure.kind==RoutingFailure.DAMAGED){
+            Button maps=Ui.button(this,"Gestisci mappe",Ui.OUTLINED);maps.setOnClickListener(v->openMaps());help.addView(maps,Ui.wide(this,4));
+        }
+        if(!failure.detail.isEmpty()){
+            Button details=Ui.button(this,"Dettagli errore",Ui.TEXT_ONLY);
+            details.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Diagnostica BRouter").setMessage(failure.detail).setPositiveButton("Chiudi",null).show());
+            help.addView(details,Ui.wide(this,4));
+        }
+        if(help.getChildCount()>0)results.addView(help,Ui.wide(this,4));
+    }
     private void refreshVehicleLabel(){if(vehicleLabel==null)return;if(tripFuelLabel!=null)tripFuelLabel.setText("Carburante: "+Fuel.NAMES[Prefs.fuel(this)]+" ▾");
         int fuel=Prefs.fuel(this),level=Prefs.fillLevel(this),rangeKm=Prefs.rangeKm(this);
         String vehicle=Prefs.carModel(this).isEmpty()?"Veicolo non configurato":Prefs.carModel(this).replaceFirst("(?i)\\s+\\d+(?:MT|AT|DCT).*","");
@@ -312,7 +331,7 @@ public class TripActivity extends Activity {
                 final int tested=checked-failed,errors=failed,shortlisted=candidates.size();final String date=d.date;
                 Collections.sort(found,new Comparator<TripLogic.Result>(){public int compare(TripLogic.Result a,TripLogic.Result b){return Double.compare(a.score,b.score);}});
                 ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;finishProgress();setBusy(false);showResults(a,b,out,back,found,tested,shortlisted,errors,date,reference,comparisonReference,fill,capacity>0&&level>=0,fuel,mode,euros,capacity,level,manualRange,consumption,auto);}});
-            }catch(final Exception e){if(Thread.currentThread().isInterrupted())return;ui.post(new Runnable(){public void run(){fail(token,"Calcolo non riuscito. "+safe(e));}});}
+            }catch(final Exception e){if(Thread.currentThread().isInterrupted())return;ui.post(new Runnable(){public void run(){routingFailed(token,e);}});}
         }});worker.start();
     }
     private TripMulti.Plan verifyMulti(TripRouting api,TripRouting.Place a,TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,List<TripMulti.Stop> stops,double capacity,int level,double consumption,int manual,boolean full,int percent,final int token,final int lo,final int hi,final String label)throws Exception{

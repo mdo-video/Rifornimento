@@ -30,6 +30,9 @@ public class RoutingMapsActivity extends Activity {
         cancel=Ui.button(this,"Annulla operazione",Ui.TEXT_ONLY);cancel.setVisibility(View.GONE);c.addView(cancel);cancel.setOnClickListener(new View.OnClickListener(){public void onClick(View v){if(worker!=null){worker.interrupt();status.setText("Annullamento…");}}});
         status=Ui.text(this,"",13,Ui.MUTED);c.addView(status,Ui.wide(this,8));listing=Ui.text(this,"",13,Ui.TEXT);c.addView(listing,Ui.wide(this,10));
         c.addView(Ui.text(this,"© OpenStreetMap contributors · dati stradali BRouter / ODbL. Fonte beta: brouter.de. Nessuna garanzia di servizio; infrastruttura dedicata necessaria prima della vendita.",11,Ui.MUTED),Ui.wide(this,8));refresh();
+        final String missing=getIntent().getStringExtra("missing_tile");
+        if(missing!=null&&Arrays.asList(RoutingMapStore.ITALY).contains(missing))confirmDownload(new String[]{missing},true);
+        else if(missing!=null)status.setText("Quadrante "+missing+" fuori dal download Italia. Importa il file .rd5 corrispondente.");
     }
     private void refresh(){File[] maps=EmbeddedRouting.maps(this);Arrays.sort(maps);long bytes=0;StringBuilder names=new StringBuilder();for(File f:maps){bytes+=f.length();names.append("\n").append(f.getName());}listing.setText(maps.length+" mappe · "+String.format(Locale.ITALY,"%.1f MB",bytes/1048576.0)+"\nSpazio disponibile: "+String.format(Locale.ITALY,"%.1f GB",getFilesDir().getUsableSpace()/1073741824.0)+names);}
     private void busy(boolean value){

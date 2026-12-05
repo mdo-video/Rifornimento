@@ -127,6 +127,16 @@ public class TripTest{
         check(directional.size()==2&&directional.get(0).leg==0&&directional.get(1).leg==1,"wrong carriageway removed from multi plans");
         for(TripLogic.Candidate dc:TripLogic.shortlist(directions,cor,reverse,0,0,5,5,2))check(dc.station==north?dc.leg==0:dc.leg==1,"wrong carriageway removed from shortlist");
         check(TripMulti.evaluate(Arrays.asList(s1),new double[]{200},500,300,500,300,Double.NaN,70,5,-1,false)==null,"reject invalid capacity");
+        check(RoutingFailure.classify("datafile E10_N45.rd5 not found").kind==RoutingFailure.MISSING,"missing map diagnostic");
+        check(RoutingFailure.classify("datafile E10_N45.rd5 not found").tile.equals("E10_N45.rd5"),"exact tile");
+        check(RoutingFailure.classify("error reading datafile E10_N45.rd5: bad crc").kind==RoutingFailure.DAMAGED,"damaged map diagnostic");
+        check(RoutingFailure.classify("from-position not mapped in existing datafile").kind==RoutingFailure.START,"start diagnostic");
+        check(RoutingFailure.classify("target island detected for section 0").kind==RoutingFailure.END,"end diagnostic");
+        check(RoutingFailure.classify("memory limit reached").kind==RoutingFailure.MEMORY,"memory diagnostic");
+        check(RoutingFailure.classify("routing timeout after 120 seconds").kind==RoutingFailure.TIMEOUT,"timeout diagnostic");
+        check(RoutingFailure.classify("no track found").kind==RoutingFailure.NO_TRACK,"unknown route not missing map");
+        check(RoutingFailure.retryMemory(64,256L*1048576,200L*1048576)==100,"bounded memory retry");
+        check(RoutingFailure.retryMemory(64,128L*1048576,64L*1048576)==64,"no unsafe retry");
         System.out.println("Trip logic tests OK");
     }
 }
