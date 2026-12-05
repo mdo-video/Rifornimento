@@ -3,3 +3,6 @@ OSRM/FOSSGIS routing.openstreetmap.de, usage policy https://routing.openstreetma
 
 ## 1.48
 Maximum 6 candidates per plan; 7-day price recency policy, reference fastest verified recent stop, conventional time value 0.15 EUR/min. Older prices not eligible for recommendation. Existing request spacing and daily cap unchanged.
+
+## 1.49
+Local beta quota counts actual network requests (60/day), not plans; cached routes do not count. Private Android cache directory stores route responses up to 6h, 40 files/32MB; no background requests. Automatic mode targets reserve, one stop maximum. Existing rate spacing and server backoff maintained.

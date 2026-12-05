@@ -31,6 +31,10 @@ public class TripTest{
         long now=System.currentTimeMillis();c.station.communicated[0][0]=now-57L*86400000;
         check(!TripLogic.fresh(c.station,0,0,now),"57 day old price");
         c.station.communicated[0][0]=now-86400000;check(TripLogic.fresh(c.station,0,0,now),"recent price");
+        check(TripLogic.required(45,4.2,37.1,70,-1)==0,"no stop needed");
+        check(TripLogic.required(574.7,4.2,37.1,70,-1)>0,"reserve needs top-up");
+        c.leg=0;r=TripLogic.evaluate(c,route(200,200),null,route(200,20,180),0,0,5,2,5,40,25,false,-1,true);
+        check(r!=null&&Math.abs(r.quantity-2)<1e-8&&Math.abs(r.arrivalFuel-2)<1e-8,"automatic topup reserve");
         System.out.println("Trip logic tests OK");
     }
 }

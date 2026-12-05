@@ -1,7 +1,7 @@
-# Rifornimento 1.48
+# Rifornimento 1.49
 
-- Viaggio riprogettato sul riferimento grafico: indirizzi senza riquadri, icone lineari, budget compatto, palette scura neutra e accento lilla, navigazione coerente.
-- Fino a 6 soste candidate con selezione per zona, prossimità al percorso, prezzo e autonomia.
-- Raccomandazione solo con prezzi comunicati negli ultimi 7 giorni; prezzi vecchi come alternative da verificare.
-- Confronto con la sosta più rapida verificata, non con il budget. Valore convenzionale del tempo 0,15 €/min e soglia minima già configurata.
-- Costi e dettagli espandibili. Aggiornamento workflow Android a Node 24 (checkout e cache v5).
+- Viaggio: eliminato il blocco dopo 10 tentativi. Limite prudenziale sulle sole richieste effettive OSRM (60 al giorno), cache locale privata dei percorsi per 6 ore e riuso degli indirizzi durante la sessione.
+- Modalità Solo il necessario: nessuna sosta se l'autonomia stimata basta; altrimenti calcolo del minimo per una sosta con riserva.
+- Bilancio carburante e autonomia stimata all'arrivo, confronto sintetico delle categorie e form comprimibile dopo il calcolo.
+- Indicazione Sul percorso per deviazioni trascurabili, avvisi quando non tutti i percorsi sono verificabili.
+- Rimangono i limiti del servizio pubblico, una sola sosta e fino a 6 candidati. Nessun calcolo stradale inventato.

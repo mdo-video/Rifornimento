@@ -11,7 +11,8 @@ import org.json.*;
 final class TripRouting {
     static final String BASE="https://routing.openstreetmap.de/routed-car/route/v1/driving/";
     static final String CREDIT="OSRM / FOSSGIS · © OpenStreetMap contributors";
-    static final long REQUEST_SPACING=1200;
+    static final long REQUEST_SPACING=1200,CACHE_AGE=6L*60*60*1000;
+    static final int DAILY_REQUESTS=60;
     private static long nextRequest,blockedUntil;
     private static final LinkedHashMap<String,Cached> routes=new LinkedHashMap<String,Cached>(16,.75f,true);
     private static final class Cached{
@@ -24,20 +25,26 @@ final class TripRouting {
     }
     private final Context context;
     TripRouting(Context c){context=c.getApplicationContext();}
-    private static synchronized void slot()throws Exception{
+    private static synchronized void slot(Context context)throws Exception{
         long now=android.os.SystemClock.elapsedRealtime();
         if(now<blockedUntil)throw new IOException("Limite richieste del servizio raggiunto. Riprova più tardi.");
         if(now<nextRequest)Thread.sleep(nextRequest-now);
+        if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+        android.content.SharedPreferences prefs=context.getSharedPreferences("trip_private",Context.MODE_PRIVATE);
+        String day=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.ITALY).format(new Date());
+        int count=day.equals(prefs.getString("routing_request_day",""))?prefs.getInt("routing_request_count",0):0;
+        if(count>=DAILY_REQUESTS)throw new IOException("Limite richieste di rete della beta raggiunto. I percorsi salvati restano disponibili.");
+        prefs.edit().putString("routing_request_day",day).putInt("routing_request_count",count+1).apply();
         nextRequest=android.os.SystemClock.elapsedRealtime()+REQUEST_SPACING;
     }
     private static synchronized void backoff(){blockedUntil=android.os.SystemClock.elapsedRealtime()+5L*60*1000;}
     private JSONObject request(String suffix)throws Exception{
-        slot();
+        slot(context);
         HttpURLConnection c=(HttpURLConnection)new URL(BASE+suffix).openConnection();
         try{
             c.setConnectTimeout(12000);c.setReadTimeout(18000);c.setInstanceFollowRedirects(false);c.setUseCaches(false);
             c.setRequestProperty("Accept","application/json");
-            c.setRequestProperty("User-Agent","Rifornimento/1.46 (+https://github.com/mdo-video/Rifornimento)");
+            c.setRequestProperty("User-Agent","Rifornimento/1.49 (+https://github.com/mdo-video/Rifornimento)");
             int code=c.getResponseCode();
             if(code==429||code==403){backoff();throw new IOException("Limite richieste del servizio raggiunto. Riprova più tardi.");}
             if(code!=200&&code!=400)throw new IOException("Servizio percorso non disponibile (HTTP "+code+").");
@@ -65,6 +72,40 @@ final class TripRouting {
         }
         return out;
     }
+    private File cacheFile(String suffix)throws Exception{
+        File dir=new File(context.getCacheDir(),"trip-routes");
+        if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Cache non disponibile");
+        byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(suffix.getBytes("UTF-8"));
+        StringBuilder name=new StringBuilder();for(byte n:digest)name.append(String.format(Locale.US,"%02x",n&255));
+        return new File(dir,name+".json");
+    }
+    private JSONObject readCache(String suffix){
+        try{
+            File file=cacheFile(suffix);long age=System.currentTimeMillis()-file.lastModified();
+            if(!file.isFile()||age<0||age>CACHE_AGE||file.length()>4*1024*1024)return null;
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            try(InputStream in=new FileInputStream(file)){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}
+            return new JSONObject(out.toString("UTF-8"));
+        }catch(Exception e){return null;}
+    }
+    private void saveCache(String suffix,JSONObject root){
+        try{
+            byte[] data=root.toString().getBytes("UTF-8");if(data.length>4*1024*1024)return;
+            File file=cacheFile(suffix),tmp=File.createTempFile("route-",".tmp",file.getParentFile());
+            try{
+                try(FileOutputStream out=new FileOutputStream(tmp)){out.write(data);}
+                if(!tmp.renameTo(file))return;
+            }finally{tmp.delete();}
+            File[] files=file.getParentFile().listFiles();if(files==null)return;
+            Arrays.sort(files,new Comparator<File>(){public int compare(File a,File b){return Long.compare(b.lastModified(),a.lastModified());}});
+            int kept=0;long bytes=0;
+            for(File f:files)if(f.getName().endsWith(".json")){
+                long age=System.currentTimeMillis()-f.lastModified();
+                if(age<0||age>CACHE_AGE||kept>=40||bytes+f.length()>32L*1024*1024)f.delete();
+                else{kept++;bytes+=f.length();}
+            }
+        }catch(Exception ignored){}
+    }
     private static String coordinate(TripLogic.Point p){return String.format(Locale.US,"%.6f,%.6f",p.lng,p.lat);}
     TripLogic.Route route(TripLogic.Point... points)throws Exception{
         if(points.length<2||points.length>3)throw new IOException("Percorso non valido");
@@ -75,8 +116,18 @@ final class TripRouting {
             coords.append(coordinate(points[i]));radii.append(i>0&&i<points.length-1?"80":"350");
         }
         String suffix=coords+"?overview=full&geometries=geojson&steps=false&alternatives=false&generate_hints=false&radiuses="+radii+"&continue_straight=false";
-        synchronized(routes){Cached c=routes.get(suffix);if(c!=null&&System.currentTimeMillis()-c.time<10L*60*1000)return c.route;}
-        JSONObject root=request(suffix);
+        synchronized(routes){Cached c=routes.get(suffix);if(c!=null&&System.currentTimeMillis()-c.time<CACHE_AGE)return c.route;}
+        JSONObject root=readCache(suffix);
+        if(root!=null){
+            try{return parseRoute(root,points.length);}catch(Exception e){try{cacheFile(suffix).delete();}catch(Exception ignored){}}
+        }
+        root=request(suffix);
+        TripLogic.Route result=parseRoute(root,points.length);
+        saveCache(suffix,root);
+        synchronized(routes){routes.put(suffix,new Cached(result));while(routes.size()>24)routes.remove(routes.keySet().iterator().next());}
+        return result;
+    }
+    private static TripLogic.Route parseRoute(JSONObject root,int count)throws Exception{
         if(!"Ok".equals(root.optString("code")))throw new IOException("Percorso non disponibile.");
         JSONObject route=root.getJSONArray("routes").getJSONObject(0);
         JSONArray coordsOut=route.getJSONObject("geometry").getJSONArray("coordinates"),segments=route.getJSONArray("legs");
@@ -84,9 +135,7 @@ final class TripRouting {
         double[] km=new double[segments.length()],minutes=new double[km.length];
         for(int i=0;i<km.length;i++){km[i]=segments.getJSONObject(i).getDouble("distance")/1000;minutes[i]=segments.getJSONObject(i).getDouble("duration")/60;if(!(km[i]>=0)||!Double.isFinite(minutes[i])||minutes[i]<0)throw new IOException("Percorso non valido");}
         double total=route.getDouble("distance")/1000,time=route.getDouble("duration")/60;
-        if(geometry.size()<2||km.length!=points.length-1||!(total>0)||!Double.isFinite(time)||time<0)throw new IOException("Percorso non valido");
-        TripLogic.Route result=new TripLogic.Route(geometry,total,time,km,minutes);
-        synchronized(routes){routes.put(suffix,new Cached(result));while(routes.size()>24)routes.remove(routes.keySet().iterator().next());}
-        return result;
+        if(geometry.size()<2||km.length!=count||!(total>0)||!Double.isFinite(time)||time<0)throw new IOException("Percorso non valido");
+        return new TripLogic.Route(geometry,total,time,km,minutes);
     }
 }

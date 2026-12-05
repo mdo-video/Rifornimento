@@ -5,6 +5,14 @@ final class TripLogic {
     static final double MINUTE_VALUE=.15;
     static final int MAX_CANDIDATES=6;
     static final long FRESH_MS=7L*24*60*60*1000;
+    static double reserve(double capacity){return Math.min(capacity*.1,Math.max(capacity*.05,1));}
+    static double required(double km,double consumption,double capacity,int level,int manualRange){
+        if(!(km>=0)||!(capacity>0)||level<0||level>100||!(consumption>0))return Double.NaN;
+        double initial=capacity*level/100.0,burn=consumption/100;
+        double q=Math.max(0,km*burn+reserve(capacity)-initial);
+        if(manualRange>=0){double efficiency=100/consumption;if(initial>0&&manualRange>0)efficiency=Math.min(efficiency,manualRange/initial);q=Math.max(q,(km-manualRange*.9)/(efficiency*.9));}
+        return Math.max(0,Math.ceil(q*10-1e-8)/10);
+    }
     static final class Point{
         final double lat,lng;
         Point(double a,double b){lat=a;lng=b;}
@@ -46,7 +54,7 @@ final class TripLogic {
         Fuel.Station station;int group,leg;double rank,progress,distance;boolean fresh;
     }
     static final class Result{
-        Candidate candidate;double price,quantity,pump,extraKm,extraMin,extraCost,score,beforeKm,afterKm;boolean verifiedRange;
+        Candidate candidate;double price,quantity,pump,extraKm,extraMin,extraCost,score,beforeKm,afterKm,arrivalFuel=Double.NaN,arrivalRange=Double.NaN,initialFuel=Double.NaN,afterRefuel=Double.NaN;boolean verifiedRange;
     }
     static String groupName(int n){return n==0?"Prima di partire":n==1?"Lungo il percorso":n==2?"All'arrivo":"Durante il ritorno";}
     static boolean fresh(Fuel.Station s,int fuel,int mode,long now){
@@ -119,10 +127,13 @@ final class TripLogic {
         if(!(km>=0))return false;
         if(manualRange>=0&&km>Math.max(0,manualRange*.9))return false;
         if(!(capacity>0)||level<0||level>100||!(consumption>0))return manualRange>=0;
-        double reserve=Math.min(capacity*.1,Math.max(capacity*.05,1));
+        double reserve=reserve(capacity);
         return capacity*level/100.0-km*consumption/100>=reserve;
     }
     static Result evaluate(Candidate c,Route out,Route back,Route via,int fuel,int mode,double target,double reference,double consumption,double capacity,int level,boolean full,int manualRange){
+        return evaluate(c,out,back,via,fuel,mode,target,reference,consumption,capacity,level,full,manualRange,false);
+    }
+    static Result evaluate(Candidate c,Route out,Route back,Route via,int fuel,int mode,double target,double reference,double consumption,double capacity,int level,boolean full,int manualRange,boolean automatic){
         if(via.legKm.length!=2||consumption<=0||reference<=0)return null;
         double base=out.km+(back==null?0:back.km),baseMin=out.minutes+(back==null?0:back.minutes);
         double total=via.km+(c.leg==0?(back==null?0:back.km):out.km);
@@ -132,19 +143,20 @@ final class TripLogic {
         double burn=consumption/100,extra=Math.max(0,total-base);
         boolean known=capacity>0&&level>=0&&level<=100;
         double remaining=known?capacity*level/100.0-before*burn:Double.NaN;
-        double reserve=known?Math.min(capacity*.1,Math.max(capacity*.05,1)):0;
+        double reserve=known?reserve(capacity):0;
         if(known&&remaining<reserve)return null;
         if(manualRange>=0&&before>Math.max(0,manualRange*.9))return null;
-        if(full&&!known)return null;
-        double quantity=full?capacity-remaining:target;
+        if((full||automatic)&&!known)return null;
+        double quantity=automatic?required(total,consumption,capacity,level,manualRange):full?capacity-remaining:target;
         if(known&&quantity>capacity-remaining+.001)return null;
         if(quantity<=.001||!Double.isFinite(quantity)||capacity>0&&quantity>capacity+.001)return null;
         if(known&&remaining+quantity-after*burn<reserve)return null;
-        if(manualRange>=0){double kmPerUnit=100/consumption;if(known&&level>0)kmPerUnit=Math.min(kmPerUnit,manualRange/(capacity*level/100.0));if(total>Math.max(0,manualRange*.9)+quantity*kmPerUnit*.9)return null;}
+        if(manualRange>=0){double kmPerUnit=100/consumption;if(known&&level>0&&manualRange>0)kmPerUnit=Math.min(kmPerUnit,manualRange/(capacity*level/100.0));if(total>Math.max(0,manualRange*.9)+quantity*kmPerUnit*.9)return null;}
         double price=c.station.priceFor(fuel,mode);if(!(price>0))return null;
         Result r=new Result();r.candidate=c;r.price=price;r.quantity=quantity;r.pump=quantity*price;r.extraKm=extra;r.extraMin=Math.max(0,totalMin-baseMin);r.extraCost=extra*burn*reference;r.beforeKm=before;r.afterKm=after;r.verifiedRange=known;
         // Compare equal final fuel: additional fuel bought is credited at reference price.
         r.score=r.pump+r.extraCost+(target-quantity)*reference;
+        if(known){r.initialFuel=capacity*level/100.0;r.afterRefuel=remaining+quantity;r.arrivalFuel=Math.max(0,remaining+quantity-after*burn);r.arrivalRange=r.arrivalFuel/burn;if(manualRange>=0){double efficiency=100/consumption;if(r.initialFuel>0&&manualRange>0)efficiency=Math.min(efficiency,manualRange/r.initialFuel);r.arrivalRange=Math.min(r.arrivalRange,Math.max(0,manualRange+quantity*efficiency-total));}}
         return r;
     }
 }
