@@ -36,3 +36,6 @@ Reuse station projections; evaluate up to five distinct multi-stop variants on t
 
 ## 1.67.1
 Progress is weighted work-unit completion, not a time estimate. Update after geocoding, outbound/return, price refresh, station filtering and shortlist, each considered single-stop or multi-stop combination (including rejected/duplicate combinations), each completed offline road leg, and final selection. Online requests report leg completion only after a response. Cancel/error reset the UI, generation checks reject stale callbacks. JVM tests cover interpolation and clamping; device UX not yet validated.
+
+## 1.68
+Savings estimate compares same-input verified plans against the fastest verified detour, requires a distinct eligible alternative, recent prices, known fuel, and respects a feasible chosen budget. If the selected plan is already fastest, no additional saving is claimed. Normalize to the larger final fuel amount using the mean recent corridor price; no double counting detours or monetized time. Display costs, reference stops, residual fuel and delta km/min; not a claim against typical drivers or realized expenses. No refueling is not free travel. Toll amounts and traffic excluded. Algorithm selection unchanged.

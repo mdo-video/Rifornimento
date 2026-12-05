@@ -71,6 +71,23 @@ final class TripMulti {
     static String signature(List<Stop> stops){
         StringBuilder s=new StringBuilder();for(Stop stop:stops)s.append(stop.leg).append(':').append(stop.station.id).append(':').append(stop.station.lat).append(':').append(stop.station.lng).append(';');return s.toString();
     }
+    private static boolean comparablePlan(Plan p){
+        return p!=null&&p.fresh&&!p.purchases.isEmpty()&&Double.isFinite(p.pump)&&p.pump>=0&&Double.isFinite(p.initial)&&Double.isFinite(p.reserve)&&Double.isFinite(p.arrival)&&p.arrival+.000001>=p.reserve&&Double.isFinite(p.extraMinutes)&&Double.isFinite(p.extraKm);
+    }
+    private static String purchaseSignature(Plan p){
+        List<Stop> stops=new ArrayList<Stop>();for(Purchase purchase:p.purchases)stops.add(purchase.stop);return signature(stops);
+    }
+    static Plan comparisonBaseline(List<Plan> plans,Plan chosen,double budget){
+        if(!comparablePlan(chosen))return null;
+        Plan fastest=chosen;boolean alternative=false;String chosenSignature=purchaseSignature(chosen);
+        for(Plan p:plans){
+            if(!comparablePlan(p)||Math.abs(p.initial-chosen.initial)>.0001||Math.abs(p.reserve-chosen.reserve)>.0001||Math.abs(p.burn-chosen.burn)>.0000001||(chosen.pump<=budget+.005&&p.pump>budget+.005))continue;
+            if(chosenSignature.equals(purchaseSignature(p)))continue;
+            alternative=true;
+            if(p.extraMinutes<fastest.extraMinutes-.01||Math.abs(p.extraMinutes-fastest.extraMinutes)<=.01&&p.extraKm<fastest.extraKm-.01)fastest=p;
+        }
+        return alternative?fastest:null;
+    }
     static double score(Plan p,double reference,int policy){
         return TripLogic.comparable(p.pump,p.arrival,p.reserve,reference)+p.extraMinutes*TripLogic.minuteValue(policy)+p.purchases.size()*TripLogic.stopPenalty(policy);
     }

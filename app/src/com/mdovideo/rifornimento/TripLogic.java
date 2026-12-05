@@ -19,6 +19,39 @@ final class TripLogic {
     static double comparable(double pump,double arrival,double reserve,double reference){
         return pump-(Double.isFinite(arrival)&&Double.isFinite(reserve)?(arrival-reserve)*reference:0);
     }
+    // Compare future purchases at the same final fuel, with a transparent corridor price.
+    // Extra-distance fuel is already included in the road-validated purchases/arrival.
+    static final class Savings {
+        final double chosen,baseline,delta,percent,finalFuel,reference;
+        Savings(double c,double b,double target,double ref){
+            chosen=c;baseline=b;delta=b-c;percent=b>0?100*delta/b:Double.NaN;finalFuel=target;reference=ref;
+        }
+    }
+    static Savings savings(double pump,double arrival,double otherPump,double otherArrival,double reference){
+        if(!Double.isFinite(pump)||!Double.isFinite(arrival)||!Double.isFinite(otherPump)||!Double.isFinite(otherArrival)||!Double.isFinite(reference)||pump<0||otherPump<0||arrival<0||otherArrival<0||reference<=0)return null;
+        double target=Math.max(arrival,otherArrival);
+        double chosen=pump+(target-arrival)*reference,baseline=otherPump+(target-otherArrival)*reference;
+        if(!Double.isFinite(chosen)||!Double.isFinite(baseline))return null;
+        return new Savings(chosen,baseline,target,reference);
+    }
+    private static boolean comparableResult(Result r){
+        return r!=null&&r.candidate!=null&&r.candidate.station!=null&&r.candidate.fresh&&r.verifiedRange&&Double.isFinite(r.arrivalFuel)&&r.arrivalFuel>=0&&Double.isFinite(r.initialFuel)&&Double.isFinite(r.pump)&&r.pump>=0&&Double.isFinite(r.extraMin)&&Double.isFinite(r.extraKm);
+    }
+    private static boolean sameStop(Result a,Result b){
+        Fuel.Station x=a.candidate.station,y=b.candidate.station;
+        return a.candidate.leg==b.candidate.leg&&Objects.equals(x.id,y.id)&&x.lat==y.lat&&x.lng==y.lng;
+    }
+    static Result comparisonBaseline(List<Result> results,Result chosen,double budget){
+        if(!comparableResult(chosen))return null;
+        Result fastest=chosen;boolean alternative=false;
+        for(Result r:results){
+            if(!comparableResult(r)||Math.abs(r.initialFuel-chosen.initialFuel)>.0001||(chosen.pump<=budget+.005&&r.pump>budget+.005))continue;
+            if(sameStop(r,chosen))continue;
+            alternative=true;
+            if(r.extraMin<fastest.extraMin-.01||Math.abs(r.extraMin-fastest.extraMin)<=.01&&r.extraKm<fastest.extraKm-.01)fastest=r;
+        }
+        return alternative?fastest:null;
+    }
     static double policyScore(Result r,int policy){return r.score+r.extraMin*minuteValue(policy);}
     static Result recommend(List<Result> results,double minimum,int policy){
         Result baseline=referenceStop(results);if(baseline==null)return null;

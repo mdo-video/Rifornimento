@@ -30,3 +30,6 @@ Confronto fino a cinque combinazioni offline (due online), priorità ai prezzi r
 
 ### 1.67.1 — avanzamento dettagliato
 Nome dell'operazione direttamente nel pulsante di annullamento, progresso ponderato per fasi e unità effettivamente elaborate, incluse combinazioni di soste e singoli tratti stradali. Nessun timer fittizio; l'interno del calcolo di un singolo tratto non espone una percentuale verificabile. Nessun cambio all'algoritmo delle soste. Prossimo obiettivo 1.68 invariato.
+
+### 1.68 — risparmio stimato verificabile
+Confronto con il piano verificato a minore tempo di deviazione, non con una spesa tradizionale ipotetica; prezzi recenti, alternativa distinta e parametri confrontabili. Parità di carburante finale, valorizzazione differenze con media prezzi recenti del corridoio. Spesa alla pompa separata; eventuale costo maggiore dichiarato; tempi e km separati. Test Android e prestazioni restano aperti. Prossimo obiettivo 1.69.

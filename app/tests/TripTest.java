@@ -91,6 +91,30 @@ public class TripTest{
         check(TripLogic.progressLevel(6000,9700,5,5)==9700,"five plans processed");
         check(TripLogic.progressLevel(7480,8220,1,4)>7480&&TripLogic.progressLevel(7480,8220,1,4)<8220,"sub-leg progress");
         check(TripLogic.progressLevel(6000,9700,9,5)==9700,"clamp work units");
+        TripLogic.Savings saving=TripLogic.savings(61.68,9.3,63.67,9.3,1.9);
+        check(saving!=null&&Math.abs(saving.delta-1.99)<1e-8,"same fuel saving");
+        saving=TripLogic.savings(60,8,62,10,2);
+        check(saving!=null&&Math.abs(saving.chosen-64)<1e-8&&Math.abs(saving.delta+2)<1e-8,"lower pump is not necessarily cheaper");
+        saving=TripLogic.savings(62,10,60,8,2);
+        check(saving!=null&&Math.abs(saving.baseline-64)<1e-8&&Math.abs(saving.delta-2)<1e-8,"adjust baseline instead");
+        check(TripLogic.savings(50,Double.NaN,60,10,2)==null,"unknown fuel no claim");
+        check(TripLogic.savings(50,10,60,10,0)==null,"invalid reference no claim");
+        TripMulti.Stop bs1=new TripMulti.Stop(),bs2=new TripMulti.Stop();
+        bs1.station=new Fuel.Station();bs1.station.id="a";bs1.price=1.8;bs1.fresh=true;
+        bs2.station=new Fuel.Station();bs2.station.id="b";bs2.price=1.9;bs2.fresh=true;
+        TripMulti.Plan cheap=TripMulti.evaluate(Arrays.asList(bs1),new double[]{200},501,310,500,300,40,70,5,-1,false,25);
+        TripMulti.Plan quick=TripMulti.evaluate(Arrays.asList(bs2),new double[]{200},500,302,500,300,40,70,5,-1,false,25);
+        check(cheap!=null&&quick!=null,"verified comparison plans");
+        check(TripMulti.comparisonBaseline(Arrays.asList(cheap,quick),cheap,Double.POSITIVE_INFINITY)==quick,"fastest verified baseline");
+        check(TripMulti.comparisonBaseline(Arrays.asList(cheap,quick),quick,Double.POSITIVE_INFINITY)==quick,"do not manufacture saving if chosen is fastest");
+        check(TripMulti.comparisonBaseline(Arrays.asList(cheap,cheap),cheap,Double.POSITIVE_INFINITY)==null,"no distinct comparison");
+        quick.fresh=false;check(TripMulti.comparisonBaseline(Arrays.asList(cheap,quick),cheap,Double.POSITIVE_INFINITY)==null,"stale baseline excluded");
+        quick.fresh=true;quick.pump=cheap.pump+5;check(TripMulti.comparisonBaseline(Arrays.asList(cheap,quick),cheap,cheap.pump+.1)==null,"out-of-budget baseline excluded");
+        TripLogic.Result sc=new TripLogic.Result(),sq=new TripLogic.Result();
+        sc.candidate=new TripLogic.Candidate();sc.candidate.station=bs1.station;sc.candidate.fresh=true;sc.verifiedRange=true;sc.initialFuel=28;sc.arrivalFuel=10;sc.pump=30;sc.extraMin=10;
+        sq.candidate=new TripLogic.Candidate();sq.candidate.station=bs2.station;sq.candidate.fresh=true;sq.verifiedRange=true;sq.initialFuel=28;sq.arrivalFuel=10;sq.pump=32;sq.extraMin=2;
+        check(TripLogic.comparisonBaseline(Arrays.asList(sc,sq),sc,40)==sq,"single stop fastest");
+        sq.verifiedRange=false;check(TripLogic.comparisonBaseline(Arrays.asList(sc,sq),sc,40)==null,"unknown range not comparable");
         System.out.println("Trip logic tests OK");
     }
 }
