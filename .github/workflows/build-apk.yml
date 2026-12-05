@@ -84,6 +84,11 @@ jobs:
           mkdir -p /tmp/gauge-test
           javac -encoding UTF-8 -d /tmp/gauge-test "$PROJ/src/com/mdovideo/rifornimento/GaugeReader.java" "$PROJ/tests/GaugeTest.java"
           java -cp /tmp/gauge-test com.mdovideo.rifornimento.GaugeTest
+      - name: Test logiche viaggio
+        run: |
+          mkdir -p /tmp/trip-test
+          javac -encoding UTF-8 -d /tmp/trip-test "$PROJ/src/com/mdovideo/rifornimento/Fuel.java" "$PROJ/src/com/mdovideo/rifornimento/TripLogic.java" "$PROJ/tests/TripTest.java"
+          java -cp /tmp/trip-test com.mdovideo.rifornimento.TripTest
       - name: Compila
         run: bash "$PROJ/build.sh"
       - name: Legge la versione dal manifest

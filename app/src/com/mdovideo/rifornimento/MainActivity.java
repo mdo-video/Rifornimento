@@ -285,6 +285,12 @@ public class MainActivity extends Activity {
         ui.postDelayed(timeout, 20000);
     }
 
+    void attachTripLocation(Intent intent){
+        if(latestFix!=null&&System.currentTimeMillis()-latestFix.getTime()<5L*60*1000){
+            intent.putExtra("tripLat",latestFix.getLatitude());intent.putExtra("tripLng",latestFix.getLongitude());intent.putExtra("tripFixTime",latestFix.getTime());
+        }
+    }
+
     private void beginTracking() {
         if (lm==null || !foreground || !hasPermission() || liveListener != null || !Prefs.setupDone(this)) return;
         liveListener = new LocationListener() {

@@ -230,7 +230,13 @@ final class Fuel {
         return out.toArray(new String[out.size()]);
     }
 
-    static Dataset parse(File anag, File prezzi, double lat, double lng) throws IOException {
+    interface StationFilter {boolean accept(double lat,double lng);}
+    static Dataset parse(File anag,File prezzi,final double lat,final double lng)throws IOException{
+        return parseFiltered(anag,prezzi,lat,lng,new StationFilter(){public boolean accept(double la,double lo){
+            return Math.abs(la-lat)<=.3&&Math.abs(lo-lng)<=.45&&haversine(lat,lng,la,lo)<=LOAD_KM;
+        }});
+    }
+    static Dataset parseFiltered(File anag, File prezzi, double lat, double lng,StationFilter filter) throws IOException {
         Dataset d = new Dataset();
         Map<String, Station> byId = new HashMap<String, Station>();
 
@@ -252,9 +258,8 @@ final class Fuel {
                 double lo = num(f[cLng]);
                 if (Double.isNaN(la) || Double.isNaN(lo)) continue;
                 if (la < 35 || la > 48 || lo < 6 || lo > 19) continue;
-                if (Math.abs(la - lat) > 0.3 || Math.abs(lo - lng) > 0.45) continue;
+                if(!filter.accept(la,lo))continue;
                 double km = haversine(lat, lng, la, lo);
-                if (km > LOAD_KM) continue;
                 Station s = new Station();
                 s.id = f[cId].trim();
                 String brand = tidy(f[cBrand]);

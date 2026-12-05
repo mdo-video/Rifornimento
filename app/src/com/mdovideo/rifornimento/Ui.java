@@ -158,8 +158,9 @@ final class Ui {
     static void navigation(final Activity a, LinearLayout parent, int selected) {
         LinearLayout nav=row(a);
         nav.setGravity(Gravity.CENTER);
-        String[] names={"Home","Storico","Impostazioni"};
-        int[] icons={R.drawable.i_home,R.drawable.i_history,R.drawable.i_settings};
+        String[] names={"Home","Viaggio","Storico","Impostazioni"};
+        int[] icons={R.drawable.i_home,R.drawable.i_route,R.drawable.i_history,R.drawable.i_settings};
+        final int tab=selected==0?0:selected==3?1:selected+1;
         for(int i=0;i<names.length;i++){
             final int dest=i;
             LinearLayout item=column(a);
@@ -168,22 +169,23 @@ final class Ui {
             item.setPadding(0,dp(a,3),0,dp(a,3));
             ImageView image=new ImageView(a);
             image.setImageResource(icons[i]);
-            image.setColorFilter(i==selected?ON_SECONDARY_CONTAINER:MUTED);
+            image.setColorFilter(i==tab?ON_SECONDARY_CONTAINER:MUTED);
             image.setScaleType(ImageView.ScaleType.CENTER);
-            if(i==selected)image.setBackground(shape(a,SECONDARY_CONTAINER,20));
+            if(i==tab)image.setBackground(shape(a,SECONDARY_CONTAINER,20));
             item.addView(image,new LinearLayout.LayoutParams(dp(a,64),dp(a,32)));
-            TextView label=text(a,names[i],12,i==selected?TEXT:MUTED);
-            if(i==selected)label.setTypeface(medium());
+            TextView label=text(a,names[i],12,i==tab?TEXT:MUTED);
+            if(i==tab)label.setTypeface(medium());
             label.setGravity(Gravity.CENTER);
             item.addView(label,new LinearLayout.LayoutParams(-1,-2));
-            item.setContentDescription(names[i]+(i==selected?", selezionato":""));
+            item.setContentDescription(names[i]+(i==tab?", selezionato":""));
             item.setFocusable(true);
             item.setBackground(ripple(null,shape(a,Color.WHITE,16)));
             item.setOnClickListener(new View.OnClickListener(){public void onClick(View view){
-                if(dest==selected)return;
-                Class<?> target=dest==0?MainActivity.class:dest==1?HistoryActivity.class:SettingsActivity.class;
+                if(dest==tab)return;
+                Class<?> target=dest==0?MainActivity.class:dest==1?TripActivity.class:dest==2?HistoryActivity.class:SettingsActivity.class;
                 android.content.Intent intent=new android.content.Intent(a,target);
                 if(dest==0)intent.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP|android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                if(dest==1&&a instanceof MainActivity)((MainActivity)a).attachTripLocation(intent);
                 a.startActivity(intent);
                 if(!(a instanceof MainActivity))a.finish();
             }});

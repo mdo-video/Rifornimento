@@ -1,8 +1,8 @@
-# Rifornimento 1.44
+# Rifornimento 1.45
 
-- Fonte Osservaprezzi opzionale per i prezzi comunicati dagli esercenti nella zona, con CSV nazionale di riserva.
-- Attivazione al primo aggiornamento prezzi oppure nelle Impostazioni; invio al portale delle sole coordinate arrotondate.
-- Ricerca in primo piano, cache locale, frequenza limitata e gestione delle risposte non valide.
-- Fonte e data della comunicazione sulla scheda consigliata e sulle alternative; distinzione fra data del prezzo e dell'impianto.
-- Nessuna sostituzione con comunicazioni più vecchie; download CSV senza cache HTTP.
-- Endpoint del portale non garantito: se non disponibile, rimangono i prezzi CSV e quelli salvati.
+- Nuova scheda Viaggio in stile Material 3: partenza GPS o indirizzo, destinazione, andata o andata e ritorno.
+- Percorsi stradali OpenRouteService con chiave personale (da configurare), selezione degli indirizzi e ricerca nel corridoio del percorso.
+- Confronto di distributori prima, lungo il tragitto, all'arrivo e al ritorno: costo della sola deviazione, minuti stimati, budget o pieno e controllo autonomia se nota.
+- Indicazioni Google Maps con sosta e destinazione finale.
+- CSV MIMIT nazionale e cache locale Osservaprezzi, ove disponibile. Massimo 3 candidati per categoria, una sosta; non è una ricerca esaustiva e non include traffico in tempo reale o pedaggi.
+- Nessuna chiave nel repository; nessun percorso inventato se il servizio non risponde.
