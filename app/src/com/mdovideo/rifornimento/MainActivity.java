@@ -870,9 +870,8 @@ public class MainActivity extends ThemedActivity {
         if(range==0)hero.addView(Ui.text(this,"Autonomia esaurita secondo i livelli indicati.",13,Ui.DANGER),Ui.wide(this,4));
         Button levelButton=Ui.button(this,"Aggiorna livello",Ui.TEXT_ONLY);levelButton.setOnClickListener(v->{if(dual)startActivity(new Intent(this,GarageActivity.class));else VehicleParameters.pickLevel(this,fuel,()->render());});hero.addView(levelButton,Ui.wide(this,2));
         col.addView(hero,Ui.wide(this,4));
-        LinearLayout actions=Ui.row(this);
-        Button log=Ui.button(this,"Registra rifornimento",Ui.FILLED);Ui.icon(log,R.drawable.i_fuel);log.setOnClickListener(v->recordRefuel());actions.addView(log,new LinearLayout.LayoutParams(0,-2,1));
-        Button trip=Ui.button(this,"Pianifica viaggio",Ui.OUTLINED);Ui.icon(trip,R.drawable.i_route);trip.setOnClickListener(v->{Intent intent=new Intent(this,TripActivity.class);attachTripLocation(intent);startActivity(intent);});LinearLayout.LayoutParams actionLp=new LinearLayout.LayoutParams(0,-2,1);actionLp.leftMargin=Ui.dp(this,8);actions.addView(trip,actionLp);col.addView(actions,Ui.wide(this,12));
+        Button log=Ui.button(this,"Registra rifornimento",Ui.FILLED);Ui.icon(log,R.drawable.i_fuel);log.setOnClickListener(v->recordRefuel());
+        Button trip=Ui.button(this,"Pianifica viaggio",Ui.OUTLINED);Ui.icon(trip,R.drawable.i_route);trip.setOnClickListener(v->{Intent intent=new Intent(this,TripActivity.class);attachTripLocation(intent);startActivity(intent);});col.addView(Ui.actionPair(this,log,trip),Ui.wide(this,12));
         Ui.section(col,"Dove rifornirti");
         double budget=Prefs.budget(this);String basis=isFullTank()?"Pieno":Fuel.e2(budget)+" € di budget";
         LinearLayout scope=Ui.row(this);scope.addView(Ui.text(this,Fuel.NAMES[fuel]+" · "+basis,14,Ui.MUTED),new LinearLayout.LayoutParams(0,-2,1));Button edit=Ui.button(this,"Modifica",Ui.TEXT_ONLY);edit.setOnClickListener(v->openComparison());scope.addView(edit,new LinearLayout.LayoutParams(-2,-2));col.addView(scope);
@@ -1481,20 +1480,13 @@ public class MainActivity extends ThemedActivity {
 
     /** Due azioni esplicite: solo il pulsante Naviga richiede la navigazione. */
     private View routeActions(final Fuel.Station s,boolean featured){
-        LinearLayout row=Ui.row(this);
-        row.setGravity(Gravity.CENTER);
         Button directions=Ui.button(this,"Indicazioni",Ui.OUTLINED);
         Button navigate=Ui.button(this,"Naviga",Ui.FILLED);
-        directions.setPadding(Ui.dp(this,8),Ui.dp(this,6),Ui.dp(this,8),Ui.dp(this,6));
-        navigate.setPadding(Ui.dp(this,8),Ui.dp(this,6),Ui.dp(this,8),Ui.dp(this,6));
         Ui.icon(directions,R.drawable.i_route);
         Ui.icon(navigate,R.drawable.i_nav);
         directions.setOnClickListener(new View.OnClickListener(){public void onClick(View v){openDirections(s);}});
         navigate.setOnClickListener(new View.OnClickListener(){public void onClick(View v){openMaps(s);}});
-        row.addView(directions,new LinearLayout.LayoutParams(0,-2,1));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=Ui.dp(this,8);
-        row.addView(navigate,lp);
-        return row;
+        return Ui.actionPair(this,directions,navigate);
     }
 
     private void stationActions(final Fuel.Station s){
@@ -1503,17 +1495,12 @@ public class MainActivity extends ThemedActivity {
         content.addView(Ui.text(this,s.address==null?"":s.address,14,Ui.MUTED));
         content.addView(Ui.text(this,"Visualizza il percorso e i tempi prima di partire, oppure avvia direttamente la navigazione.",14,Ui.TEXT),Ui.wide(this,12));
         final AlertDialog dialog=new AlertDialog.Builder(this).setTitle(s.title).setView(content).setNegativeButton("Chiudi",null).create();
-        LinearLayout actions=Ui.row(this);
         Button directions=Ui.button(this,"Indicazioni",Ui.OUTLINED);
         Button navigate=Ui.button(this,"Naviga",Ui.FILLED);
-        directions.setPadding(Ui.dp(this,6),Ui.dp(this,6),Ui.dp(this,6),Ui.dp(this,6));
-        navigate.setPadding(Ui.dp(this,6),Ui.dp(this,6),Ui.dp(this,6),Ui.dp(this,6));
         Ui.icon(directions,R.drawable.i_route);Ui.icon(navigate,R.drawable.i_nav);
         directions.setOnClickListener(new View.OnClickListener(){public void onClick(View v){dialog.dismiss();openDirections(s);}});
         navigate.setOnClickListener(new View.OnClickListener(){public void onClick(View v){dialog.dismiss();openMaps(s);}});
-        actions.addView(directions,new LinearLayout.LayoutParams(0,-2,1));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=Ui.dp(this,8);actions.addView(navigate,lp);
-        content.addView(actions,Ui.wide(this,16));dialog.show();
+        content.addView(Ui.actionPair(this,directions,navigate),Ui.wide(this,16));dialog.show();
     }
 
     private void openDirections(Fuel.Station s){

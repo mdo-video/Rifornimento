@@ -109,3 +109,6 @@ Tre modalità tema per le otto attività, palette semantiche e dialog nativi ada
 
 ### 1.71.3 — compatibilità temi e aggiornamento completo
 Correzione attributo/flag navigazione chiara non presenti nel compile SDK 23; barra di sistema scura su Android precedente a 26. Menu pull-to-refresh: aggiorna tutto include verifica versione app, voce dedicata, feedback e stato; nessun download/installazione automatica introdotti. Tema e bordo consigliato della 1.71.2 inclusi. Test Android necessari; 1.72 resta prossima.
+
+### 1.71.4 — componenti azione coerenti
+Correzione comune dei pulsanti con icone; gruppi adattivi Home e finestre distributori, stile base condiviso, ripple adattivo, spaziatura righe. Test geometria in CI. Nessuna modifica ai dati o al motore; verifica visiva completa ancora necessaria. Prossima milestone funzionale 1.72.

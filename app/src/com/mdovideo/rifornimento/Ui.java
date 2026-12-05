@@ -268,7 +268,7 @@ final class Ui {
     }
 
     static Drawable ripple(Drawable content, Drawable mask) {
-        return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), content, mask);
+        return new RippleDrawable(ColorStateList.valueOf(light?0x19000000:0x26FFFFFF), content, mask);
     }
 
     static LinearLayout card(Context c) {
@@ -293,6 +293,9 @@ final class Ui {
         b.setAllCaps(false);
         b.setTextSize(14);
         b.setTypeface(medium());
+        b.setGravity(Gravity.CENTER);
+        b.setSingleLine(false);b.setHorizontallyScrolling(false);
+        b.setMinWidth(0);b.setMinimumWidth(0);
         b.setStateListAnimator(null);
         int fill = style == FILLED ? ACCENT : style == TONAL ? SECONDARY_CONTAINER : Color.TRANSPARENT;
         GradientDrawable bg = shape(c, fill, 24);
@@ -301,17 +304,71 @@ final class Ui {
         b.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{blend(TEXT,SURFACE,.55f),style == FILLED ? ON_ACCENT : style == TONAL ? ON_SECONDARY_CONTAINER : ACCENT}));
         b.setMinHeight(dp(c, 48));
         b.setMinimumHeight(dp(c, 48));
-        b.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
+        b.setPadding(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));
         return b;
     }
 
+    /** Reserve native compound-drawable space, but paint next to the actual centered label.
+     * TextView otherwise positions its icon at the edge, independently of text gravity.
+     * Retains native text measurement, multiline layout, accessibility and click behavior.
+     */
+    private static final class CenteredActionIcon extends Drawable {
+        private final Button button;
+        private final Drawable glyph;
+        CenteredActionIcon(Button button,Drawable glyph){this.button=button;this.glyph=glyph;}
+        @Override public void draw(android.graphics.Canvas canvas){
+            android.text.Layout layout=button.getLayout();
+            boolean rtl=button.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL;
+            float offset=0;
+            if(layout!=null&&layout.getLineCount()>0){
+                float left=layout.getWidth(),right=0;
+                for(int i=0;i<layout.getLineCount();i++){
+                    left=Math.min(left,layout.getLineLeft(i));right=Math.max(right,layout.getLineRight(i));
+                }
+                offset=ActionGeometry.iconOffset(layout.getWidth(),left,right,rtl);
+            }
+            glyph.setTint(button.getCurrentTextColor());
+            glyph.setBounds(getBounds());
+            int save=canvas.save();canvas.translate(offset,0);glyph.draw(canvas);canvas.restoreToCount(save);
+        }
+        @Override public void setAlpha(int alpha){glyph.setAlpha(alpha);}
+        @Override public void setColorFilter(android.graphics.ColorFilter filter){glyph.setColorFilter(filter);}
+        @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+    }
     static void icon(Button b, int icon) {
-        Context c = b.getContext();
-        Drawable d = c.getDrawable(icon).mutate();
-        d.setTint(b.getCurrentTextColor());
-        d.setBounds(0, 0, dp(c, 18), dp(c, 18));
-        b.setCompoundDrawables(d, null, null, null);
-        b.setCompoundDrawablePadding(dp(c, 8));
+        Context c=b.getContext();
+        Drawable d=new CenteredActionIcon(b,c.getDrawable(icon).mutate());
+        d.setBounds(0,0,dp(c,20),dp(c,20));
+        b.setGravity(Gravity.CENTER);
+        b.setCompoundDrawablesRelative(d,null,null,null);
+        b.setCompoundDrawablePadding(dp(c,8));
+    }
+
+    /** Equal-width actions where the labels fit; otherwise full-width, without shrinking text. */
+    static LinearLayout actionPair(Context c,Button first,Button second){return new ActionPair(c,first,second);}
+    private static final class ActionPair extends LinearLayout{
+        private final Button first,second;
+        private boolean stacked;
+        ActionPair(Context c,Button first,Button second){
+            super(c);this.first=first;this.second=second;setGravity(Gravity.CENTER);
+            addView(first);addView(second);arrange(false);
+        }
+        private void arrange(boolean vertical){
+            stacked=vertical;setOrientation(vertical?VERTICAL:HORIZONTAL);
+            first.setLayoutParams(new LayoutParams(vertical?-1:0,vertical?-2:-1,vertical?0:1));
+            LayoutParams lp=new LayoutParams(vertical?-1:0,vertical?-2:-1,vertical?0:1);
+            if(vertical)lp.topMargin=dp(getContext(),8);else lp.setMarginStart(dp(getContext(),8));
+            second.setLayoutParams(lp);
+        }
+        private float needed(Button b){
+            return android.text.Layout.getDesiredWidth(b.getText(),b.getPaint())+b.getCompoundPaddingLeft()+b.getCompoundPaddingRight()+dp(getContext(),2);
+        }
+        @Override protected void onMeasure(int widthSpec,int heightSpec){
+            int available=View.MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight();
+            boolean vertical=View.MeasureSpec.getMode(widthSpec)!=View.MeasureSpec.UNSPECIFIED&&!ActionGeometry.sideBySide(available,dp(getContext(),8),needed(first),needed(second));
+            if(vertical!=stacked)arrange(vertical);
+            super.onMeasure(widthSpec,heightSpec);
+        }
     }
 
     static ImageButton iconButton(Context c, int icon, String description, int tint) {
@@ -407,7 +464,7 @@ final class Ui {
                                    View trailing, View.OnClickListener l) {
         LinearLayout r = row(c);
         r.setMinimumHeight(dp(c, 64));
-        r.setPadding(dp(c, 16), dp(c, 10), dp(c, 16), dp(c, 10));
+        r.setPadding(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));
         r.setBackground(ripple(shape(c,CONTAINER,16), shape(c, Color.WHITE, 16)));
         if (l != null) {
             r.setClickable(true);
@@ -420,7 +477,7 @@ final class Ui {
         i.setBackground(shape(c, tint == DANGER ? DANGER_BG : CONTAINER_HIGHEST, 20));
         r.addView(i, new LinearLayout.LayoutParams(dp(c, 40), dp(c, 40)));
         LinearLayout mid = column(c);
-        mid.setPadding(dp(c, 16), 0, dp(c, 8), 0);
+        mid.setPadding(dp(c, 12), 0, dp(c, 8), 0);
         TextView h = text(c, headline, 16, tint == DANGER ? DANGER : TEXT);
         h.setTypeface(medium());mid.addView(h);
         if (supporting != null && supporting.length() > 0) {

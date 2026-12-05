@@ -46,6 +46,11 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y openjdk-21-jdk-headless aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
       - name: Verifica icone condivise
         run: python3 "$PROJ/tests/test_icons.py"
+      - name: Test geometria azioni
+        run: |
+          mkdir -p /tmp/action-tests
+          javac -encoding UTF-8 -d /tmp/action-tests "$PROJ/src/com/mdovideo/rifornimento/ActionGeometry.java" "$PROJ/tests/ActionGeometryTest.java"
+          java -cp /tmp/action-tests com.mdovideo.rifornimento.ActionGeometryTest
       - name: Test logiche Java
         run: |
           mkdir -p /tmp/rifornimento-tests
