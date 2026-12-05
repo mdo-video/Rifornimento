@@ -97,3 +97,6 @@ Impostazioni, Home, Garage, Storico, Viaggio, Aggiornamenti, Backup, Mappe e she
 
 ### 1.70.14 — iconografia condivisa
 Unificati i 17 simboli i_* e le quattro icone del footer; compatibilità tramite alias, test di stile e riferimenti in CI. Nessuna modifica al layout, ai dati o alla logica. Roadmap funzionale invariata.
+
+### 1.71 — registro dettagliato e Home bifuel
+Registro per veicolo con importo, carburante, data, quantità e prezzo unitario derivato, contachilometri, distributore e pieno opzionali. Storico modificabile e cancellabile per voce; formato storico retrocompatibile e backup esistente. Livello del solo carburante rifornito aggiornato esplicitamente per ricevute di oggi; correzioni storiche non modificano il livello. Home: autonomia combinata con livelli separati; stima locale A/R usando carburante alternativo se necessario, prezzi di zona per l'altro carburante, distanze indicative (non percorsi verificati), condivisa con widget. Pubblicazione cataloghi non bloccante. Test dispositivo e validazione backup necessari; prossima milestone 1.72 consumi reali.

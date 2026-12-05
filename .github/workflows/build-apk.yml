@@ -129,6 +129,7 @@ jobs:
       - name: Compila
         run: BROUTER_SOURCE="$GITHUB_WORKSPACE/_brouter" bash "$PROJ/build.sh"
       - name: Pubblica cataloghi aggiornabili (beta)
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

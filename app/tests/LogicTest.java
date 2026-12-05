@@ -44,6 +44,15 @@ public class LogicTest {
         check(Fuel.mergeLivePrice(liveStation,0,Fuel.SELF,1.847,sampleTime,false),"live price applied");
         check(!Fuel.mergeLivePrice(liveStation,0,Fuel.SELF,1.999,sampleTime-1000,false),"reject older live price");
         check(Math.abs(liveStation.price[0][Fuel.SELF]-1.847)<1e-9,"keep newest price");
+        History.Entry receipt=new History.Entry(now,24,3,12,123456,true,"Q8; via: città");
+        History.Entry restored=History.decode(History.encode(Arrays.asList(receipt))).get(0);
+        check(restored.full&&restored.odometer==123456&&restored.station.equals(receipt.station)&&restored.unitPrice()==2,"detailed receipt round trip");
+        check(Double.isNaN(copy.get(0).quantity)&&copy.get(0).odometer==-1,"legacy unknown fields");
+        check(!History.validEntry(new History.Entry(now,24,3,Double.POSITIVE_INFINITY,0,false,"")),"invalid detailed quantity");
+        Fuel.Dataset gasData=new Fuel.Dataset();Fuel.Station gasStation=new Fuel.Station();gasStation.air=2;gasStation.price[3][0]=2;gasData.stations.add(gasStation);
+        List<Fuel.Option> gasOptions=Fuel.bifuelOptions(gasData,3,Fuel.AUTO,5,5,0,100,7.5,1.8);
+        check(gasOptions.size()==1&&Math.abs(gasOptions.get(0).total-(10+2.6*.075*1.8+2.6*.05*2))<1e-8,"empty gas outbound petrol, return gas");
+        check(Fuel.bifuelOptions(gasData,3,Fuel.AUTO,5,5,0,0,7.5,1.8).isEmpty(),"no reachable station");
         System.out.println("OK history, fuel, cache, tank quantities and live price dates");
     }
 }

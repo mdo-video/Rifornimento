@@ -759,9 +759,11 @@ public class MainActivity extends Activity {
         fuelHeader.addView(pump,new LinearLayout.LayoutParams(Ui.dp(this,20),Ui.dp(this,20)));
         LinearLayout fuelValue=Ui.column(this);fuelValue.setPadding(Ui.dp(this,6),0,0,0);
         TextView percent=Ui.text(this,currentLevel<0?"— %":currentLevel+"%",16,Ui.ON_SECONDARY_CONTAINER);percent.setTypeface(Ui.medium());fuelValue.addView(percent);
-        int autonomy=Prefs.rangeKm(this);
-        if(autonomy>=0)fuelValue.addView(Ui.text(this,(Prefs.manualRange(this)>=0?"":"≈ ")+autonomy+" km",11,Ui.ON_SECONDARY_CONTAINER));
-        android.widget.ProgressBar fill=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);fill.setMax(100);fill.setProgress(Math.max(0,currentLevel));fuelValue.addView(fill,new LinearLayout.LayoutParams(Ui.dp(this,42),Ui.dp(this,4)));
+        boolean dual=Prefs.supportedFuels(this).length==2;
+        int autonomy=dual?Prefs.combinedRange(this):Prefs.rangeKm(this);
+        if(dual)percent.setText("Autonomia");
+        if(autonomy>=0)fuelValue.addView(Ui.text(this,(dual&&!Prefs.completeRange(this)?"Almeno ":"≈ ")+autonomy+" km",dual?14:11,Ui.ON_SECONDARY_CONTAINER));
+        android.widget.ProgressBar fill=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);fill.setMax(100);fill.setProgress(Math.max(0,currentLevel));if(!dual)fuelValue.addView(fill,new LinearLayout.LayoutParams(Ui.dp(this,42),Ui.dp(this,4)));
         fuelHeader.addView(fuelValue);fuelHeader.setContentDescription(currentLevel<0?"Livello carburante non impostato, tocca per aggiornare":"Livello carburante stimato "+currentLevel+" percento, tocca per aggiornare");
         fuelHeader.setOnClickListener(new View.OnClickListener(){public void onClick(View w){budgetDialog();}});
         fuelHeader.setFocusable(true);page.bar.addView(fuelHeader);
@@ -797,6 +799,14 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams vehicleLp = Ui.wide(this, 0);
         vehicleLp.bottomMargin = Ui.dp(this, 4);
         col.addView(vehicle,vehicleLp);
+        if(dual){
+            LinearLayout tanks=Ui.row(this);
+            for(int f:Prefs.supportedFuels(this)){LinearLayout tile=Ui.column(this);tile.setPadding(Ui.dp(this,10),Ui.dp(this,6),Ui.dp(this,10),Ui.dp(this,6));int l=Prefs.fillLevelFor(this,f),r=Prefs.rangeFor(this,f);
+                tile.addView(Ui.text(this,Fuel.NAMES[f],13,Ui.MUTED));tile.addView(Ui.heading(this,l<0?"—":l+"%",20));
+                tile.addView(Ui.text(this,r<0?"Autonomia da impostare":"≈ "+r+" km",12,Ui.MUTED));
+                final int selectedFuel=f;Ui.plainRow(tile);tile.setFocusable(true);tile.setOnClickListener(v->VehicleParameters.pickLevel(this,selectedFuel,()->render()));tanks.addView(tile,new LinearLayout.LayoutParams(0,-2,1));}
+            col.addView(tanks,Ui.wide(this,6));if(!Prefs.completeRange(this))col.addView(Ui.text(this,"Autonomia parziale: completa i dati dei due serbatoi nel Garage.",12,Ui.MUTED),Ui.wide(this,4));
+        }
 
         addRefreshStatus(col);
 
@@ -1050,15 +1060,15 @@ public class MainActivity extends Activity {
     }
 
     private void addResults(LinearLayout col, int fuel, int mode, double litres, double cons) {
-        List<Fuel.Option> opts = Fuel.options(data, fuel, mode, litres, cons);
+        List<Fuel.Option> opts = Prefs.homeOptions(this,data, fuel, mode, litres, cons);
         String fname = Fuel.NAMES[fuel].toLowerCase();
         if (opts.isEmpty()) {
-            TextView none = Ui.text(this, "Nessun distributore con prezzo " + fname + " entro "
-                    + (int) Fuel.LOAD_KM + " km.", 15, Ui.MUTED);
+            TextView none = Ui.text(this, Prefs.supportedFuels(this).length==2?"Nessun distributore compatibile raggiungibile con i livelli e prezzi disponibili. Controlla i serbatoi e la posizione.":"Nessun distributore con prezzo " + fname + " entro " + (int) Fuel.LOAD_KM + " km.", 15, Ui.MUTED);
             none.setGravity(Gravity.CENTER);
             col.addView(none, Ui.wide(this, 32));
             return;
         }
+        if(Prefs.supportedFuels(this).length==2)col.addView(Ui.text(this,"Stima A/R con entrambi i carburanti, se necessari. Distanze indicative; verifica l'autonomia reale e la possibilità di commutazione.",13,Ui.MUTED),Ui.wide(this,6));
         final Fuel.Option nearest=opts.get(0);
         double minSave=Prefs.dynamicSaving(this)?Fuel.dynamicThreshold(litres*Fuel.referencePrice(data,fuel)):Prefs.manualSaving(this);
         Fuel.Option best=Fuel.recommended(opts,minSave);
@@ -1295,8 +1305,8 @@ public class MainActivity extends Activity {
     }
 
     private View modeComparison(int fuel,double litres,double cons){
-        Fuel.Option self=Fuel.cheapest(Fuel.options(data,fuel,Fuel.SELF,litres,cons));
-        Fuel.Option full=Fuel.cheapest(Fuel.options(data,fuel,Fuel.FULL,litres,cons));
+        Fuel.Option self=Fuel.cheapest(Prefs.homeOptions(this,data,fuel,Fuel.SELF,litres,cons));
+        Fuel.Option full=Fuel.cheapest(Prefs.homeOptions(this,data,fuel,Fuel.FULL,litres,cons));
         LinearLayout card=Ui.card(this);
         card.setPadding(Ui.dp(this,12),Ui.dp(this,4),Ui.dp(this,12),Ui.dp(this,4));
         String result;
@@ -1510,21 +1520,11 @@ public class MainActivity extends Activity {
     }
 
     private void recordRefuel(){
-                final String vehicleProfile=fillProfile();
-                Ui.askRefuel(MainActivity.this,
-                        new Ui.NumberCallback() {
-                            public void onNumber(double value) {
-                                if(!vehicleProfile.equals(fillProfile())){Toast.makeText(MainActivity.this,"Veicolo cambiato: registra di nuovo il rifornimento.",Toast.LENGTH_LONG).show();return;}
-                                Prefs.addLog(MainActivity.this, value);
-                                Prefs.setFillLevel(MainActivity.this,-1);fullTank=false;
-                                int n = Prefs.log(MainActivity.this).size();
-                                String extra = n < Prefs.AUTO_AFTER && Prefs.auto(MainActivity.this)
-                                        ? " (" + n + "/" + Prefs.AUTO_AFTER + " per la media automatica)" : "";
-                                Toast.makeText(MainActivity.this, "Registrati " + Fuel.e2(value) + " €" + extra + ". Aggiorna il livello carburante.",
-                                        Toast.LENGTH_LONG).show();
-                                render();
-                            }
-                        });
+        final String vehicle=Garage.active(this),model=Prefs.carModel(this),details=Prefs.carDetails(this);
+        RefuelEditor.show(this,null,entry->{
+            if(!model.equals(Prefs.carModel(this))||!details.equals(Prefs.carDetails(this))||!Prefs.recordRefuel(this,vehicle,entry)){Toast.makeText(this,"Registrazione non riuscita: verifica il veicolo.",Toast.LENGTH_LONG).show();return false;}
+            fullTank=false;Toast.makeText(this,"Rifornimento registrato",Toast.LENGTH_SHORT).show();render();return true;
+        });
     }
 
     private void addRefuelButton(Ui.Page page) {

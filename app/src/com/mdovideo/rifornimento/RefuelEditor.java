@@ -1,0 +1,39 @@
+package com.mdovideo.rifornimento;
+import android.app.*;
+import android.widget.*;
+import android.view.*;
+import android.text.InputType;
+import java.util.*;
+import java.text.SimpleDateFormat;
+
+/** Receipt editor. Optional fields remain unknown rather than being estimated. */
+final class RefuelEditor {
+    interface Save{boolean save(History.Entry e);}
+    private static EditText field(Activity a,LinearLayout body,String title,String hint,String value,int type){
+        body.addView(Ui.heading(a,title,16),Ui.wide(a,12));EditText e=new EditText(a);e.setTextColor(Ui.TEXT);e.setHintTextColor(Ui.MUTED);e.setHint(hint);e.setText(value);e.setInputType(type);e.setSingleLine(true);body.addView(e,Ui.wide(a,3));return e;
+    }
+    private static double number(EditText v){return Double.parseDouble(v.getText().toString().trim().replace(',','.'));}
+    static void show(Activity a,History.Entry old,Save callback){
+        LinearLayout body=Ui.column(a);body.setPadding(Ui.dp(a,20),Ui.dp(a,12),Ui.dp(a,20),Ui.dp(a,16));
+        body.addView(Ui.heading(a,old==null?"Registra rifornimento":"Modifica rifornimento",24));body.addView(Ui.text(a,Ui.shortVehicle(Prefs.carModel(a))+" · solo l'importo è obbligatorio per i nuovi rifornimenti",13,Ui.MUTED),Ui.wide(a,6));
+        int[] supported=Prefs.supportedFuels(a);List<Integer> fuels=new ArrayList<Integer>();for(int f:supported)fuels.add(f);if(old!=null&&!fuels.contains(old.fuel))fuels.add(old.fuel);
+        String[] names=new String[fuels.size()];for(int i=0;i<names.length;i++)names[i]=fuels.get(i)<0?"Non registrato":Fuel.NAMES[fuels.get(i)];
+        Spinner spinner=new Spinner(a);ArrayAdapter<String> adapter=new ArrayAdapter<String>(a,android.R.layout.simple_spinner_item,names);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);spinner.setAdapter(adapter);spinner.setSelection(Math.max(0,fuels.indexOf(old==null?Prefs.fuel(a):old.fuel)));body.addView(spinner,Ui.wide(a,12));
+        int decimal=InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL;
+        EditText amount=field(a,body,"Importo (€)","0,00",old==null?"":Fuel.e2(old.euros),decimal);
+        EditText qty=field(a,body,"Quantità acquistata","Facoltativa (L o kg)",old!=null&&History.validQuantity(old.quantity)?Double.toString(old.quantity):"",decimal);
+        TextView price=Ui.text(a,"Prezzo unitario calcolato dall'importo e dalla quantità",13,Ui.MUTED);body.addView(price,Ui.wide(a,5));
+        android.text.TextWatcher watcher=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int af){} public void onTextChanged(CharSequence s,int st,int before,int count){try{double e=number(amount),q=number(qty);int f=fuels.get(spinner.getSelectedItemPosition());price.setText(History.valid(e)&&History.validQuantity(q)&&f>=0?"Prezzo unitario: "+Fuel.p3(e/q)+" €/"+(f==3?"kg":"L"):"Prezzo unitario calcolato dall'importo e dalla quantità");}catch(Exception ignored){price.setText("Prezzo unitario calcolato dall'importo e dalla quantità");}}public void afterTextChanged(android.text.Editable e){}};
+        amount.addTextChangedListener(watcher);qty.addTextChangedListener(watcher);
+        spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> p,View v,int position,long id){int f=fuels.get(position);qty.setHint(f==3?"kg acquistati (facoltativo)":"Litri acquistati (facoltativo)");watcher.onTextChanged("",0,0,0);}public void onNothingSelected(android.widget.AdapterView<?> p){}});
+        EditText km=field(a,body,"Chilometraggio","Contachilometri (facoltativo)",old!=null&&old.odometer>=0?Integer.toString(old.odometer):"",InputType.TYPE_CLASS_NUMBER);
+        EditText station=field(a,body,"Distributore","Nome (facoltativo)",old==null?"":old.station,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        long[] time={old==null?System.currentTimeMillis():old.time};SimpleDateFormat fmt=new SimpleDateFormat("dd MMM yyyy",Locale.ITALY);
+        Button date=Ui.button(a,time[0]>0?fmt.format(new Date(time[0])):"Data non registrata",Ui.OUTLINED);body.addView(date,Ui.wide(a,12));date.setOnClickListener(v->{Calendar cal=Calendar.getInstance();if(time[0]>0)cal.setTimeInMillis(time[0]);DatePickerDialog picker=new DatePickerDialog(a,(view,y,m,d)->{Calendar c=Calendar.getInstance();c.set(y,m,d);time[0]=Math.min(c.getTimeInMillis(),System.currentTimeMillis());date.setText(fmt.format(new Date(time[0])));},cal.get(Calendar.YEAR),cal.get(Calendar.MONTH),cal.get(Calendar.DAY_OF_MONTH));picker.getDatePicker().setMaxDate(System.currentTimeMillis());picker.show();});
+        CheckBox full=new CheckBox(a);full.setText("Ho fatto il pieno");full.setTextColor(Ui.TEXT);full.setChecked(old!=null&&old.full);body.addView(full,Ui.wide(a,8));
+        if(old==null)body.addView(Ui.text(a,"Per un rifornimento di oggi il livello del carburante scelto diventa 100% se confermi il pieno; altrimenti va aggiornato. Le altre alimentazioni restano invariate.",12,Ui.MUTED),Ui.wide(a,5));
+        Button save=Ui.button(a,"Salva rifornimento",Ui.FILLED);body.addView(save,Ui.wide(a,16));Button cancel=Ui.button(a,"Annulla",Ui.TEXT_ONLY);body.addView(cancel,Ui.wide(a,4));
+        ScrollView scroll=new ScrollView(a);scroll.addView(body);AlertDialog dialog=new AlertDialog.Builder(a).setView(scroll).create();cancel.setOnClickListener(v->dialog.dismiss());
+        save.setOnClickListener(v->{try{double e=number(amount),q=qty.getText().toString().trim().isEmpty()?Double.NaN:number(qty);int od=km.getText().toString().trim().isEmpty()?-1:Integer.parseInt(km.getText().toString().trim());int f=fuels.get(spinner.getSelectedItemPosition());History.Entry entry=new History.Entry(time[0],e,f,q,od,full.isChecked(),station.getText().toString().trim());if(!History.validEntry(entry)||(!Double.isNaN(q)&&f<0)){Toast.makeText(a,"Controlla importo (max 500 €), quantità, carburante, km e nome distributore (max 80 byte).",Toast.LENGTH_LONG).show();return;}if(callback.save(entry))dialog.dismiss();else Toast.makeText(a,"Salvataggio non riuscito",Toast.LENGTH_SHORT).show();}catch(RuntimeException ex){Toast.makeText(a,"Controlla i valori numerici.",Toast.LENGTH_SHORT).show();}});dialog.show();
+    }
+}

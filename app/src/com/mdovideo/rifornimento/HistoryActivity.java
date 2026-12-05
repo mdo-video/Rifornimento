@@ -26,6 +26,12 @@ public class HistoryActivity extends Activity {
         c.addView(Ui.text(this,subtitle,11,Ui.MUTED),Ui.wide(this,3));
         return c;
     }
+    private void showEntry(int index,History.Entry e){
+        final String car=Garage.active(this);
+        String unit=e.fuel==3?"kg":"L";
+        String message=(e.fuel>=0?Fuel.NAMES[e.fuel]:"Carburante non registrato")+"\nImporto: "+Fuel.e2(e.euros)+" €\nQuantità: "+(History.validQuantity(e.quantity)?Fuel.n1(e.quantity)+" "+unit:"Non registrata")+"\nPrezzo unitario: "+(History.validQuantity(e.quantity)?Fuel.p3(e.unitPrice())+" €/"+unit:"Non registrato")+"\nChilometraggio: "+(e.odometer>=0?e.odometer+" km":"Non registrato")+"\nDistributore: "+(e.station.isEmpty()?"Non registrato":e.station)+(e.full?"\nPieno confermato":"");
+        new android.app.AlertDialog.Builder(this).setTitle("Dettagli rifornimento").setMessage(message).setPositiveButton("Modifica",(d,n)->RefuelEditor.show(this,e,x->{boolean ok=Prefs.changeHistory(this,car,index,e,x);if(ok)build();return ok;})).setNeutralButton("Elimina",(d,n)->new android.app.AlertDialog.Builder(this).setTitle("Eliminare il rifornimento?").setMessage("La spesa e le statistiche saranno aggiornate. Il livello attuale del serbatoio non cambia.").setNegativeButton("Annulla",null).setPositiveButton("Elimina",(dd,nn)->{if(Prefs.changeHistory(this,car,index,e,null))build();}).show()).setNegativeButton("Chiudi",null).show();
+    }
     private void build(){
         Ui.Page page=Ui.page(this,"Storico",false);
         LinearLayout c=page.content;
@@ -61,15 +67,18 @@ public class HistoryActivity extends Activity {
         }
         if(known<entries.size())c.addView(Ui.text(this,"I rifornimenti delle versioni precedenti non hanno una data: sono inclusi nel totale, non nelle statistiche mensili.",13,Ui.MUTED),Ui.wide(this,12));
         c.addView(Ui.label(this,"Rifornimenti registrati"),Ui.wide(this,8));
+        android.widget.Button add=Ui.button(this,"Registra rifornimento",Ui.OUTLINED);Ui.icon(add,R.drawable.i_add);add.setOnClickListener(v->{String car=Garage.active(this);RefuelEditor.show(this,null,e->{boolean ok=Prefs.recordRefuel(this,car,e);if(ok)build();return ok;});});c.addView(add,Ui.wide(this,6));
         if(entries.isEmpty())c.addView(Ui.text(this,"Non hai ancora registrato rifornimenti. Usa il pulsante in Home.",14,Ui.MUTED),Ui.wide(this,8));
         SimpleDateFormat fmt=new SimpleDateFormat("dd MMM yyyy · HH:mm",Locale.ITALY);
         for(int i=entries.size()-1;i>=Math.max(0,entries.size()-shown);i--){
-            History.Entry e=entries.get(i);LinearLayout row=Ui.row(this);row.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));row.setBackgroundColor(Ui.SURFACE);
+            final int index=i;History.Entry e=entries.get(i);LinearLayout row=Ui.row(this);row.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));row.setBackgroundColor(Ui.SURFACE);
             LinearLayout left=Ui.column(this);
             left.addView(Ui.text(this,e.time>0?fmt.format(new Date(e.time)):"Data non disponibile",15,Ui.TEXT));
-            left.addView(Ui.text(this,e.fuel>=0?Fuel.NAMES[e.fuel]:"Carburante non registrato",12,Ui.MUTED),Ui.wide(this,3));
+            left.addView(Ui.text(this,(e.fuel>=0?Fuel.NAMES[e.fuel]:"Carburante non registrato")+(History.validQuantity(e.quantity)?" · "+Fuel.n1(e.quantity)+(e.fuel==3?" kg":" L"):"")+(e.full?" · Pieno":""),13,Ui.MUTED),Ui.wide(this,3));
+            if(!e.station.isEmpty())left.addView(Ui.text(this,e.station,13,Ui.MUTED),Ui.wide(this,3));
             row.addView(left,new LinearLayout.LayoutParams(0,-2,1));
             TextView price=Ui.text(this,Fuel.e2(e.euros)+" €",18,Ui.TEXT);price.setTypeface(Ui.medium());row.addView(price);
+            row.setFocusable(true);Ui.clickable(row);row.setOnClickListener(v->showEntry(index,e));
             Ui.rule(c,0);c.addView(row,Ui.wide(this,0));
         }
         if(entries.size()>shown){android.widget.Button more=Ui.button(this,"Mostra altri",Ui.OUTLINED);more.setOnClickListener(new View.OnClickListener(){public void onClick(View v){shown+=30;build();}});c.addView(more,Ui.wide(this,8));}

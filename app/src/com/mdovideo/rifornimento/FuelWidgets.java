@@ -21,7 +21,7 @@ public class FuelWidgets extends AppWidgetProvider {
     private static final long AGE=6L*60*60*1000;
     private static final int LILAC=0xffd0bcff,GREEN=0xff81c995,WHITE=0xfff2f2f2;
     private static android.content.SharedPreferences store(Context c){return c.getSharedPreferences("widget_snapshot",Context.MODE_PRIVATE);}
-    private static String profile(Context c){return Garage.active(c)+"|"+Prefs.carModel(c)+"|"+Prefs.carDetails(c)+"|"+Prefs.fuel(c)+"|"+Prefs.mode(c)+"|"+Prefs.budget(c)+"|"+Prefs.fillLevel(c)+"|"+Prefs.tankCapacity(c)+"|"+Prefs.consumption(c)+"|"+Prefs.minSaving(c)+"|"+Prefs.livePrices(c);}
+    private static String profile(Context c){return Garage.active(c)+"|"+Prefs.carModel(c)+"|"+Prefs.carDetails(c)+"|"+Prefs.fuel(c)+"|"+Prefs.mode(c)+"|"+Prefs.budget(c)+"|"+Prefs.fillLevel(c)+"|"+Prefs.tankCapacity(c)+"|"+Prefs.consumption(c)+"|"+Prefs.minSaving(c)+"|"+Prefs.livePrices(c)+"|"+Prefs.rangeFor(c,0)+"|"+Prefs.rangeFor(c,Prefs.factoryFuel(c));}
     private static boolean present(Context c){
         AppWidgetManager manager=AppWidgetManager.getInstance(c);if(manager==null)return false;
         for(Class<?> type:TYPES)if(manager.getAppWidgetIds(new ComponentName(c,type)).length>0)return true;
@@ -37,7 +37,7 @@ public class FuelWidgets extends AppWidgetProvider {
             .putLong("csv",data.priceStamp).putLong("live",data.liveStamp).putString("date",data.date).putBoolean("full",full);
         int fuel=Prefs.fuel(c),mode=Prefs.mode(c);
         for(int i=0;i<4;i++){double[] a=Fuel.zoneStats(data,i,mode);e.putString("avg"+i,a[2]>0?Fuel.p3(a[0]):"—");}
-        List<Fuel.Option> options=qty>.001?Fuel.options(data,fuel,mode,qty,consumption):Collections.<Fuel.Option>emptyList();
+        List<Fuel.Option> options=qty>.001?Prefs.homeOptions(c,data,fuel,mode,qty,consumption):Collections.<Fuel.Option>emptyList();
         double minimum=Prefs.dynamicSaving(c)?Fuel.dynamicThreshold(qty*Fuel.referencePrice(data,fuel)):Prefs.manualSaving(c);
         Fuel.Option best=Fuel.recommended(options,minimum);
         if(best==null)e.remove("station").remove("station_lat").remove("station_lng").remove("price").remove("distance").remove("station_mode");

@@ -130,7 +130,17 @@ final class Prefs {
     static boolean consumptionCheckedFor(Context c,int fuel){return vp(c).getBoolean("cons_checked:"+fuelKey(c,fuel),false);}
     static String consumptionSourceFor(Context c,int fuel){return vp(c).getString("cons_source:"+fuelKey(c,fuel),fuel==fuel(c)?carSource(c):"");}
     static void setManualRange(Context c,int km){if(km<0)vp(c).edit().remove("range:"+tankKey(c)).apply();else vp(c).edit().putInt("range:"+tankKey(c),km).apply();FuelWidgets.redraw(c);}
-    static int rangeKm(Context c){int manual=manualRange(c);return manual>=0?manual:Fuel.rangeKm(tankCapacity(c),fillLevel(c),consumption(c));}
+    static int rangeKm(Context c){return rangeFor(c,fuel(c));}
+    static int rangeFor(Context c,int fuel){int manual=manualRangeFor(c,fuel);return manual>=0?manual:Fuel.rangeKm(tankCapacityFor(c,fuel),fillLevelFor(c,fuel),consumptionFor(c,fuel));}
+    static int combinedRange(Context c){int total=0;boolean any=false;for(int f:supportedFuels(c)){int n=rangeFor(c,f);if(n>=0){total+=n;any=true;}}return any?total:-1;}
+    static boolean completeRange(Context c){for(int f:supportedFuels(c))if(rangeFor(c,f)<0)return false;return true;}
+    static List<Fuel.Option> homeOptions(Context c,Fuel.Dataset data,int fuel,int mode,double qty,double consumption){
+        int[] fuels=supportedFuels(c);if(fuels.length!=2)return Fuel.options(data,fuel,mode,qty,consumption);
+        int other=fuels[0]==fuel?fuels[1]:fuels[0];
+        double[] stats=Fuel.zoneStats(data,other,Fuel.AUTO);
+        double otherPrice=stats[2]>0?stats[0]:Double.NaN;
+        return Fuel.bifuelOptions(data,fuel,mode,qty,consumption,rangeFor(c,fuel),rangeFor(c,other),consumptionFor(c,other),otherPrice);
+    }
     static String carModel(Context c) {
         return vp(c).getString("car", "");
     }
@@ -230,6 +240,25 @@ final class Prefs {
         store.edit().putString("elog",encodeLog(l)).putString("history_v1",History.encode(entries)).apply();FuelWidgets.redraw(c);
     }
 
+    static synchronized boolean recordRefuel(Context c,String vehicle,History.Entry entry){
+        if(!vehicle.equals(Garage.active(c))||!supportsFuel(c,entry.fuel)||!History.validEntry(entry))return false;
+        SharedPreferences store=vp(c);List<History.Entry> entries=history(store);entries.add(entry);
+        List<Double> l=log(store);l.add(entry.euros);while(l.size()>KEEP)l.remove(0);
+        String key=fuelKey(c,entry.fuel);
+        SharedPreferences.Editor edit=store.edit().putString("elog",encodeLog(l)).putString("history_v1",History.encode(entries));
+        // A historic receipt must not overwrite the current gauge. Today is explicit in the form.
+        java.util.Calendar now=java.util.Calendar.getInstance(),date=java.util.Calendar.getInstance();date.setTimeInMillis(entry.time);
+        if(now.get(java.util.Calendar.YEAR)==date.get(java.util.Calendar.YEAR)&&now.get(java.util.Calendar.DAY_OF_YEAR)==date.get(java.util.Calendar.DAY_OF_YEAR))edit.putInt("fill:"+key,entry.full?100:-1).remove("range:"+key);
+        boolean ok=edit.commit();if(ok)FuelWidgets.redraw(c);return ok;
+    }
+    static synchronized boolean changeHistory(Context c,String vehicle,int index,History.Entry old,History.Entry replacement){
+        if(!vehicle.equals(Garage.active(c))||(replacement!=null&&!History.validEntry(replacement)))return false;
+        SharedPreferences store=vp(c);List<History.Entry> entries=history(store);
+        if(index<0||index>=entries.size()||!History.encode(java.util.Collections.singletonList(old)).equals(History.encode(java.util.Collections.singletonList(entries.get(index)))))return false;
+        if(replacement==null)entries.remove(index);else entries.set(index,replacement);
+        List<Double> l=new ArrayList<Double>();for(int i=Math.max(0,entries.size()-KEEP);i<entries.size();i++)l.add(entries.get(i).euros);
+        boolean ok=store.edit().putString("elog",encodeLog(l)).putString("history_v1",History.encode(entries)).commit();if(ok)FuelWidgets.redraw(c);return ok;
+    }
     static synchronized void clearLog(Context c) {
         vp(c).edit().remove("elog").putString("history_v1","").apply();FuelWidgets.redraw(c);
     }

@@ -436,6 +436,25 @@ final class Fuel {
         return list;
     }
 
+    // Local round trip: selected fuel first, secondary fuel only if needed. Purchase occurs at the station.
+    // Unknown range contributes zero; never recommend a station whose estimated legs cannot be covered.
+    static List<Option> bifuelOptions(Dataset d,int fuel,int mode,double qty,double cons,int primaryRange,int otherRange,double otherCons,double otherPrice){
+        List<Option> out=new ArrayList<Option>();
+        if(!(cons>0)||!(qty>0))return out;
+        for(Option o:options(d,fuel,mode,qty,cons)){
+            double primary=Math.max(0,primaryRange),other=Math.max(0,otherRange),km=o.km;
+            double first=Math.min(km,primary),secondary=km-first;
+            if(secondary>other+1e-8)continue;
+            primary-=first;other-=secondary;primary+=qty*100/cons;
+            double second=Math.min(km,primary),remaining=km-second;
+            if(remaining>other+1e-8)continue;
+            double secondaryKm=secondary+remaining;
+            if(secondaryKm>1e-8&&(!(otherCons>0)||!Double.isFinite(otherPrice)||otherPrice<=0))continue;
+            o.total=qty*o.price+(first+second)*cons/100*o.price+(secondaryKm>1e-8?secondaryKm*otherCons/100*otherPrice:0);
+            out.add(o);
+        }
+        return out;
+    }
     /** Prezzo di riferimento indipendente dal filtro Self/Servito. */
     static double referencePrice(Dataset d,int fuel){
         double[] a=zoneStats(d,fuel,SELF);
