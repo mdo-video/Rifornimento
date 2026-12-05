@@ -239,7 +239,7 @@ public class TripActivity extends Activity {
         int n=0;for(TripMulti.Purchase p:plan.purchases){
             LinearLayout card=Ui.card(this);card.addView(Ui.text(this,"Sosta "+(++n)+" · "+(p.stop.leg==0?"Andata":"Ritorno")+" · dopo "+Fuel.n1(p.km)+" km",13,Ui.ACCENT));
             card.addView(Ui.text(this,p.stop.station.title,18,Ui.TEXT),Ui.wide(this,4));card.addView(Ui.text(this,p.stop.station.address,12,Ui.MUTED));
-            card.addView(Ui.text(this,Fuel.n1(p.quantity)+unit+" · "+Fuel.e2(p.cost)+" € · "+Fuel.p3(p.stop.price)+" "+Fuel.UNITS[fuel],15,Ui.TEXT),Ui.wide(this,6));
+            card.addView(Ui.text(this,Fuel.n1(p.quantity)+unit+" · "+Fuel.e2(p.cost)+" € · "+Fuel.p3(p.stop.price)+" "+Fuel.UNITS[fuel]+" · "+Fuel.NAMES[fuel],15,Ui.TEXT),Ui.wide(this,6));
             card.addView(Ui.text(this,"Prima "+Fuel.n1(p.before)+unit+" · dopo "+Fuel.n1(p.after)+unit+(!p.stop.fresh?" · prezzo da verificare":""),12,Ui.MUTED),Ui.wide(this,4));results.addView(card,Ui.wide(this,6));
         }
         results.addView(balance(plan.initial,Double.NaN,plan.arrival,plan.range,cap,fuel),Ui.wide(this,6));
@@ -299,7 +299,7 @@ public class TripActivity extends Activity {
         Fuel.Station s=r.candidate.station;LinearLayout c=Ui.card(this);int green=android.graphics.Color.parseColor("#81C995");
         if(best){android.graphics.drawable.GradientDrawable bg=Ui.shape(this,android.graphics.Color.parseColor("#14291E"),20);bg.setStroke(Ui.dp(this,1),android.graphics.Color.parseColor("#315B43"));c.setBackground(bg);}
         c.addView(Ui.text(this,(best?"Consigliato · ":"")+TripLogic.groupName(r.candidate.group),13,best?green:Ui.MUTED));
-        LinearLayout head=Ui.row(this);TextView title=Ui.text(this,s.title,19,Ui.TEXT);title.setTypeface(Ui.medium());head.addView(title,new LinearLayout.LayoutParams(0,-2,1));TextView price=Ui.text(this,Fuel.p3(r.price)+" "+Fuel.UNITS[fuel],18,Ui.TEXT);price.setPadding(Ui.dp(this,8),0,0,0);head.addView(price);c.addView(head,Ui.wide(this,6));
+        LinearLayout head=Ui.row(this);TextView title=Ui.text(this,s.title,19,Ui.TEXT);title.setTypeface(Ui.medium());head.addView(title,new LinearLayout.LayoutParams(0,-2,1));TextView price=Ui.text(this,Fuel.p3(r.price)+" "+Fuel.UNITS[fuel]+" · "+Fuel.NAMES[fuel],18,Ui.TEXT);price.setPadding(Ui.dp(this,8),0,0,0);head.addView(price);c.addView(head,Ui.wide(this,6));
         c.addView(Ui.text(this,s.address,12,Ui.MUTED));
         int priceMode=Fuel.priceMode(s,fuel,mode);long stamp=s.communicated[fuel][priceMode];
         String date=stamp>0?new java.text.SimpleDateFormat("dd/MM HH:mm",Locale.ITALY).format(new Date(stamp)):"data non disponibile";

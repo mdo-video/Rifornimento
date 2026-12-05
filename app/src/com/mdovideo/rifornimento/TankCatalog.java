@@ -4,7 +4,7 @@ import java.io.*;
 import java.util.*;
 import java.util.regex.*;
 final class TankCatalog {
-    static final String CREDIT="vehicle-makes-models / autoevolution.com · ODbL 1.0";
+    static final String CREDIT="vehicle-makes-models / autoevolution.com · ODbL 1.0; dati Lancia da documentazione del costruttore";
     static final class Spec{
         int cc,start,end,hp;
         static Spec parse(String details){
@@ -17,7 +17,14 @@ final class TankCatalog {
         String name;int start,end,cc,hp;double capacity;
         String description(){return start+"–"+end+" · "+cc+" cm³ · "+hp+" CV · "+String.format(Locale.ITALY,"%.1f",capacity)+" L";}
     }
+    // Factory LPG, not the petrol tank; no automatic estimate for conversions.
+    static Candidate manufacturerCandidate(String name,String details,int fuel){
+        if(fuel!=2||name==null||!VehicleCatalog.norm(name).equals("lancia ypsilon 1.2l 5mt lpg fwd 69 hp"))return null;
+        Spec s=Spec.parse(details);if(s==null||s.cc!=1242||s.start<2012||s.start>2023||(s.hp!=69&&s.hp!=70))return null;
+        Candidate c=new Candidate();c.name="Lancia Ypsilon 1.2 69 CV GPL Ecochic (fonte Lancia)";c.start=2012;c.end=2023;c.cc=1242;c.hp=69;c.capacity=30.5;return c;
+    }
     static double lookup(Context c,String name,String details,int fuel){
+        Candidate m=manufacturerCandidate(name,details,fuel);Spec ms=Spec.parse(details);if(m!=null&&ms.end<=m.end&&!details.matches(".*[-–]\\s*·.*"))return m.capacity;
         if(fuel<0||fuel>1||name==null)return 0;
         Spec s=Spec.parse(details);if(s==null||s.hp<=0||details.matches(".*[-–]\\s*·.*"))return 0;
         try{return lookup(c.getAssets().open("tanks.tsv"),name,s.start,s.end,s.cc,s.hp,fuel);}catch(Exception e){return 0;}
@@ -42,6 +49,7 @@ final class TankCatalog {
         return result;
     }
     static List<Candidate> candidates(Context c,String name,String details,int fuel){
+        Candidate m=manufacturerCandidate(name,details,fuel);if(m!=null)return Collections.singletonList(m);
         if(fuel<0||fuel>1)return Collections.emptyList();
         try{return candidates(c.getAssets().open("tanks.tsv"),name,details,fuel);}catch(Exception e){return Collections.emptyList();}
     }

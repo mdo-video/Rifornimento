@@ -6,3 +6,6 @@ Partial verified imports are kept independently. Coverage report records source 
 
 ## 1.60
 Vehicle setup uses conservative exact matching for automatic values, candidate confirmation and alternate-name search. Mixed fuel spreadsheets may use explicit fuel column; no fuel guessed. Commercial release requires reviewing dataset redistribution and upstream rights, ODbL share-alike/attribution, ACI annual-data terms and distinct authenticated reimbursement service. Coverage remains incomplete.
+
+## 1.61
+Ignore ID Modello in header detection; verified cross-catalog alias for Lancia Ypsilon 1.2 69CV GPL. Fallback official ACI row ID 23566 from G.U. 297, 23 Dec 2025, S.O. 40, printed page 66: https://www.gazzettaufficiale.it/do/gazzetta/downloadPdf?dataPubblicazioneGazzetta=20251223&edizione=0&estensione=pdf&numeroGazzetta=297&numeroSupplemento=40&progressivo=0&tipoSerie=SG&tipoSupplemento=SO . Conventional annual rate only. Import coverage still needs verification.

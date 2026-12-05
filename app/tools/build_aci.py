@@ -18,7 +18,8 @@ def extract(content,fuel):
    cells=[norm(v) for v in row]
    if columns is None:
     cost=next((i for i,x in enumerate(cells) if 'costo' in x and ('chilometr' in x or 'km' in x)),None)
-    model=next((i for i,x in enumerate(cells) if 'modello' in x or 'descrizione' in x or 'veicolo' in x),None)
+    model=next((i for i,x in enumerate(cells) if x.strip() in ('modello','descrizione modello','descrizione veicolo')),None)
+    if model is None: model=next((i for i,x in enumerate(cells) if ('modello' in x or 'descrizione' in x or 'veicolo' in x) and not re.search(r'\b(?:id|codice|cod)\b',x)),None)
     brand=next((i for i,x in enumerate(cells) if 'marca' in x or 'costruttore' in x),None)
     fuel_col=next((i for i,x in enumerate(cells) if 'alimentazione' in x or x.strip() in ('carburante','fuel')),None)
     if cost is not None and model is not None: columns=(brand,model,cost,fuel_col)
@@ -33,7 +34,7 @@ def extract(content,fuel):
    f=fuel
    if f<0:
     lower=norm(name+' '+(str(row[fuel_col] or '') if fuel_col is not None and fuel_col<len(row) else ''))
-    if 'metano' in lower or 'natural power' in lower or re.search(r'\b(?:cng|bifuel met)\b',lower):f=3
+    if 'metano' in lower or 'natural power' in lower or re.search(r'\b(?:cng|bifuel met|tgi|g-tron|gtron)\b',lower):f=3
     elif 'gpl' in lower or 'lpg' in lower:f=2
     elif 'metano' in sheet and 'gpl' not in sheet:f=3
     elif 'gpl' in sheet and 'metano' not in sheet:f=2
@@ -69,6 +70,9 @@ def main():
    print('ACI source unavailable:',name,str(e))
   rows.update(result);report.append(f'{name}: {len(result)} ({status})')
   print(report[-1])
+ verified=(2,'LANCIA YPSILON 1.2 69CV 5P BENZ+GPL',.4133)
+ if not any(f==2 and norm(name)==norm(verified[1]) for f,name,rate in rows):
+  rows.add(verified);report.append('G.U. 297/2025 S.O. 40, p. 66: 1 riferimento verificato (ID 23566)')
  if rows:
   write_rows(target,rows)
   counts={f:sum(1 for row in rows if row[0]==f) for f in range(4)}

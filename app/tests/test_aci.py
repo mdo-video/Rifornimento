@@ -16,3 +16,8 @@ ws.append(['Marca','Modello','Alimentazione','Costo chilometrico']);ws.append(['
 buf=io.BytesIO();wb.save(buf)
 assert extract(buf.getvalue(),-1)=={(3,'FIAT PANDA',.42),(2,'FIAT PUNTO',.35)}
 print('ACI parser tests OK (synthetic workbook)')
+
+wb=Workbook();ws=wb.active;ws.title='GPL e metano'
+ws.append(['ID Modello','Marca','Modello','COSTO KM\n15.000 KM','Fringe benefit annuale']);ws.append([23566,'LANCIA','YPSILON 1.2 69CV 5P BENZ+GPL',.4133,1549.88]);ws.append([123,'FIAT','PANDA 0.9 METANO',.42,1000]);ws.append([456,'FIAT','PANDA ignoto',.4,1000]);buf=io.BytesIO();wb.save(buf)
+assert extract(buf.getvalue(),-1)=={(2,'LANCIA YPSILON 1.2 69CV 5P BENZ+GPL',.4133),(3,'FIAT PANDA 0.9 METANO',.42)}
+assert extract(buf.getvalue(),2)=={(2,'LANCIA YPSILON 1.2 69CV 5P BENZ+GPL',.4133),(2,'FIAT PANDA 0.9 METANO',.42),(2,'FIAT PANDA ignoto',.4)}

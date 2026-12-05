@@ -30,14 +30,18 @@ final class AciCatalog {
                 String modelToken=q[modelStart];String rest=normalizedName.substring(Math.min(normalizedName.length(),normalizedName.startsWith(make)?make.length():q[0].length()));
                 if(!words.contains(modelToken)&&!rest.startsWith(modelToken))continue;
                 int score=0;for(String word:words)if(tokens.contains(word))score+=word.matches("[0-9]+(\\.[0-9]+)?")?4:2;
-                for(String word:words)if(word.matches("[0-9]+(cv|hp)")&&info.contains(word.replaceAll("(cv|hp)$","")+" cv"))score+=5;
+                for(String word:words)if(word.matches("[0-9]+(cv|hp)")){String hp=word.replaceAll("(cv|hp)$","");if(tokens.contains(hp+"cv")||tokens.contains(hp+"hp")||info.contains(hp+" cv")||info.contains(hp+" hp"))score+=5;}
                 for(String word:words)if(word.matches("[0-9]+\\.[0-9]+")&&info.contains(word+"l"))score+=5;
-                boolean exact=name.equals(query);
+                boolean exact=name.equals(query)||verifiedAlias(query,info,name,fuel);
                 if(seen.add(name+"|"+rate)){Entry e=new Entry();e.name=row[1];e.rate=rate;e.score=score;e.exact=exact;found.add(e);}
             }
         }
         Collections.sort(found,new Comparator<Entry>(){public int compare(Entry a,Entry b){if(a.exact!=b.exact)return a.exact?-1:1;int n=Integer.compare(b.score,a.score);return n!=0?n:a.name.compareTo(b.name);}});
         int limit=12;while(limit<found.size()&&found.get(limit).exact)limit++;return found.size()>limit?new ArrayList<Entry>(found.subList(0,limit)):found;
+    }
+    static boolean verifiedAlias(String query,String info,String name,int fuel){
+        // Explicit cross-catalog mapping; never infer exactness from model family alone.
+        return fuel==2 && query.equals("lancia ypsilon 1.2l 5mt lpg fwd 69 hp") && name.equals("lancia ypsilon 1.2 69cv 5p benz gpl");
     }
     static Entry exact(List<Entry> matches){if(matches.isEmpty()||!matches.get(0).exact)return null;Entry first=matches.get(0);for(Entry e:matches)if(e!=first&&e.exact&&Math.abs(e.rate-first.rate)>.00001)return null;return first;}
 }

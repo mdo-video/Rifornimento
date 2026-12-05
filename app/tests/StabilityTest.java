@@ -27,6 +27,7 @@ public final class StabilityTest{
   check(AciCatalog.exact(matches("0\tFIAT PANDA 1.2\t0.4\n"))==null,"similar not automatic");
   check(AciCatalog.match(new ByteArrayInputStream("0\tVOLKSWAGEN GOLF 1.6\t0.4\n".getBytes("UTF-8")),"VW Golf","1598 / 2014",0).size()==1,"brand alias");
   check(AciCatalog.exact(AciCatalog.match(new ByteArrayInputStream("0\tVOLKSWAGEN GOLF 1.6\t0.4\n".getBytes("UTF-8")),"VW Golf","1598 / 2014",0))==null,"alias needs confirmation");
+  check(AciCatalog.exact(AciCatalog.match(new ByteArrayInputStream("2\tLANCIA YPSILON 1.2 69CV 5P BENZ+GPL\t0.4133\n".getBytes("UTF-8")),"Lancia Ypsilon 1.2L 5MT LPG FWD (69 HP)","1242 / 2019 · 69 CV",2))!=null,"verified Ypsilon LPG alias");
   check(ReleaseIntegrity.asset("https://github.com/mdo-video/Rifornimento/releases/download/v1.58/Rifornimento.apk","v1.58"),"official asset");
   check(!ReleaseIntegrity.asset("https://evil.example/Rifornimento.apk","v1.58"),"wrong asset");
   check(!ReleaseIntegrity.downloadHost(new URL("http://github.com/x"))&&!ReleaseIntegrity.downloadHost(new URL("https://github.com.evil.example/x")),"reject unsafe redirect");
