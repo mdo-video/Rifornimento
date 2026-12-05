@@ -1,6 +1,5 @@
-# Rifornimento 1.73.2 — aggiornamento del garage esistente
+# Rifornimento 1.73.3 — correzione servizi online
 
-- Tutti i profili già salvati: ricerca foto con nuova cache, mantenendo le immagini precedenti come fallback e le foto personali. Tentativo automatico al primo accesso al Garage.
-- Aggiorna tutte le auto: scarica gli archivi disponibili, completa capacità e consumi mancanti nei profili esistenti senza cambiare auto attiva o sovrascrivere valori, rinnova foto online. ACI continua a usare l'archivio aggiornato senza sovrascrivere tariffe confermate.
-- Distingue consumo dichiarato/da catalogo da quello inserito dall'utente. I consumi dichiarati non sono consumi misurati; per i calcoli preferire dati reali o stime prudenti.
-- Copertura dati e immagini ancora parziale; nessun valore reale inventato. Importazione VCA/EEA ancora da completare.
+- Wikimedia: supporto al nuovo host ufficiale thumb.wikimedia.org, redirect HTTPS controllati, test regressione host consentiti. Errori HTTP espliciti e ricerca forzata dal comando foto.
+- GitHub Actions: ripara la release catalog-2026-v2 esistente ma priva di catalogs.zip. Validazione, upload e verifica del download pubblicato; fallimenti non nascosti.
+- I dati salvati e le foto personali restano intatti. Non aumenta da sola la copertura dei cataloghi; serve prova dei servizi e dell'APK.

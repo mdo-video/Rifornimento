@@ -289,7 +289,7 @@ public class SettingsActivity extends ThemedActivity {
         boolean personal=CarPhoto.hasPersonal(this,id,model,details);
         String[] names=personal?new String[]{"Scegli foto personale","Colore preferito per foto online","Ripristina immagine online"}:new String[]{"Scegli foto personale","Colore preferito per foto online","Riprova ricerca online"};
         Ui.choiceSheet(this,"Foto automobile","Le foto personali restano sul dispositivo e non sono incluse nel backup. Le foto online sono indicative; tieni premuta l'immagine per i crediti.",names,null,null,-1,(dialog,choice)->{
-            if(choice==2){if(personal)CarPhoto.removePersonal(this,id,model,details);CarPhoto.retry();build();return;}
+            if(choice==2){if(personal)CarPhoto.removePersonal(this,id,model,details);CarPhoto.refreshOne(this,id,model,details,()->build());return;}
             if(choice==1){String[] colors={"Qualsiasi","Bianco","Nero","Grigio","Argento","Rosso","Blu","Verde","Giallo","Marrone","Arancione"};Ui.choiceSheet(this,"Colore preferito","La foto resta indicativa. Il colore non è garantito.",colors,null,null,Prefs.carColor(this),(d,index)->{if(id.equals(Garage.active(this))&&model.equals(Prefs.carModel(this))){Prefs.setCarColor(this,index);build();}});return;}
             photoId=id;photoModel=model;photoDetails=details;
             Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.setType("image/*");intent.addCategory(Intent.CATEGORY_OPENABLE);

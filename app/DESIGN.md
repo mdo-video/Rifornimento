@@ -49,3 +49,6 @@ Un solo elenco, fino a cinque auto visibili, espandibile in linea per garage pi√
 
 ## Aggiornamento garage 1.73.2
 Migrazione foto v6 per i profili esistenti; fallback v5. Aggiornamento cumulativo per ID, solo parametri assenti, non cambiare auto attiva. Etichetta del consumo dichiarato distinta da inserimento utente; stima omologata non equivale al dato misurato.
+
+## Servizi online 1.73.3
+Autorizzare il dominio ufficiale thumb.wikimedia.org e verificare ogni redirect. Pubblicazione cataloghi: gestire una release vuota come inizializzazione, validare e verificare i byte pubblicati; non nascondere gli errori.

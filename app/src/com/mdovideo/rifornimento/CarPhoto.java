@@ -15,6 +15,8 @@ final class CarPhoto {
  private static final Object[] locks=new Object[32];
  static{for(int i=0;i<locks.length;i++)locks[i]=new Object();}
  static void retry(){misses.clear();}
+ private static final Map<String,String> failures=Collections.synchronizedMap(new HashMap<String,String>());
+ private static String safeError(Exception e){return e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
  private static final String COMMONS="https://commons.wikimedia.org/w/api.php";
  private static final String INFO="&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=330&iiextmetadatafilter=LicenseShortName%7CArtist%7CLicenseUrl%7CImageDescription%7CCategories";
  private static final String[] colors={"","white","black","grey","silver","red","blue","green","yellow","brown","orange"};
@@ -74,9 +76,9 @@ final class CarPhoto {
       attribution=File.createTempFile("photo-refresh-",".txt",ctx.getCacheDir());
       if(search(car,details,color,fresh,attribution)){
        if(!fresh.renameTo(image)||!attribution.renameTo(credit))throw new IOException("Cache non aggiornata");
-       misses.remove(key);
-      }else misses.put(key,System.currentTimeMillis());
-     }catch(Exception e){misses.put(key,System.currentTimeMillis());}
+       misses.remove(key);failures.remove(key);
+      }else{misses.put(key,System.currentTimeMillis());failures.put(key,"Nessuna immagine libera corrispondente");}
+     }catch(Exception e){misses.put(key,System.currentTimeMillis());failures.put(key,safeError(e));android.util.Log.w("Rifornimento","Ricerca foto",e);}
      finally{if(fresh!=null)fresh.delete();if(attribution!=null)attribution.delete();}
     }
    }
@@ -86,6 +88,7 @@ final class CarPhoto {
   }
  }
  private static boolean search(String car,String details,int color,File image,File credit)throws Exception{
+     Exception networkFailure=null;
      String year=""; java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:19|20)[0-9]{2}").matcher(details); if(m.find())year=m.group();
      String model=Ui.shortVehicle(car).replaceFirst("(?i)\\s+\\d[.,]\\d+\\s*(?:L\\b|\\s|$).*","").trim();
      if(model.isEmpty())model=car;
@@ -122,14 +125,28 @@ final class CarPhoto {
          if(!generation.isEmpty()&&!java.util.regex.Pattern.compile("\\b"+generation+"\\b").matcher(evidence).find())continue;
          if(color>0&&!evidence.contains(colors[color])&&query.equals(queries[0]))continue;
          if(saveLicensed(info,image,credit)){saved=true;break;}
-        }catch(Exception ignored){}
+        }catch(Exception ex){if(ex instanceof IOException)networkFailure=ex;}
        }
-      }catch(Exception ignored){}
+      }catch(Exception ex){if(ex instanceof IOException)networkFailure=ex;}
      }
      if(!saved&&generation.isEmpty()&&color>0)saved=articlePhoto(model,image,credit);
+     if(!saved&&networkFailure!=null)throw networkFailure;
      return saved;
  }
  private static boolean refreshing;
+ static void refreshOne(final Activity a,final String id,final String car,final String details,Runnable done){
+  final android.content.Context ctx=a.getApplicationContext();
+  final int color=Math.max(0,Math.min(10,Garage.profile(ctx,id).getInt("color:"+car,0)));
+  pool.execute(()->{
+   File[] result=resolve(ctx,id,car,details,color,true);
+   final String failure=failures.get(key("v6 "+color+" "+car+" "+details));
+   a.runOnUiThread(()->{
+    if(a.isFinishing()||a.isDestroyed())return;
+    Toast.makeText(a,failure!=null?"Foto: "+failure:result!=null?"Immagine disponibile":"Nessuna immagine disponibile",Toast.LENGTH_LONG).show();
+    done.run();
+   });
+  });
+ }
  static void refreshGarage(final Activity a,boolean force,Runnable done){
   synchronized(CarPhoto.class){if(refreshing){if(force)Toast.makeText(a,"Aggiornamento foto già in corso",Toast.LENGTH_SHORT).show();return;}refreshing=true;}
   final android.content.Context ctx=a.getApplicationContext();
@@ -199,6 +216,24 @@ final class CarPhoto {
   });
  }
  private static String val(JSONObject o,String k){JSONObject v=o.optJSONObject(k);return v==null?"":Html.fromHtml(v.optString("value")).toString().trim();}
- private static byte[] get(String u,int limit)throws Exception{URL url=new URL(u);if(!"https".equals(url.getProtocol())||!Arrays.asList("commons.wikimedia.org","upload.wikimedia.org","it.wikipedia.org","en.wikipedia.org").contains(url.getHost().toLowerCase(Locale.ROOT)))throw new IOException("Origine immagine non autorizzata");HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent","Rifornimento/1.73.1 (https://github.com/mdo-video/Rifornimento)");try{return read(c.getInputStream(),limit);}finally{c.disconnect();}}
+ private static byte[] get(String u,int limit)throws Exception{
+  URL url=new URL(u);
+  for(int hop=0;hop<5;hop++){
+   if(!PhotoNetwork.allowed(url))throw new IOException("Origine foto non autorizzata: "+url.getHost());
+   HttpURLConnection conn=(HttpURLConnection)url.openConnection();conn.setInstanceFollowRedirects(false);
+   conn.setConnectTimeout(6000);conn.setReadTimeout(8000);
+   conn.setRequestProperty("User-Agent","Rifornimento/1.73.3 (https://github.com/mdo-video/Rifornimento)");
+   try{
+    int code=conn.getResponseCode();
+    if(code==301||code==302||code==303||code==307||code==308){
+     String next=conn.getHeaderField("Location");if(next==null)throw new IOException("Redirect foto senza destinazione");
+     url=new URL(url,next);continue;
+    }
+    if(code!=200)throw new IOException(url.getHost()+" · HTTP "+code);
+    return read(conn.getInputStream(),limit);
+   }finally{conn.disconnect();}
+  }
+  throw new IOException("Troppi redirect foto");
+ }
  private static byte[] read(InputStream in,int limit)throws IOException{try(InputStream s=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=s.read(b))!=-1){if(out.size()+n>limit)throw new IOException();out.write(b,0,n);}return out.toByteArray();}}
 }

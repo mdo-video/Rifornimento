@@ -49,7 +49,7 @@ final class CatalogSync {
         final Context app=a.getApplicationContext();app.getSharedPreferences("catalog_sync",0).edit().putLong("attempt",System.currentTimeMillis()).apply();
         final ProgressDialog dialog=new ProgressDialog(a);dialog.setMessage("Cerco aggiornamenti dei dati automobile…");dialog.setIndeterminate(true);dialog.setCancelable(true);
         final Thread worker=new Thread(()->{
-            String result;try{download(app);result="Archivi scaricati. Verifico i dati del veicolo…";}catch(Exception e){result=Thread.currentThread().isInterrupted()?"Ricerca annullata":"Aggiornamento non disponibile. Uso i dati già presenti.";}
+            String result;try{download(app);result="Archivi scaricati. Verifico i dati del veicolo…";}catch(Exception e){result=Thread.currentThread().isInterrupted()?"Ricerca annullata":"Cataloghi: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage())+". Uso i dati locali.";android.util.Log.w("Rifornimento","Aggiornamento cataloghi",e);}
             synchronized(CatalogSync.class){running=false;}
             final String message=result;a.runOnUiThread(()->{if(a.isFinishing()||a.isDestroyed())return;try{dialog.dismiss();}catch(Exception ignored){}Toast.makeText(a,message,Toast.LENGTH_LONG).show();done.run();});
         },"vehicle-catalog-sync");
