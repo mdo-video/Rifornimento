@@ -90,11 +90,11 @@ public class TripActivity extends ThemedActivity {
     private String previousOrigin="",previousDestination="";
     private TripRouting.Place chosenOrigin,chosenDestination;
     private void build(){
-        Ui.Page page=Ui.page(this,"Viaggio",false);
+        Ui.Page page=Ui.page(this,"Pianifica viaggio",false);
         LinearLayout[] panes=Ui.split(page.content,.43f);
         LinearLayout c=panes[0],plan=panes[1];
         tripForm=Ui.card(this);c.addView(tripForm);
-        tripForm.addView(Ui.heading(this,"Itinerario",19));
+        tripForm.addView(Ui.heading(this,"Itinerario",17));
         origin=new EditText(this);origin.setSingleLine(true);origin.setHint("Posizione attuale");
         if(getIntent().getBooleanExtra("widget_trip",false)){origin.setText(FuelWidgets.lastTripOrigin(this));round=FuelWidgets.lastTripRound(this);}
         destination=new EditText(this);destination.setSingleLine(true);destination.setHint("Dove vuoi andare?");if(getIntent().getBooleanExtra("widget_trip",false))destination.setText(FuelWidgets.lastTripDestination(this));
@@ -108,13 +108,13 @@ public class TripActivity extends ThemedActivity {
         fullButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)editBudget();}});
         vehicleLabel=Ui.text(this,"",13,Ui.MUTED);tripForm.addView(vehicleLabel,Ui.wide(this,14));refreshVehicleLabel();
         optionsLabel=Ui.text(this,"",14,Ui.ACCENT);optionsLabel.setMinHeight(Ui.dp(this,44));optionsLabel.setGravity(Gravity.CENTER_VERTICAL);tripForm.addView(optionsLabel);
-        tripOptions=Ui.column(this);tripOptions.setVisibility(View.GONE);tripForm.addView(tripOptions);tripOptions.addView(roundButton);tripOptions.addView(fullButton,Ui.wide(this,4));refreshTripOptions();
+        tripOptions=Ui.column(this);tripOptions.setVisibility(View.GONE);tripForm.addView(tripOptions);tripForm.addView(roundButton,Ui.wide(this,4));tripOptions.addView(fullButton,Ui.wide(this,4));refreshTripOptions();
         if(Prefs.supportedFuels(this).length>1){tripFuelLabel=Ui.text(this,"Carburante: "+dualLabel()+" ▾",14,Ui.ACCENT);tripFuelLabel.setMinHeight(Ui.dp(this,44));tripFuelLabel.setGravity(Gravity.CENTER_VERTICAL);tripFuelLabel.setOnClickListener(v->{if(!busy)pickTripFuel();});tripOptions.addView(tripFuelLabel);}
         optionsLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(busy)return;boolean open=tripOptions.getVisibility()!=View.VISIBLE;tripOptions.setVisibility(open?View.VISIBLE:View.GONE);refreshTripOptions();}});
         reserveLabel=Ui.text(this,"Riserva minima "+Prefs.tripReserve(this)+"% ▾",13,Ui.ACCENT);reserveLabel.setMinHeight(Ui.dp(this,44));reserveLabel.setGravity(Gravity.CENTER_VERTICAL);reserveLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)TripOptions.reserve(TripActivity.this,new Runnable(){public void run(){reserveLabel.setText("Riserva minima "+Prefs.tripReserve(TripActivity.this)+"% ▾");results.removeAllViews();status.setText("");}});}});tripOptions.addView(reserveLabel);
         profileLabel=Ui.text(this,"",13,Ui.ACCENT);profileLabel.setMinHeight(Ui.dp(this,44));profileLabel.setGravity(Gravity.CENTER_VERTICAL);profileLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)pickProfile();}});tripOptions.addView(profileLabel);
         routingLabel=Ui.text(this,"",13,Ui.ACCENT);routingLabel.setMinHeight(Ui.dp(this,44));routingLabel.setGravity(Gravity.CENTER_VERTICAL);routingLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)pickRouting();}});tripOptions.addView(routingLabel);
-        calculate=Ui.button(this,"Pianifica viaggio",Ui.FILLED);Ui.icon(calculate,R.drawable.i_route);calculate.setTextSize(16);calculate.setMinimumHeight(Ui.dp(this,52));calculate.setMinHeight(Ui.dp(this,52));tripForm.addView(calculate,Ui.wide(this,12));idleButtonBackground=calculate.getBackground();
+        calculate=Ui.button(this,"Calcola viaggio",Ui.FILLED);Ui.icon(calculate,R.drawable.i_route);calculate.setTextSize(16);calculate.setMinimumHeight(Ui.dp(this,52));calculate.setMinHeight(Ui.dp(this,52));tripForm.addView(calculate,Ui.wide(this,12));idleButtonBackground=calculate.getBackground();
         mapStatus=Ui.text(this,"",12,Ui.MUTED);mapStatus.setGravity(Gravity.CENTER);mapStatus.setMinHeight(Ui.dp(this,44));mapStatus.setOnClickListener(new View.OnClickListener(){public void onClick(View v){if(!busy)openMaps();}});tripForm.addView(mapStatus);
         editTrip=Ui.button(this,"Modifica viaggio",Ui.TEXT_ONLY);editTrip.setVisibility(View.GONE);c.addView(editTrip);
         editTrip.setOnClickListener(new View.OnClickListener(){public void onClick(View w){tripForm.setVisibility(View.VISIBLE);editTrip.setVisibility(View.GONE);}});

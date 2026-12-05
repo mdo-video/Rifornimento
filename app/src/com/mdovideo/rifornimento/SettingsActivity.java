@@ -46,14 +46,13 @@ public class SettingsActivity extends ThemedActivity {
         android.graphics.drawable.GradientDrawable bg=Ui.shape(this,Ui.CONTAINER,12);body.setBackground(bg);
         final android.widget.TextView arrow=Ui.text(this,open?"▴":"▾",20,Ui.MUTED);
         LinearLayout header=Ui.settingRow(this,icon,title,subtitle,0,arrow,null);
-        Ui.plainRow(header);header.setMinimumHeight(Ui.dp(this,64));
+        header.setBackground(Ui.ripple(Ui.shape(this,Ui.CONTAINER,14),Ui.shape(this,android.graphics.Color.WHITE,14)));header.setMinimumHeight(Ui.dp(this,64));header.setPadding(Ui.dp(this,12),Ui.dp(this,8),Ui.dp(this,12),Ui.dp(this,8));
         if(header.getChildCount()>1&&header.getChildAt(1) instanceof LinearLayout){
             LinearLayout mid=(LinearLayout)header.getChildAt(1);if(mid.getChildCount()>0&&mid.getChildAt(0) instanceof android.widget.TextView)((android.widget.TextView)mid.getChildAt(0)).setTextSize(17);
         }
         header.setFocusable(true);header.setContentDescription(title+", "+subtitle+(open?", aperto":", chiuso"));
         header.setOnClickListener(v->{boolean show=body.getVisibility()!=View.VISIBLE;body.setVisibility(show?View.VISIBLE:View.GONE);arrow.setText(show?"▴":"▾");header.setContentDescription(title+", "+subtitle+(show?", aperto":", chiuso"));if(show)expanded.add(title);else expanded.remove(title);});
-        if(root.getChildCount()>0)Ui.rule(root,12);
-        root.addView(header,Ui.wide(this,0));root.addView(body);return body;
+        root.addView(header,Ui.wide(this,root.getChildCount()>0?8:0));root.addView(body);return body;
     }
     private void styleGroups(LinearLayout root){
         for(int i=0;i<root.getChildCount();i++){

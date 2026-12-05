@@ -852,32 +852,42 @@ public class MainActivity extends ThemedActivity {
         LinearLayout col=panes[0],right=panes[1];
         final int fuel=Prefs.fuel(this),mode=Prefs.mode(this);boolean dual=Prefs.supportedFuels(this).length==2;
         String car=Prefs.carModel(this),details=Prefs.carDetails(this);
-        LinearLayout hero=Ui.hero(this);
-        LinearLayout vehicle=Ui.settingRow(this,R.drawable.i_car,car.isEmpty()?"Seleziona automobile":Ui.shortVehicle(car),Prefs.factoryFuelLabel(this),0,Ui.text(this,"Garage ›",13,Ui.ACCENT),v->startActivity(new Intent(this,GarageActivity.class)));
-        Ui.plainRow(vehicle);vehicle.setPadding(0,0,0,Ui.dp(this,4));
+        LinearLayout hero=Ui.card(this);
+        LinearLayout vehicle=Ui.settingRow(this,R.drawable.i_car,car.isEmpty()?"Seleziona automobile":Ui.shortVehicle(car),Prefs.factoryFuelLabel(this),0,Ui.text(this,"›",24,Ui.MUTED),v->startActivity(new Intent(this,GarageActivity.class)));
+        Ui.plainRow(vehicle);vehicle.setPadding(0,0,0,0);
         hero.addView(vehicle);
         // Photo details remain in Garage; Home uses only the vehicle identity.
         if(!car.isEmpty())try{CarPhoto.load(this,vehicle,car,details,null);}catch(RuntimeException e){android.util.Log.w("Rifornimento","Vehicle photo unavailable",e);}
-        Ui.rule(hero,8);
+        col.addView(hero,Ui.wide(this,4));
         int range=dual?Prefs.combinedRange(this):Prefs.rangeKm(this);
-        hero.addView(Ui.text(this,"Autonomia "+(dual?"complessiva ":"")+"stimata",14,Ui.MUTED),Ui.wide(this,12));
-        hero.addView(Ui.value(this,range<0?"— km":(dual&&!Prefs.completeRange(this)?"≥ ":"")+range+" km",true),Ui.wide(this,5));
+        LinearLayout rangeRow=Ui.row(this);
+        ImageView rangeIcon=new ImageView(this);rangeIcon.setImageResource(R.drawable.i_route);rangeIcon.setColorFilter(Ui.ACCENT);
+        rangeIcon.setBackground(Ui.shape(this,Ui.PRIMARY_CONTAINER,16));rangeIcon.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));
+        rangeRow.addView(rangeIcon,new LinearLayout.LayoutParams(Ui.dp(this,54),Ui.dp(this,54)));
+        LinearLayout rangeText=Ui.column(this);rangeText.setPadding(Ui.dp(this,12),0,0,0);
+        rangeText.addView(Ui.text(this,"Autonomia "+(dual?"complessiva ":"")+"stimata",14,Ui.MUTED));
+        rangeText.addView(Ui.value(this,range<0?"— km":(dual&&!Prefs.completeRange(this)?"≥ ":"")+range+" km",true),Ui.wide(this,4));
+        rangeRow.addView(rangeText,new LinearLayout.LayoutParams(0,-2,1));col.addView(rangeRow,Ui.wide(this,16));
         LinearLayout tanks=Ui.column(this);
         for(int f:Prefs.supportedFuels(this)){
             int level=Prefs.fillLevelFor(this,f),r=Prefs.rangeFor(this,f);
             LinearLayout tile=Ui.column(this);
-            LinearLayout label=Ui.row(this);label.addView(Ui.text(this,Fuel.NAMES[f],13,Ui.MUTED),new LinearLayout.LayoutParams(0,-2,1));label.addView(Ui.heading(this,level<0?"—":level+"%",16));tile.addView(label);
+            LinearLayout label=Ui.row(this);ImageView glyph=new ImageView(this);glyph.setImageResource(R.drawable.i_fuel);glyph.setColorFilter(Ui.TEXT);label.addView(glyph,new LinearLayout.LayoutParams(Ui.dp(this,20),Ui.dp(this,20)));TextView fuelName=Ui.heading(this,Fuel.NAMES[f],14);fuelName.setPadding(Ui.dp(this,8),0,0,0);label.addView(fuelName,new LinearLayout.LayoutParams(0,-2,1));label.addView(Ui.heading(this,level<0?"—":level+"%",16));tile.addView(label);
             if(level>=0){View bar=Ui.meter(this,level,level<=15?Ui.WARNING:Ui.ACCENT);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.dp(this,8));lp.topMargin=Ui.dp(this,8);tile.addView(bar,lp);}
             if(dual)tile.addView(Ui.text(this,r<0?"Da configurare":"≈ "+r+" km",12,Ui.MUTED),Ui.wide(this,4));
             final int selected=f;tile.setMinimumHeight(Ui.dp(this,48));tile.setFocusable(true);tile.setContentDescription(Fuel.NAMES[f]+", aggiorna livello");Ui.clickable(tile);tile.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));tile.setOnClickListener(v->VehicleParameters.pickLevel(this,selected,()->render()));tanks.addView(tile,Ui.wide(this,dual&&tanks.getChildCount()>0?8:0));
         }
-        hero.addView(tanks,Ui.wide(this,8));
-        if(dual&&!Prefs.completeRange(this))hero.addView(Ui.text(this,"Autonomia parziale: completa i dati dei serbatoi nel Garage.",12,Ui.MUTED),Ui.wide(this,4));
-        if(range==0)hero.addView(Ui.text(this,"Autonomia esaurita secondo i livelli indicati.",13,Ui.DANGER),Ui.wide(this,4));
-        hero.addView(Ui.text(this,"Tocca il serbatoio per aggiornare il livello",12,Ui.MUTED),Ui.wide(this,8));
-        col.addView(hero,Ui.wide(this,4));
+        col.addView(tanks,Ui.wide(this,12));
+        if(dual&&!Prefs.completeRange(this))col.addView(Ui.text(this,"Autonomia parziale: completa i dati dei serbatoi nel Garage.",12,Ui.MUTED),Ui.wide(this,4));
+        if(range==0)col.addView(Ui.text(this,"Autonomia esaurita secondo i livelli indicati.",13,Ui.DANGER),Ui.wide(this,4));
         Button log=Ui.button(this,"Registra rifornimento",Ui.FILLED);Ui.icon(log,R.drawable.i_fuel);log.setOnClickListener(v->recordRefuel());
-        Button trip=Ui.button(this,"Pianifica viaggio",Ui.OUTLINED);Ui.icon(trip,R.drawable.i_route);trip.setOnClickListener(v->{Intent intent=new Intent(this,TripActivity.class);attachTripLocation(intent);startActivity(intent);});col.addView(log,Ui.wide(this,12));col.addView(trip,Ui.wide(this,8));
+        col.addView(log,Ui.wide(this,12));
+        LinearLayout shortcuts=Ui.row(this);
+        LinearLayout trip=Ui.shortcut(this,R.drawable.i_route,"Viaggio",v->{Intent intent=new Intent(this,TripActivity.class);attachTripLocation(intent);startActivity(intent);});
+        LinearLayout stats=Ui.shortcut(this,R.drawable.i_trend,"Statistiche",v->{Intent i=new Intent(this,HistoryActivity.class);i.putExtra("open_statistics",true);startActivity(i);});
+        LinearLayout garage=Ui.shortcut(this,R.drawable.i_car,"Garage",v->startActivity(new Intent(this,GarageActivity.class)));
+        for(View tile:new View[]{trip,stats,garage}){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(shortcuts.getChildCount()>0)lp.leftMargin=Ui.dp(this,8);shortcuts.addView(tile,lp);}
+        col.addView(shortcuts,Ui.wide(this,12));
         Ui.section(right,"Dove rifornirti");
         double budget=Prefs.budget(this);String basis=isFullTank()?"Pieno":Fuel.e2(budget)+" € di budget";
         LinearLayout scope=Ui.row(this);scope.addView(Ui.text(this,Fuel.NAMES[fuel]+" · "+basis,14,Ui.MUTED),new LinearLayout.LayoutParams(0,-2,1));Button edit=Ui.button(this,"Modifica",Ui.TEXT_ONLY);edit.setOnClickListener(v->openComparison());scope.addView(edit,new LinearLayout.LayoutParams(-2,-2));right.addView(scope);

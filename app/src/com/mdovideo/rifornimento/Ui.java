@@ -71,13 +71,13 @@ final class Ui {
             TEXT=Color.parseColor("#1B1E1C");MUTED=Color.parseColor("#525954");OUTLINE=Color.parseColor("#68716B");OUTLINE_VARIANT=Color.parseColor("#D1D7D3");
             SUCCESS=Color.parseColor("#236B40");SUCCESS_BORDER=Color.parseColor("#528C65");SUCCESS_BG=Color.parseColor("#E1F1E5");WARNING=Color.parseColor("#865000");WARNING_BG=Color.parseColor("#F7E7CE");DANGER=Color.parseColor("#B3261E");DANGER_BG=Color.parseColor("#F9DEDC");
         }else{
-            SURFACE=Color.parseColor("#151716");CONTAINER=Color.parseColor("#202321");CONTAINER_HIGH=Color.parseColor("#292D2A");CONTAINER_HIGHEST=Color.parseColor("#353936");
+            SURFACE=Color.parseColor("#121414");CONTAINER=Color.parseColor("#222625");CONTAINER_HIGH=Color.parseColor("#292D2C");CONTAINER_HIGHEST=Color.parseColor("#353A38");
             TEXT=Color.parseColor("#F0F3F0");MUTED=Color.parseColor("#B7BEB9");OUTLINE=Color.parseColor("#89918B");OUTLINE_VARIANT=Color.parseColor("#3A413C");
             SUCCESS=Color.parseColor("#81C995");SUCCESS_BORDER=Color.parseColor("#477B58");SUCCESS_BG=Color.parseColor("#1F4A33");WARNING=Color.parseColor("#F5B971");WARNING_BG=Color.parseColor("#4A3A22");DANGER=Color.parseColor("#FFB4AB");DANGER_BG=Color.parseColor("#5C2B27");
         }
         int accent=Appearance.accent(c);
         String[] day={"#24683F","#305DA8","#6545A4"};
-        String[] night={"#9BE7AC","#A8C7FA","#D0BCFF"};
+        String[] night={"#99E5AB","#A8C7FA","#D0BCFF"};
         String[] onNight={"#103D22","#062E6F","#381E72"};
         ACCENT=Color.parseColor((light?day:night)[accent]);
         ON_ACCENT=light?Color.WHITE:Color.parseColor(onNight[accent]);
@@ -86,7 +86,7 @@ final class Ui {
         SECONDARY_CONTAINER=blend(CONTAINER_HIGH,ACCENT,light?.09f:.10f);
         ON_SECONDARY_CONTAINER=TEXT;
         HERO=CONTAINER;
-        NAV_ACTIVE=blend(CONTAINER,ACCENT,light?.16f:.23f);
+        NAV_ACTIVE=ACCENT;
     }
 
     private static int blend(int a,int b,float f){
@@ -208,7 +208,7 @@ final class Ui {
             });
             p.bar.addView(b);
         }
-        p.title = text(a, title, back ? 22 : 28, TEXT);
+        p.title = text(a, title, back ? 21 : 26, TEXT);
         p.title.setTypeface(medium());
         p.title.setSingleLine(true);
         p.title.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -238,14 +238,14 @@ final class Ui {
     static void navigation(final Activity a, LinearLayout parent, int selected) {navigation(a,parent,selected,false);}
     private static void navigation(final Activity a, LinearLayout parent, int selected,boolean rail) {
         LinearLayout panel=column(a);
-        panel.setBackground(shape(a,CONTAINER,rail?24:20));
+        panel.setBackground(shape(a,SURFACE,rail?16:0));
         panel.setPadding(dp(a,rail?4:10),dp(a,rail?12:6),dp(a,rail?4:10),dp(a,rail?12:8));
         LinearLayout nav=rail?column(a):row(a);nav.setGravity(Gravity.CENTER);
         panel.addView(nav,new LinearLayout.LayoutParams(-1,-2));
         a.getWindow().setNavigationBarColor(light&&android.os.Build.VERSION.SDK_INT<26?Color.BLACK:SURFACE);
-        String[] names={"Home","Viaggio","Storico","Impostazioni"};
-        int[] icons={R.drawable.i_home,R.drawable.i_route,R.drawable.i_history,R.drawable.i_settings};
-        final int tab=selected==0?0:selected==3?1:selected+1;
+        String[] names={"Home","Rifornimenti","Viaggi","Altro"};
+        int[] icons={R.drawable.i_home,R.drawable.i_fuel,R.drawable.i_route,R.drawable.i_settings};
+        final int tab=selected==0?0:selected==1?1:selected==3?2:3;
         for(int i=0;i<names.length;i++){
             final int dest=i;
             LinearLayout item=column(a);
@@ -254,11 +254,11 @@ final class Ui {
             item.setPadding(0,dp(a,3),0,dp(a,3));
             ImageView image=new ImageView(a);
             image.setImageResource(icons[i]);
-            image.setColorFilter(i==tab?ACCENT:MUTED);
+            image.setColorFilter(i==tab?ON_ACCENT:TEXT);
             image.setScaleType(ImageView.ScaleType.CENTER);
             if(i==tab)image.setBackground(shape(a,NAV_ACTIVE,18));
             item.addView(image,new LinearLayout.LayoutParams(dp(a,64),dp(a,32)));
-            TextView label=text(a,names[i],12,i==tab?TEXT:MUTED);if(i==tab)label.setTypeface(medium());label.setPadding(0,dp(a,4),0,0);
+            TextView label=text(a,names[i],12,i==tab?ACCENT:TEXT);if(i==tab)label.setTypeface(medium());label.setPadding(0,dp(a,4),0,0);
             label.setMaxLines(2);label.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
             label.setGravity(Gravity.CENTER);
             item.addView(label,new LinearLayout.LayoutParams(-1,-2));
@@ -267,10 +267,10 @@ final class Ui {
             item.setBackground(ripple(null,shape(a,Color.WHITE,16)));
             item.setOnClickListener(new View.OnClickListener(){public void onClick(View view){
                 if(dest==tab)return;
-                Class<?> target=dest==0?MainActivity.class:dest==1?TripActivity.class:dest==2?HistoryActivity.class:SettingsActivity.class;
+                Class<?> target=dest==0?MainActivity.class:dest==1?HistoryActivity.class:dest==2?TripActivity.class:SettingsActivity.class;
                 android.content.Intent intent=new android.content.Intent(a,target);
                 if(dest==0)intent.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP|android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                if(dest==1&&a instanceof MainActivity)((MainActivity)a).attachTripLocation(intent);
+                if(dest==2&&a instanceof MainActivity)((MainActivity)a).attachTripLocation(intent);
                 a.startActivity(intent);
                 if(!(a instanceof MainActivity))a.finish();
             }});
@@ -322,7 +322,7 @@ final class Ui {
 
     /** Titolo di sezione. */
     static TextView label(Context c, String s) {
-        TextView t = text(c, s, 19, TEXT);
+        TextView t = text(c, s, 18, TEXT);
         t.setTypeface(medium());
         t.setPadding(0, dp(c, 16), 0, dp(c, 8));
         return t;
@@ -387,12 +387,21 @@ final class Ui {
 
     static LinearLayout card(Context c) {
         LinearLayout l = column(c);
-        int p = dp(c, 14);
+        int p = dp(c, 12);
         l.setPadding(p, p, p, p);
-        l.setBackground(shape(c, CONTAINER, 18));
+        l.setBackground(shape(c, CONTAINER, 14));
         return l;
     }
 
+    static LinearLayout shortcut(Context c,int icon,String title,View.OnClickListener action){
+        LinearLayout tile=column(c);tile.setGravity(Gravity.CENTER);tile.setMinimumHeight(dp(c,72));
+        tile.setPadding(dp(c,4),dp(c,10),dp(c,4),dp(c,10));
+        ImageView glyph=new ImageView(c);glyph.setImageResource(icon);glyph.setColorFilter(ACCENT);
+        tile.addView(glyph,new LinearLayout.LayoutParams(dp(c,24),dp(c,24)));
+        TextView label=text(c,title,12,TEXT);label.setGravity(Gravity.CENTER);tile.addView(label,wide(c,6));
+        tile.setBackground(ripple(shape(c,CONTAINER,14),shape(c,Color.WHITE,14)));
+        tile.setFocusable(true);tile.setContentDescription(title);tile.setOnClickListener(action);return tile;
+    }
     static void clickable(View v) {
         Context c = v.getContext();
         v.setClickable(true);

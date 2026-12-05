@@ -23,11 +23,11 @@ public class MaintenanceActivity extends ThemedActivity {
         LinearLayout[] panes=Ui.split(page.content,.48f);LinearLayout left=panes[0],right=panes[1];
         LocalDate now=LocalDate.now();List<Maintenance.Entry> entries=Maintenance.entries(this,id);
         int odo=VehicleCare.odometer(this,id);
-        LinearLayout hero=Ui.hero(this);
-        hero.addView(Ui.heading(this,Ui.shortVehicle(Garage.title(this,id)),18));
+        LinearLayout hero=Ui.hero(this);hero.setBackground(Ui.shape(this,Ui.PRIMARY_CONTAINER,16));
+        hero.addView(Ui.text(this,Ui.shortVehicle(Garage.title(this,id)),14,Ui.MUTED));
         hero.addView(Ui.text(this,odo<0?"Contachilometri non registrato":km(odo),13,Ui.MUTED),Ui.wide(this,3));
         Ui.rule(hero,12);
-        hero.addView(Ui.text(this,"Spesa manutenzione · "+now.getYear(),13,Ui.MUTED),Ui.wide(this,10));
+        hero.addView(Ui.text(this,"Spesa annuale · "+now.getYear(),13,Ui.MUTED),Ui.wide(this,8));
         hero.addView(Ui.value(this,money(Maintenance.total(entries,now.withDayOfYear(1).toString(),now.toString())),true),Ui.wide(this,4));
         int known=0;for(Maintenance.Entry e:entries)if(e.date.startsWith(now.getYear()+"-")&&e.cents>=0)known++;
         hero.addView(Ui.text(this,known+" interventi con importo registrato",12,Ui.MUTED),Ui.wide(this,3));left.addView(hero);

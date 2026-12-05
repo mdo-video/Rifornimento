@@ -1,5 +1,7 @@
-# Rifornimento 1.76.1 — Material 3 minimal
+# Rifornimento 1.77 — Redesign dal mockup
 
-- Superfici neutre scure/chiare in tutto il tema condiviso; accento menta di default, blu e lavanda selezionabili in Impostazioni > Aspetto. Accento limitato a controlli e selezioni, colori semantici indipendenti. Dialoghi Android coordinati. Valori principali neutri, navigazione con pillola orizzontale, campi con bordo al focus.
-- Home: identità auto compatta, foto e dati tecnici separati (dettagli foto nel Garage), autonomia in primo piano, serbatoi con padding simmetrico e barra arrotondata condivisa con Garage e Viaggio. Tap sul serbatoio per aggiornare; eliminato comando duplicato. Rifornimento principale a larghezza intera, viaggio secondario.
-- Applicato tramite componenti condivisi su tutte le Activity; layout tablet e temi scuro/chiaro/automatico conservati. Non implementa la libreria ufficiale Material Components/Compose: è una revisione visiva dei widget Android esistenti, non una nuova architettura. Non introduce schermate di costo possesso del mockup (roadmap 1.77). Nessuna modifica a cache foto, calcoli, storico, rete e dati veicoli. Verifica visiva Android ancora necessaria.
+- Home: auto, autonomia e serbatoi in blocchi distinti; scorciatoie Viaggio, Statistiche, Garage; barra inferiore Home, Rifornimenti, Viaggi, Altro.
+- Garage: selezione menta, pulsante aggiungi contornato e foto grande dell'auto attiva, senza modifiche al motore delle foto.
+- Rifornimento: editor a schermo intero con campi coordinati, intestazione auto e pulsante salva; conservati campi e validazione.
+- Viaggio: tipo di viaggio visibile, titolo e azione più chiari; statistiche accessibili da Home; manutenzione e impostazioni con superfici distinte.
+- Palette neutra/menta e geometrie condivise. Temi esistenti conservati. Il mockup non è ancora riprodotto integralmente: dettaglio auto separato, grafico statistico verticale, selettori carburante, mappa distributori e costi di possesso restano da realizzare. Verifica visiva su Android necessaria.

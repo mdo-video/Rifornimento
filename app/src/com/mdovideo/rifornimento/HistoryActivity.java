@@ -83,7 +83,8 @@ public class HistoryActivity extends ThemedActivity {
         parent.addView(card,Ui.wide(this,8));
     }
     private void build(){
-        Ui.Page page=Ui.page(this,"Storico",false);
+        if(getIntent().getBooleanExtra("open_statistics",false)){statisticsExpanded=true;getIntent().removeExtra("open_statistics");}
+        Ui.Page page=Ui.page(this,"Rifornimenti",false);
         LinearLayout[] panes=Ui.split(page.content,.43f);
         LinearLayout c=panes[0],records=panes[1];
         c.addView(Ui.text(this,Ui.shortVehicle(Prefs.carModel(this)),13,Ui.MUTED),Ui.wide(this,6));
@@ -125,7 +126,7 @@ public class HistoryActivity extends ThemedActivity {
         if(entries.isEmpty())records.addView(Ui.text(this,"Nessun rifornimento registrato.",14,Ui.MUTED),Ui.wide(this,8));
         SimpleDateFormat fmt=new SimpleDateFormat("dd MMM yyyy · HH:mm",Locale.ITALY);
         for(int i=entries.size()-1;i>=Math.max(0,entries.size()-shown);i--){
-            final int index=i;History.Entry e=entries.get(i);LinearLayout row=Ui.row(this);row.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));row.setBackgroundColor(Ui.SURFACE);
+            final int index=i;History.Entry e=entries.get(i);LinearLayout row=Ui.row(this);row.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));row.setBackground(Ui.shape(this,Ui.CONTAINER,12));
             LinearLayout left=Ui.column(this);
             left.addView(Ui.text(this,e.time>0?fmt.format(new Date(e.time)):"Data non disponibile",15,Ui.TEXT));
             left.addView(Ui.text(this,(e.fuel>=0?Fuel.NAMES[e.fuel]:"Carburante non registrato")+(History.validQuantity(e.quantity)?" · "+Fuel.n1(e.quantity)+(e.fuel==3?" kg":" L"):"")+(e.full?" · Pieno":""),13,Ui.MUTED),Ui.wide(this,3));

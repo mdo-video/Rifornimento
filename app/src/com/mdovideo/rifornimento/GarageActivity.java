@@ -71,7 +71,7 @@ public class GarageActivity extends ThemedActivity {
             final boolean selected=id.equals(activeId);
             LinearLayout item=Ui.row(this);
             item.setMinimumHeight(Ui.dp(this,58));item.setPadding(Ui.dp(this,10),Ui.dp(this,8),Ui.dp(this,10),Ui.dp(this,8));
-            android.graphics.drawable.GradientDrawable surface=Ui.shape(this,selected?Ui.HERO:Ui.CONTAINER,14);
+            android.graphics.drawable.GradientDrawable surface=Ui.shape(this,selected?Ui.PRIMARY_CONTAINER:Ui.CONTAINER,14);
             if(selected)surface.setStroke(Ui.dp(this,1),Ui.ACCENT);
             item.setBackground(Ui.ripple(surface,Ui.shape(this,android.graphics.Color.WHITE,14)));
             ImageView image=new ImageView(this);image.setImageResource(R.drawable.i_car);image.setColorFilter(selected?Ui.ACCENT:Ui.MUTED);image.setBackground(Ui.shape(this,Ui.CONTAINER_HIGHEST,8));image.setPadding(Ui.dp(this,10),Ui.dp(this,6),Ui.dp(this,10),Ui.dp(this,6));image.setOnClickListener(v->switchVehicle(id));
@@ -90,7 +90,7 @@ public class GarageActivity extends ThemedActivity {
             item.setOnClickListener(v->switchVehicle(id));card.addView(item,Ui.wide(this,6));
         }
         if(ids.size()>5)card.addView(action(showAllVehicles?"Mostra meno":"Mostra tutte ("+ids.size()+")",R.drawable.i_car,Ui.TEXT_ONLY,()->{showAllVehicles=!showAllVehicles;build();}),Ui.wide(this,4));
-        if(ids.size()<Garage.MAX_SLOTS||Prefs.carModel(this).isEmpty())card.addView(action("Aggiungi automobile",R.drawable.i_add,Ui.TONAL,()->addVehicle()),Ui.wide(this,8));
+        if(ids.size()<Garage.MAX_SLOTS||Prefs.carModel(this).isEmpty())card.addView(action("Aggiungi automobile",R.drawable.i_add,Ui.OUTLINED,()->addVehicle()),Ui.wide(this,8));
         // Bulk refresh is available in Gestisci garage > Gestione avanzata.
         parent.addView(card);
     }
@@ -109,6 +109,15 @@ public class GarageActivity extends ThemedActivity {
         VehicleParameters.fillKnown(this);
         int[] fuels=Prefs.supportedFuels(this);
         boolean dual=fuels.length>1;
+        Ui.section(left,"Automobile attiva");
+        LinearLayout photoCard=Ui.card(this);
+        ImageView preview=new ImageView(this);preview.setImageResource(R.drawable.i_car);preview.setColorFilter(Ui.MUTED);preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        preview.setBackground(Ui.shape(this,Ui.CONTAINER_HIGHEST,12));preview.setClipToOutline(true);
+        photoCard.addView(preview,new LinearLayout.LayoutParams(-1,Ui.dp(this,170)));
+        CarPhoto.bind(this,preview,id,Prefs.carModel(this),Prefs.carDetails(this));
+        photoCard.addView(Ui.heading(this,Ui.shortVehicle(Prefs.carModel(this)),20),Ui.wide(this,10));
+        photoCard.addView(Ui.text(this,vehicleSubtitle(id),13,Ui.MUTED),Ui.wide(this,4));
+        left.addView(photoCard);
         Ui.section(left,"Stato del veicolo");
         LinearLayout state=Ui.hero(this);
         int combined=dual?Prefs.combinedRange(this):Prefs.rangeKm(this);
