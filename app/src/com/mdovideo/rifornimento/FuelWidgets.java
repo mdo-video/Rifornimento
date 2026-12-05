@@ -43,12 +43,13 @@ public class FuelWidgets extends AppWidgetProvider {
         if(best==null)e.remove("station").remove("station_lat").remove("station_lng").remove("price").remove("distance").remove("station_mode");
         else e.putString("station",best.s.title).putString("price",Fuel.p3(best.price)+" "+Fuel.UNITS[fuel]).putString("distance",Fuel.n1(best.km)+" km").putString("station_mode",fuel<2?Fuel.modeName(best.mode):Fuel.NAMES[fuel])
             .putLong("station_lat",Double.doubleToLongBits(best.s.lat)).putLong("station_lng",Double.doubleToLongBits(best.s.lng));
+        if(!signature.equals(profile(c)))return;
         e.apply();redraw(c);
     }
     static void refreshSaved(Context c){
         try{
             if(!present(c))return;
-            android.content.SharedPreferences p=store(c);long fix=p.getLong("fix",0);
+            String active=Garage.active(c);android.content.SharedPreferences p=store(c);long fix=p.getLong("fix",0);
             if(fix<=0||System.currentTimeMillis()-fix>AGE||!Fuel.hasCache(c.getFilesDir())){redraw(c);return;}
             double lat=Double.longBitsToDouble(p.getLong("lat",0)),lng=Double.longBitsToDouble(p.getLong("lng",0));
             Fuel.Dataset d=Fuel.loadCached(c.getFilesDir(),lat,lng);
@@ -56,6 +57,7 @@ public class FuelWidgets extends AppWidgetProvider {
             Location pos=new Location("saved");pos.setLatitude(lat);pos.setLongitude(lng);pos.setTime(fix);
             boolean full=p.getBoolean("full",false)&&profile(c).equals(p.getString("profile",""));
             double q=Fuel.comparisonQuantity(Prefs.budget(c),Fuel.referencePrice(d,Prefs.fuel(c)),Prefs.tankCapacity(c),Prefs.fillLevel(c),full);
+            if(!active.equals(Garage.active(c))){redraw(c);return;}
             snapshot(c,d,pos,q,Prefs.consumption(c),full);redraw(c);
         }catch(Exception e){android.util.Log.w("Rifornimento","Widget dati salvati",e);redraw(c);}
     }

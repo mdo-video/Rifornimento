@@ -6,7 +6,7 @@ final class Garage {
     static final String LEGACY="legacy";
     private static SharedPreferences meta(Context c){return c.getSharedPreferences("garage_meta",Context.MODE_PRIVATE);}
     static List<String> ids(Context c){
-        List<String> out=new ArrayList<String>();for(String id:meta(c).getString("ids",LEGACY).split(","))if((LEGACY.equals(id)||id.matches("[0-9a-f-]{36}"))&&!out.contains(id))out.add(id);
+        List<String> out=new ArrayList<String>();for(String id:meta(c).getString("ids",LEGACY).split(","))if((LEGACY.equals(id)||id.matches("[0-9a-f-]{36}"))&&!out.contains(id)&&out.size()<MAX_SLOTS)out.add(id);
         if(out.isEmpty())out.add(LEGACY);return out;
     }
     static String active(Context c){String id=meta(c).getString("active",LEGACY);List<String> ids=ids(c);return ids.contains(id)?id:ids.get(0);}
@@ -16,10 +16,11 @@ final class Garage {
     static boolean expand(Context c,int count){return count>=slots(c)&&count<=MAX_SLOTS&&meta(c).edit().putInt("slots",count).commit();}
     static synchronized boolean select(Context c,String id){if(!ids(c).contains(id))return false;boolean ok=meta(c).edit().putString("active",id).commit();if(ok)FuelWidgets.redraw(c);return ok;}
     static synchronized boolean create(Context c,String name,String details,int fuel,double consumption,String source){
+        if(name==null||name.trim().isEmpty()||details==null||source==null||fuel<0||fuel>3||!(consumption>0&&consumption<=50))return false;
         List<String> ids=ids(c);if(ids.size()>=slots(c))return false;
         String id=UUID.randomUUID().toString();
         if(!profile(c,id).edit().putString("car",name.trim()).putString("carDetails",details).putInt("fuel",fuel).putFloat("cons",(float)consumption).putString("carSource",source).commit())return false;
-        ids.add(id);return meta(c).edit().putString("ids",join(ids)).putString("active",id).commit();
+        ids.add(id);boolean ok=meta(c).edit().putString("ids",join(ids)).putString("active",id).commit();if(!ok)profile(c,id).edit().clear().commit();return ok;
     }
     // Hide the removed vehicle; never wipe the legacy file (also contains app-wide settings).
     static synchronized boolean remove(Context c,String id){

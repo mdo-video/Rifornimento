@@ -1,0 +1,40 @@
+package com.mdovideo.rifornimento;
+import android.content.Context;
+import java.io.*;
+import java.net.*;
+import java.util.*;
+public final class StabilityTest{
+ static void check(boolean ok,String name){if(!ok)throw new AssertionError(name);}
+ static List<AciCatalog.Entry> matches(String data)throws Exception{return AciCatalog.match(new ByteArrayInputStream(data.getBytes("UTF-8")),"Fiat Panda","",0);}
+ public static void main(String[] args)throws Exception{
+  Context c=new Context();c.getSharedPreferences("rifornimento",0).edit().putString("car","Fiat Panda").putString("carDetails","2014").putFloat("cons",4.2f).putString("elog","20.0,30.0").putBoolean("setup",true).apply();
+  check(Garage.slots(c)==3&&Prefs.history(c).size()==2,"legacy data retained");
+  Prefs.setTankCapacity(c,37);Prefs.setFillLevel(c,70);Prefs.setManualRange(c,618);Prefs.setAciRate(c,.354);Prefs.setManualEuros(c,20);
+  check(Garage.create(c,"Fiat Panda","2014",0,5,"test"),"add identical car");
+  String second=Garage.active(c);
+  check(Prefs.history(c).isEmpty()&&Prefs.fillLevel(c)==-1&&Prefs.manualRange(c)==-1&&Prefs.aciRate(c)==0&&Prefs.setupDone(c),"vehicle isolation and global setup");
+  Prefs.setTankCapacity(c,40);Prefs.setFillLevel(c,30);Prefs.setManualRange(c,200);Prefs.addLog(c,50);Prefs.setAciRate(c,.5);
+  check(Garage.select(c,Garage.LEGACY)&&Prefs.history(c).size()==2&&Prefs.fillLevel(c)==70&&Prefs.manualRange(c)==618&&Math.abs(Prefs.aciRate(c)-.354)<.00001,"legacy restored");
+  check(Garage.select(c,second)&&Prefs.history(c).size()==1&&Prefs.fillLevel(c)==30&&Prefs.manualRange(c)==200,"second restored");
+  check(Garage.create(c,"Third","",1,5,"test")&&!Garage.create(c,"Fourth","",0,5,"test"),"three default slots");
+  check(Garage.expand(c,20)&&!Garage.expand(c,21),"slot limits");
+  for(int i=3;i<20;i++)check(Garage.create(c,"Auto "+i,"",0,5,"test"),"add up to 20");
+  check(!Garage.create(c,"Overflow","",0,5,"test"),"20 hard limit");
+  check(Garage.remove(c,second)&&!Garage.ids(c).contains(second),"remove profile");
+  check(Garage.select(c,Garage.LEGACY)&&Prefs.setupDone(c)&&Prefs.history(c).size()==2,"legacy remains intact");
+  check(AciCatalog.exact(matches("0\tFIAT PANDA\t0.3540\n1\tFIAT PANDA\t0.4\n"))!=null,"exact fuel match");
+  check(AciCatalog.exact(matches("0\tFIAT PANDA\t0.3540\n0\tFIAT PANDA\t0.4\n"))==null,"ambiguous rates");
+  check(AciCatalog.exact(matches("0\tFIAT PANDA 1.2\t0.4\n"))==null,"similar not automatic");
+  check(ReleaseIntegrity.asset("https://github.com/mdo-video/Rifornimento/releases/download/v1.58/Rifornimento.apk","v1.58"),"official asset");
+  check(!ReleaseIntegrity.asset("https://evil.example/Rifornimento.apk","v1.58"),"wrong asset");
+  check(!ReleaseIntegrity.downloadHost(new URL("http://github.com/x"))&&!ReleaseIntegrity.downloadHost(new URL("https://github.com.evil.example/x")),"reject unsafe redirect");
+  check(ReleaseIntegrity.downloadHost(new URL("https://release-assets.githubusercontent.com/x")),"GitHub asset CDN");
+  File f=File.createTempFile("integrity","apk");try{
+   try(FileOutputStream out=new FileOutputStream(f)){out.write(new byte[]{1,2,3});}
+   String digest=ReleaseIntegrity.sha256(f);check(ReleaseIntegrity.matches(f,digest,3),"correct digest");
+   try(FileOutputStream out=new FileOutputStream(f)){out.write(new byte[]{1,2,4});}
+   check(!ReleaseIntegrity.matches(f,digest,3),"tampered same-length APK rejected");
+  }finally{f.delete();}
+  System.out.println("Stability tests OK (JVM fakes; no Android instrumentation)");
+ }
+}

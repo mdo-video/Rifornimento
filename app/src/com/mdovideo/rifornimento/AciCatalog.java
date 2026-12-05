@@ -5,7 +5,7 @@ import java.util.*;
 import java.text.Normalizer;
 final class AciCatalog {
     static final int YEAR=2026;
-    static final class Entry{String name;double rate;int score;public String toString(){return name;}}
+    static final class Entry{String name;double rate;int score;boolean exact;public String toString(){return name;}}
     static String norm(String x){return Normalizer.normalize(x==null?"":x,Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replace(',','.').replaceAll("[^a-z0-9.]+"," ").trim().replaceAll(" +"," ");}
     static List<Entry> match(Context c){
         try{return match(c.getAssets().open("aci2026.tsv"),Prefs.carModel(c),Prefs.carDetails(c),Prefs.fuel(c));}catch(Exception e){return new ArrayList<Entry>();}
@@ -23,12 +23,12 @@ final class AciCatalog {
                 String name=norm(row[1]);Set<String> words=new HashSet<String>(Arrays.asList(name.split(" ")));
                 if(!words.contains(q[0])||!words.contains(q[1]))continue;
                 int score=0;for(String word:words)if(tokens.contains(word))score+=word.matches("[0-9]+(\\.[0-9]+)?")?4:2;
-                if(name.equals(query))score+=100;
-                if(seen.add(name+"|"+rate)){Entry e=new Entry();e.name=row[1];e.rate=rate;e.score=score;found.add(e);}
+                boolean exact=name.equals(query);
+                if(seen.add(name+"|"+rate)){Entry e=new Entry();e.name=row[1];e.rate=rate;e.score=score;e.exact=exact;found.add(e);}
             }
         }
-        Collections.sort(found,new Comparator<Entry>(){public int compare(Entry a,Entry b){int n=Integer.compare(b.score,a.score);return n!=0?n:a.name.compareTo(b.name);}});
-        return found.size()>12?new ArrayList<Entry>(found.subList(0,12)):found;
+        Collections.sort(found,new Comparator<Entry>(){public int compare(Entry a,Entry b){if(a.exact!=b.exact)return a.exact?-1:1;int n=Integer.compare(b.score,a.score);return n!=0?n:a.name.compareTo(b.name);}});
+        int limit=12;while(limit<found.size()&&found.get(limit).exact)limit++;return found.size()>limit?new ArrayList<Entry>(found.subList(0,limit)):found;
     }
-    static Entry exact(List<Entry> matches){if(matches.isEmpty()||matches.get(0).score<100)return null;Entry first=matches.get(0);for(Entry e:matches)if(e!=first&&e.score>=100&&Math.abs(e.rate-first.rate)>.00001)return null;return first;}
+    static Entry exact(List<Entry> matches){if(matches.isEmpty()||!matches.get(0).exact)return null;Entry first=matches.get(0);for(Entry e:matches)if(e!=first&&e.exact&&Math.abs(e.rate-first.rate)>.00001)return null;return first;}
 }

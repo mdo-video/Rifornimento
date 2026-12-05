@@ -59,7 +59,7 @@ final class Prefs {
 
     static boolean saveVehicle(Context c,String name,String details,int fuel,double consumption,String source){return saveVehicle(c,name,details,fuel,consumption,source,false);}
     static boolean saveVehicle(Context c,String name,String details,int fuel,double consumption,String source,boolean add) {
-        if(name==null||name.trim().isEmpty()||fuel<0||fuel>3||!(consumption>0&&consumption<=50))return false;
+        if(name==null||name.trim().isEmpty()||details==null||source==null||fuel<0||fuel>3||!(consumption>0&&consumption<=50))return false;
         if(add&&!carModel(c).isEmpty())return Garage.create(c,name,details,fuel,consumption,source);
         return vp(c).edit().putString("car",name.trim()).putString("carDetails",details).putInt("fuel",fuel).putFloat("cons",(float)consumption).putString("carSource",source).commit();
     }
@@ -78,7 +78,7 @@ final class Prefs {
     static int fillLevel(Context c){return vp(c).getInt(fillKey(c),-1);}
     static void setFillLevel(Context c,int level){vp(c).edit().putInt(fillKey(c),level).remove("range:"+tankKey(c)).apply();FuelWidgets.redraw(c);}
     static int manualRange(Context c){return vp(c).getInt("range:"+tankKey(c),-1);}
-    static void setManualRange(Context c,int km){if(km<0)vp(c).edit().remove("range:"+tankKey(c)).apply();else vp(c).edit().putInt("range:"+tankKey(c),km).apply();}
+    static void setManualRange(Context c,int km){if(km<0)vp(c).edit().remove("range:"+tankKey(c)).apply();else vp(c).edit().putInt("range:"+tankKey(c),km).apply();FuelWidgets.redraw(c);}
     static int rangeKm(Context c){int manual=manualRange(c);return manual>=0?manual:Fuel.rangeKm(tankCapacity(c),fillLevel(c),consumption(c));}
     static String carModel(Context c) {
         return vp(c).getString("car", "");
@@ -137,9 +137,10 @@ final class Prefs {
 
     // ---------- Registro rifornimenti ----------
 
-    static List<Double> log(Context c) {
+    static List<Double> log(Context c) {return log(vp(c));}
+    private static List<Double> log(SharedPreferences store) {
         List<Double> out = new ArrayList<Double>();
-        String s = vp(c).getString("elog", "");
+        String s = store.getString("elog", "");
         if (s.length() == 0) return out;
         for (String part : s.split(",")) {
             try {
@@ -152,20 +153,23 @@ final class Prefs {
     }
 
     static synchronized List<History.Entry> history(Context c) {
-        SharedPreferences store=vp(c);
+        return history(vp(c));
+    }
+    private static List<History.Entry> history(SharedPreferences store){
         if(store.contains("history_v1"))return History.decode(store.getString("history_v1",""));
-        List<History.Entry> entries=History.migrate(log(c));
+        List<History.Entry> entries=History.migrate(log(store));
         store.edit().putString("history_v1",History.encode(entries)).apply();
         return entries;
     }
 
     static synchronized void addLog(Context c, double euros) {
         if(!History.valid(euros))return;
-        List<History.Entry> entries=history(c);
-        entries.add(new History.Entry(System.currentTimeMillis(),euros,fuel(c)));
-        List<Double> l=log(c);l.add(euros);
+        SharedPreferences store=vp(c);
+        List<History.Entry> entries=history(store);
+        entries.add(new History.Entry(System.currentTimeMillis(),euros,Math.max(0,Math.min(3,store.getInt("fuel",0)))));
+        List<Double> l=log(store);l.add(euros);
         while(l.size()>KEEP)l.remove(0);
-        vp(c).edit().putString("elog",encodeLog(l)).putString("history_v1",History.encode(entries)).apply();FuelWidgets.redraw(c);
+        store.edit().putString("elog",encodeLog(l)).putString("history_v1",History.encode(entries)).apply();FuelWidgets.redraw(c);
     }
 
     static synchronized void clearLog(Context c) {

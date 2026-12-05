@@ -1523,9 +1523,11 @@ public class MainActivity extends Activity {
     }
 
     private void recordRefuel(){
+                final String vehicleProfile=fillProfile();
                 Ui.askRefuel(MainActivity.this,
                         new Ui.NumberCallback() {
                             public void onNumber(double value) {
+                                if(!vehicleProfile.equals(fillProfile())){Toast.makeText(MainActivity.this,"Veicolo cambiato: registra di nuovo il rifornimento.",Toast.LENGTH_LONG).show();return;}
                                 Prefs.addLog(MainActivity.this, value);
                                 Prefs.setFillLevel(MainActivity.this,-1);fullTank=false;
                                 int n = Prefs.log(MainActivity.this).size();

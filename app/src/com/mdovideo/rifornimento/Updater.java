@@ -41,6 +41,7 @@ final class Updater {
         String notes = "";
         String url = "";
         long size;
+        String digest="";
     }
 
     static String installed(Context c) {
@@ -64,14 +65,17 @@ final class Updater {
             JSONObject j = new JSONObject(body);
             Info info = new Info();
             info.version = j.optString("tag_name", "");
+            if(!ReleaseIntegrity.tag(info.version)||j.optBoolean("draft")||j.optBoolean("prerelease"))throw new IOException("Versione GitHub non valida");
             info.notes = j.optString("body", "");
             JSONArray assets = j.optJSONArray("assets");
             if (assets != null) {
                 for (int i = 0; i < assets.length(); i++) {
                     JSONObject a = assets.getJSONObject(i);
-                    if (a.optString("name", "").toLowerCase().endsWith(".apk")) {
+                    if ("Rifornimento.apk".equals(a.optString("name", ""))) {
                         info.url = a.optString("browser_download_url", "");
                         info.size = a.optLong("size", 0);
+                        info.digest = a.optString("digest", "");
+                        if(!ReleaseIntegrity.asset(info.url,info.version)||!ReleaseIntegrity.digest(info.digest)||info.size<=0||info.size>150L*1024*1024)throw new IOException("Metadati APK non validi");
                         break;
                     }
                 }
@@ -118,6 +122,7 @@ final class Updater {
         try{
             File file=cached(c);
             if(!file.isFile())return "";
+            if(!verifiedCache(c,file,null))return "";
             validate(c,file,null);
             PackageInfo p=c.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),0);
             return p==null||p.versionName==null?"":p.versionName;
@@ -143,17 +148,25 @@ final class Updater {
         } catch (PackageManager.NameNotFoundException e) { throw new IOException(e); }
     }
 
+    private static boolean verifiedCache(Context c,File file,Info info)throws IOException{
+        android.content.SharedPreferences p=c.getSharedPreferences("verified_update",Context.MODE_PRIVATE);
+        String version=p.getString("version",""),digest=p.getString("digest","");long size=p.getLong("size",0);
+        if(info!=null&&(!version.equals(info.version)||!digest.equals(info.digest)||size!=info.size))return false;
+        if(!ReleaseIntegrity.tag(version)||!ReleaseIntegrity.matches(file,digest,size))return false;
+        validate(c,file,version);return true;
+    }
     static synchronized boolean ready(Context c, Info info) {
         File file = cached(c);
         if (!file.isFile()) return false;
-        try { validate(c,file,info == null ? null : info.version); return true; }
+        try { return verifiedCache(c,file,info); }
         catch (IOException e) { return false; }
     }
 
     static synchronized void prepare(Context c, Info info) throws IOException {
+        if(info==null||!ReleaseIntegrity.asset(info.url,info.version)||!ReleaseIntegrity.digest(info.digest)||info.size<=0||info.size>150L*1024*1024)throw new IOException("Metadati APK non validi");
         if (ready(c,info)) return;
         File tmp = new File(c.getFilesDir(),"update-download.tmp");
-        HttpURLConnection conn = open(info.url);
+        HttpURLConnection conn = openDownload(info.url);
         long total=0;
         downloadedBytes=0;expectedBytes=info.size;downloading=true;
         try {
@@ -169,8 +182,10 @@ final class Updater {
                 out.getFD().sync();
             }
             if(info.size>0 && total!=info.size)throw new IOException("Download incompleto");
+            if(!ReleaseIntegrity.matches(tmp,info.digest,info.size))throw new IOException("SHA-256 APK non corrispondente");
             validate(c,tmp,info.version);
             if(!tmp.renameTo(cached(c)))throw new IOException("Salvataggio APK non riuscito");
+            if(!c.getSharedPreferences("verified_update",Context.MODE_PRIVATE).edit().putString("version",info.version).putString("digest",info.digest).putLong("size",info.size).commit()){cached(c).delete();throw new IOException("Verifica APK non salvata");}
         } finally {downloading=false;conn.disconnect();tmp.delete();}
     }
 
@@ -181,6 +196,7 @@ final class Updater {
 
     static synchronized void installReady(Context c) throws IOException {
         File file=cached(c);
+        if(!verifiedCache(c,file,null))throw new IOException("APK non verificato: cerca nuovamente aggiornamenti");
         validate(c,file,null);
         PackageInstaller pi=c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -203,12 +219,25 @@ final class Updater {
         }
     }
 
+    private static HttpURLConnection openDownload(String initial)throws IOException{
+        URL url=new URL(initial);
+        for(int i=0;i<5;i++){
+            if(!ReleaseIntegrity.downloadHost(url))throw new IOException("Origine download non autorizzata");
+            HttpURLConnection c=open(url.toExternalForm());int status=c.getResponseCode();
+            if(status==200)return c;
+            String next=c.getHeaderField("Location");c.disconnect();
+            if((status!=301&&status!=302&&status!=303&&status!=307&&status!=308)||next==null)throw new IOException("Download: errore "+status);
+            url=new URL(url,next);
+        }
+        throw new IOException("Troppi reindirizzamenti");
+    }
     private static HttpURLConnection open(String url) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(60000);
         c.setRequestProperty("User-Agent", "Rifornimento-Android");
         c.setUseCaches(false);
+        c.setInstanceFollowRedirects(false);
         return c;
     }
 
@@ -216,8 +245,7 @@ final class Updater {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];
         int n;
-        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-        in.close();
+        try{while ((n = in.read(buf)) > 0){if(out.size()+n>2*1024*1024)throw new IOException("Risposta GitHub troppo grande");out.write(buf, 0, n);}}finally{in.close();}
         return out.toString("UTF-8");
     }
 }

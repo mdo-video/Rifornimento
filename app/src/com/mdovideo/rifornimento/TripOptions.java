@@ -26,7 +26,7 @@ final class TripOptions {
     private static void chooseReference(final Activity a,final Runnable changed){
         final List<AciCatalog.Entry> matches=year()==2026?AciCatalog.match(a):new ArrayList<AciCatalog.Entry>();
         if(matches.isEmpty()){
-            Ui.choiceSheet(a,"Nessuna corrispondenza","Modello non trovato nell'archivio convenzionale disponibile. Non viene stimata una tariffa per un'auto diversa.",new String[]{"Consulta tabelle ACI","Annulla"},null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(n==0)try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(TABLE)));}catch(Exception ignored){}}});return;
+            Ui.choiceSheet(a,"Nessuna corrispondenza","Modello non trovato nell’archivio convenzionale disponibile, che può avere una copertura parziale. Non viene stimata una tariffa per un’auto diversa.",new String[]{"Consulta tabelle ACI","Annulla"},null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(n==0)try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(TABLE)));}catch(Exception ignored){}}});return;
         }
         String[] names=new String[matches.size()],details=new String[matches.size()];for(int i=0;i<names.length;i++){names[i]=matches.get(i).name;details[i]=format(matches.get(i).rate)+" €/km";}
         Ui.choiceSheet(a,"Corrispondenze ACI 2026","Conferma la versione esatta. Tariffe annuali convenzionali, non costi settimanali.",names,details,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){AciCatalog.Entry e=matches.get(n);Prefs.setAciReference(a,e.rate,e.name);changed.run();}});

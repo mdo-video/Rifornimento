@@ -67,14 +67,14 @@ public class UpdateJob extends JobService {
         String version=p.getString("available_version","");
         if(version.isEmpty()||!Updater.newer(version,Updater.installed(c)))return null;
         Updater.Info info=new Updater.Info();info.version=version;info.notes=p.getString("available_notes","");
-        info.url=p.getString("available_url","");info.size=p.getLong("available_size",0);return info;
+        info.url=p.getString("available_url","");info.size=p.getLong("available_size",0);info.digest=p.getString("available_digest","");return info;
     }
     static boolean readyRecorded(Context c,Updater.Info info){
         return info!=null&&info.version.equals(prefs(c).getString("ready_version",""));
     }
     private static void remember(Context c,Updater.Info info){
         prefs(c).edit().putString("available_version",info.version).putString("available_notes",info.notes)
-            .putString("available_url",info.url).putLong("available_size",info.size).apply();
+            .putString("available_url",info.url).putLong("available_size",info.size).putString("available_digest",info.digest).apply();
     }
     static synchronized void notifyVersion(Context c,Updater.Info info,boolean ready){
         if(info==null||!Updater.newer(info.version,Updater.installed(c)))return;

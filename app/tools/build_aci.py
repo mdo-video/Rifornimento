@@ -13,6 +13,7 @@ def extract(content,fuel):
  out=set()
  for ws in wb:
   columns=None
+  sheet=norm(ws.title)
   for row in ws.iter_rows(values_only=True):
    cells=[norm(v) for v in row]
    if columns is None:
@@ -33,24 +34,48 @@ def extract(content,fuel):
     lower=norm(name)
     if 'metano' in lower or 'natural power' in lower or re.search(r'\bcng\b',lower):f=3
     elif 'gpl' in lower or 'lpg' in lower:f=2
+    elif 'metano' in sheet and 'gpl' not in sheet:f=3
+    elif 'gpl' in sheet and 'metano' not in sheet:f=2
     else:continue
    out.add((f,name,rate))
  wb.close();return out
+def load_rows(path):
+ rows=set()
+ if not path.is_file():return rows
+ for line in path.read_text(encoding='utf-8').splitlines():
+  try:
+   f,name,rate=line.split('\t');f=int(f);rate=float(rate)
+   if f in range(4) and name and 0<rate<20:rows.add((f,name,rate))
+  except (ValueError,TypeError):continue
+ return rows
+def write_rows(target,rows):
+ temp=target.with_suffix('.tmp')
+ temp.write_text(''.join(f'{f}\t{name}\t{rate:.4f}\n' for f,name,rate in sorted(rows)),encoding='utf-8')
+ temp.replace(target)
 def main():
  target=pathlib.Path(sys.argv[1])/'aci2026.tsv';target.parent.mkdir(parents=True,exist_ok=True)
- rows=set();complete=True
+ rows=set();report=[]
  for fuel,name in SOURCES:
+  cache=target.parent/(name+'.tsv')
   try:
    req=urllib.request.Request(BASE+name,headers={'User-Agent':'Rifornimento catalog build'})
    with urllib.request.urlopen(req,timeout=12) as res: data=res.read(5*1024*1024)
    result=extract(data,fuel)
    if not result:raise ValueError('no recognized rows')
-   rows.update(result);print(name,len(result))
-  except Exception as e:complete=False;print('ACI source unavailable:',name,str(e))
- if complete and len(rows)>1000:
-  temp=target.with_suffix('.tmp')
-  temp.write_text(''.join(f'{f}\t{name}\t{rate:.4f}\n' for f,name,rate in sorted(rows)),encoding='utf-8')
-  temp.replace(target)
- elif not target.exists():
-  print('ACI catalog unavailable; existing verified reference and manual entry remain available.')
+   write_rows(cache,result);status='importato'
+  except Exception as e:
+   result=load_rows(cache);status='cache' if result else 'non disponibile'
+   print('ACI source unavailable:',name,str(e))
+  rows.update(result);report.append(f'{name}: {len(result)} ({status})')
+  print(report[-1])
+ if rows:
+  write_rows(target,rows)
+  counts={f:sum(1 for row in rows if row[0]==f) for f in range(4)}
+  coverage=target.parent/'aci2026-coverage.txt'
+  coverage.write_text('ACI 2026 — archivio convenzionale, copertura non necessariamente completa.\n'+
+   'Benzina: %d | Gasolio: %d | GPL: %d | Metano: %d\n'%tuple(counts.values())+
+   '\n'.join(report)+'\n',encoding='utf-8')
+  print('ACI catalog:',len(rows),'rows',counts)
+ else:
+  print('ACI catalog unavailable; existing reference and manual entry remain available.')
 if __name__=='__main__':main()
