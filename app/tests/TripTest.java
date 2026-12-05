@@ -148,6 +148,17 @@ public class TripTest{
             check(TripLogic.acceptableArrival(city,option,option),"road close to alternate endpoint");
         }
         check(!TripLogic.acceptableArrival(city,arrivalOptions.get(0),new TripLogic.Point(43.79,11.25)),"reject distant road");
+        TripDual.Tank[] dual={new TripDual.Tank(0,45,50,7.5,-1,25),new TripDual.Tank(3,13,25,5,-1,25)};
+        check(Math.abs(TripDual.range(dual,new double[]{22.5,3.25})-150)<1e-6,"gas at reserve uses petrol headroom");
+        TripDual.Plan dualNo=TripDual.evaluate(Collections.<TripDual.Stop>emptyList(),new double[0],100,60,dual,1,false);
+        check(dualNo!=null&&Math.abs(dualNo.arrival[1]-3.25)<1e-6&&Math.abs(dualNo.arrival[0]-15)<1e-6,"independent reserves");
+        TripMulti.Stop dualGas=new TripMulti.Stop();dualGas.station=new Fuel.Station();dualGas.station.id="gas";dualGas.price=2;dualGas.fresh=true;dualGas.progress=100;dualGas.offset=0;
+        TripDual.Stop ds=new TripDual.Stop(dualGas,1);
+        TripDual.Plan mix=TripDual.evaluate(Arrays.asList(ds),new double[]{100},250,200,dual,1,false);
+        check(mix!=null&&mix.purchases.size()==1&&mix.arrival[0]>=dual[0].reserve-1e-6&&mix.arrival[1]>=dual[1].reserve-1e-6,"mixed plan after gas stop");
+        check(TripDual.evaluate(Arrays.asList(ds),new double[]{160},250,200,dual,1,false)==null,"reject stop beyond combined range");
+        check(TripDual.evaluate(Collections.<TripDual.Stop>emptyList(),new double[0],151,100,dual,1,false)==null,"never consumes reserve");
+        check(!TripDual.choose(Arrays.asList(ds),dual,250,1,.75,TripLogic.BALANCED,3).isEmpty(),"mixed candidate search");
         System.out.println("Trip logic tests OK");
     }
 }

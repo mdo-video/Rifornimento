@@ -43,6 +43,7 @@ public class GarageActivity extends Activity {
             tank.addView(Ui.text(this,range>=0?range+" km di autonomia stimata":"Autonomia da configurare",21,Ui.TEXT),Ui.wide(this,4));
             tank.addView(Ui.text(this,(level>=0?"Livello "+level+"%":"Livello non registrato")+(cap>0?" · Serbatoio "+Fuel.n1(cap)+unit:" · Capacità da verificare")+(cons>0?" · "+Fuel.n1(cons)+unit+"/100 km":" · Consumo da configurare"),13,Ui.MUTED),Ui.wide(this,3));
             if(selected&&(VehicleParameters.tankConflict(this)||VehicleParameters.consumptionConflict(this)))tank.addView(Ui.text(this,"Dati da verificare",13,Ui.DANGER));
+            button(tank,"Livello "+Fuel.NAMES[fuel],Ui.TEXT_ONLY,()->VehicleParameters.pickLevel(this,fuel,()->build()));
             if(!selected)button(tank,"Usa "+Fuel.NAMES[fuel],Ui.TEXT_ONLY,()->VehicleParameters.changeFuel(this,fuel,()->build()));
             active.addView(tank,Ui.wide(this,12));
         }

@@ -45,3 +45,6 @@ Explicit dir./direzione cardinal labels are checked against local full-resolutio
 
 ## 1.70.4.5
 Endpoint recovery is opt-in and embedded-only. Eight candidate coordinates at 150/300 m, actual routed endpoint within 80 m of candidate and 400 m of original; verify both directions when requested. A successful alternative is offered for explicit consent; the input and navigation use the accepted coordinate. No automatic shift of station positions or routing profile. No guarantee of legal access/parking or recovery. Reverse base leg errors map to the original origin/destination. Tests cover candidate geometry and error mapping; real maps/device tests pending.
+
+## 1.70.5
+Mixed fuel mode is default for two-fuel profiles. Requires both tank capacities, consumptions and levels. Fixed consumption priority per candidate with switching at reserve, searches up to six variants and twelve stops; exact road distances replayed with separate fuel balances. Reduced purchase targets are replayed, and zero-purchase stops removed and revalidated once. No global optimum, no physical vehicle control, no predeparture station routing yet. Initial levels below either reserve block automatic planning. Monofuel at reserve shows refuel-first message; existing single-fuel engine otherwise unchanged. Device tests pending.

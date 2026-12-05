@@ -72,10 +72,24 @@ final class VehicleParameters{
         if(m!=null)return m;
         return TankCatalog.manufacturerSuggestion(Prefs.carModel(c),Prefs.carDetails(c),Prefs.fuel(c));
     }
-    static boolean tankConflict(Context c){
-        if(Prefs.tankReviewed(c)||Prefs.tankCapacity(c)<=0)return false;
-        TankCatalog.Candidate m=official(c);
-        return m!=null&&Math.abs(m.capacity-Prefs.tankCapacity(c))>.5;
+    static boolean tankConflict(Context c){return tankConflictFor(c,Prefs.fuel(c));}
+    static boolean tankConflictFor(Context c,int fuel){
+        if(Prefs.tankReviewedFor(c,fuel)||Prefs.tankCapacityFor(c,fuel)<=0)return false;
+        TankCatalog.Candidate m=TankCatalog.manufacturerCandidate(Prefs.carModel(c),Prefs.carDetails(c),fuel);
+        if(m==null)m=TankCatalog.manufacturerSuggestion(Prefs.carModel(c),Prefs.carDetails(c),fuel);
+        return m!=null&&Math.abs(m.capacity-Prefs.tankCapacityFor(c,fuel))>.5;
+    }
+    static boolean consumptionConflictFor(Context c,int fuel){
+        double official=officialConsumption(Prefs.carModel(c),Prefs.carDetails(c),fuel),saved=Prefs.consumptionFor(c,fuel);
+        return !Prefs.consumptionCheckedFor(c,fuel)&&official>0&&saved>0&&Math.abs(official-saved)>.5;
+    }
+    static void pickLevel(final Activity a,final int fuel,final Runnable done){
+        final String id=Garage.active(a),model=Prefs.carModel(a),details=Prefs.carDetails(a);
+        String[] labels=new String[21];for(int i=0;i<labels.length;i++)labels[i]=(i*5)+"%";
+        int old=Prefs.fillLevelFor(a,fuel);
+        Ui.choiceSheet(a,"Livello "+Fuel.NAMES[fuel],"Indica il livello reale prima di partire.",labels,null,null,old>=0&&old%5==0?old/5:-1,(d,n)->{
+            if(n>=0&&n<=20&&id.equals(Garage.active(a))&&model.equals(Prefs.carModel(a))&&details.equals(Prefs.carDetails(a))){Prefs.setFillLevelFor(a,fuel,n*5);done.run();}
+        });
     }
     // Returns false if an explicit user confirmation is needed. Never overwrite an existing tank silently.
     static boolean readyForTrip(final Activity a,final Runnable done){

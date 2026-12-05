@@ -123,7 +123,12 @@ final class Prefs {
     static int fillLevel(Context c){return fillLevelFor(c,fuel(c));}
     static int fillLevelFor(Context c,int fuel){int n=vp(c).getInt("fill:"+fuelKey(c,fuel),-1);return n>=0&&n<=100?n:-1;}
     static void setFillLevel(Context c,int level){if(level< -1||level>100)return;vp(c).edit().putInt(fillKey(c),level).remove("range:"+tankKey(c)).apply();FuelWidgets.redraw(c);}
-    static int manualRange(Context c){return vp(c).getInt("range:"+tankKey(c),-1);}
+    static int manualRange(Context c){return manualRangeFor(c,fuel(c));}
+    static int manualRangeFor(Context c,int fuel){return vp(c).getInt("range:"+fuelKey(c,fuel),-1);}
+    static void setFillLevelFor(Context c,int fuel,int level){if(!supportsFuel(c,fuel)||level<0||level>100)return;String key=fuelKey(c,fuel);vp(c).edit().putInt("fill:"+key,level).remove("range:"+key).apply();FuelWidgets.redraw(c);}
+    static boolean tankReviewedFor(Context c,int fuel){return vp(c).getBoolean("tank_reviewed:"+fuelKey(c,fuel),false);}
+    static boolean consumptionCheckedFor(Context c,int fuel){return vp(c).getBoolean("cons_checked:"+fuelKey(c,fuel),false);}
+    static String consumptionSourceFor(Context c,int fuel){return vp(c).getString("cons_source:"+fuelKey(c,fuel),fuel==fuel(c)?carSource(c):"");}
     static void setManualRange(Context c,int km){if(km<0)vp(c).edit().remove("range:"+tankKey(c)).apply();else vp(c).edit().putInt("range:"+tankKey(c),km).apply();FuelWidgets.redraw(c);}
     static int rangeKm(Context c){int manual=manualRange(c);return manual>=0?manual:Fuel.rangeKm(tankCapacity(c),fillLevel(c),consumption(c));}
     static String carModel(Context c) {
