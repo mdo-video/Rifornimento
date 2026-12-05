@@ -15,3 +15,5 @@ Ignore ID Modello in header detection; verified cross-catalog alias for Lancia Y
 1.70.2: alias marca e varianti modello con sigle separate/unite, ordinamento candidati per potenza e cilindrata nominale; nessuna nuova assegnazione automatica per semplice somiglianza. Build 1.70.1: 3.141 righe annuali, non conteggio auto uniche.
 
 1.70.4: ACI riferita all'alimentazione costruttiva della motorizzazione, non al carburante attivo; per GPL/metano si usa la categoria corrispondente anche quando si viaggia a benzina. Vecchi valori riferiti alla categoria benzina-only di una bifuel non vengono riutilizzati automaticamente. Corrispondenze con potenza esplicitamente incompatibile escluse per benzina/diesel/GPL; CNG può avere potenze distinte. Copertura dell'archivio non ampliata da questo rilascio.
+
+1.70.4.1: importazione mista riconosce BENZ+MET, MET, G-TEC, intestazioni di sezione benzina/metano e GPL; i nomi generici ereditano solo sezioni univoche. Alias esatto Qubo, tariffa esclusivamente da riga importata ufficiale. Nessuna tariffa Qubo hardcoded: fonti secondarie non concordi. Nuova build riattiva importazione per cambio hash script.

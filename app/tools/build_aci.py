@@ -8,14 +8,26 @@ SOURCES=[
  (-1,'Autoveicoli-BZ-GPL-METANO-OUT-2026.xlsx')]
 def norm(v):
  return ''.join(c for c in unicodedata.normalize('NFD',str(v or '').lower()) if unicodedata.category(c)!='Mn')
+def gas_category(text):
+ text=norm(text)
+ methane=bool(re.search(r'\b(?:metano|methane|cng|natural[\s-]+power|tgi|g[\s-]?tron(?:ic)?|g[\s-]?tec|met)\b',text))
+ lpg=bool(re.search(r'\b(?:gpl|lpg|easy[\s-]?power|eco[\s-]?g)\b',text))
+ return 3 if methane and not lpg else 2 if lpg and not methane else -1
 def extract(content,fuel):
  wb=load_workbook(io.BytesIO(content),read_only=True,data_only=True)
  out=set()
  for ws in wb:
   columns=None
   sheet=norm(ws.title)
+  section=gas_category(sheet)
   for row in ws.iter_rows(values_only=True):
    cells=[norm(v) for v in row]
+   populated=[x.strip() for x in cells if x.strip()]
+   if fuel<0 and len(populated)==1:
+    heading=populated[0]
+    if re.fullmatch(r'(?:autoveicoli\s+)?(?:(?:benzina|benz|bz)\s*[-+/ ]\s*)?(?:gpl|metano)(?:\s+esclusivo|\s+fuori produzione|\s+in produzione)?',heading):
+     section=gas_category(heading)
+     continue
    if columns is None:
     cost=next((i for i,x in enumerate(cells) if 'costo' in x and ('chilometr' in x or 'km' in x)),None)
     model=next((i for i,x in enumerate(cells) if x.strip() in ('modello','descrizione modello','descrizione veicolo')),None)
@@ -34,11 +46,13 @@ def extract(content,fuel):
    f=fuel
    if f<0:
     lower=norm(name+' '+(str(row[fuel_col] or '') if fuel_col is not None and fuel_col<len(row) else ''))
-    if 'metano' in lower or 'natural power' in lower or re.search(r'\b(?:cng|bifuel met|tgi|g-tron|gtron)\b',lower):f=3
-    elif 'gpl' in lower or 'lpg' in lower:f=2
-    elif 'metano' in sheet and 'gpl' not in sheet:f=3
-    elif 'gpl' in sheet and 'metano' not in sheet:f=2
-    else:continue
+    f=gas_category(lower)
+    if f<0:
+     # A known section also covers generic BI-FUEL labels without a gas suffix.
+     # Mixed/contradictory explicit labels are never guessed.
+     if re.search(r'\b(?:gpl|lpg)\b',lower) and re.search(r'\b(?:metano|met|cng)\b',lower):continue
+     f=section
+    if f<0:continue
    out.add((f,name,rate))
  wb.close();return out
 def load_rows(path):

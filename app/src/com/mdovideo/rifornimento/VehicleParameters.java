@@ -5,13 +5,17 @@ import java.util.*;
 final class VehicleParameters{
     static double officialConsumption(String model,String details,int fuel){
         TankCatalog.Spec s=TankCatalog.Spec.parse(details);String n=TankCatalog.canonical(model);
+        if(TankCatalog.quboNaturalPower(model,details)){
+            // Generation spanning different homologations: conservative upper values from MY2019.
+            boolean newer=s.end>=2019;return fuel==0?(newer?7.5:6.8):fuel==3?(newer?5.0:4.3):0;
+        }
         if(s==null||s.start!=2021||s.end!=2021||!n.startsWith("lancia ypsilon "))return 0;
         // Upper end of the declared combined WLTP range, not measured road consumption.
         if(s.cc==1242&&Math.abs(s.hp-69)<=1&&Prefs.declaredFuel(model,0)==2)return fuel==0?6.2:fuel==2?7.7:0;
         if(s.cc==875&&(Math.abs(s.hp-70)<=1||Math.abs(s.hp-85)<=1)&&Prefs.declaredFuel(model,0)==3)return fuel==0?6.6:fuel==3?4.2:0;
         return 0;
     }
-    private static final String WLTP="Lancia · WLTP dicembre 2021 (limite superiore)";
+    private static String consumptionSource(String model,String details){return TankCatalog.quboNaturalPower(model,details)?"Fiat · consumo combinato dichiarato (stima prudenziale)":"Lancia · WLTP dicembre 2021 (limite superiore)";}
     static void fillMissing(Context c){
         if(Prefs.carModel(c).isEmpty())return;
         synchronized(Garage.class){
@@ -21,7 +25,7 @@ final class VehicleParameters{
                     double value=TankCatalog.lookup(c,model,details,fuel);if(value>0)Prefs.suggestTank(c,fuel,value);
                 }
                 double cons=officialConsumption(model,details,fuel);
-                if(cons>0)Prefs.suggestConsumption(c,fuel,cons,WLTP);
+                if(cons>0)Prefs.suggestConsumption(c,fuel,cons,consumptionSource(model,details));
             }
         }
     }
@@ -39,7 +43,7 @@ final class VehicleParameters{
         final String id=Garage.active(a),model=Prefs.carModel(a),details=Prefs.carDetails(a);final int fuel=Prefs.fuel(a);
         if(consumptionConflict(a)){
             final double suggested=officialConsumption(model,details,fuel),old=Prefs.consumption(a);
-            Ui.choiceSheet(a,"Verifica consumo "+Fuel.NAMES[fuel],"Il valore salvato potrebbe riferirsi all’altra alimentazione. Il dato WLTP è indicativo, non un consumo misurato.",new String[]{"Usa "+Fuel.n1(suggested)+" "+unit(fuel)+"/100 km","Mantieni "+Fuel.n1(old)+" "+unit(fuel)+"/100 km","Inserisci consumo reale"},new String[]{WLTP,"Solo se corretto per questa alimentazione","Valore misurato da te"},null,-1,(d,n)->{if(!same(a,id,model,details,fuel))return;if(n==0){Prefs.setOfficialConsumption(a,suggested,WLTP);FuelWidgets.redraw(a);done.run();}else if(n==1){Prefs.setConsumption(a,old);FuelWidgets.redraw(a);done.run();}else if(n==2)editConsumption(a,done);});return;
+            Ui.choiceSheet(a,"Verifica consumo "+Fuel.NAMES[fuel],"Il valore salvato potrebbe riferirsi all’altra alimentazione. Il dato del costruttore è indicativo, non un consumo misurato.",new String[]{"Usa "+Fuel.n1(suggested)+" "+unit(fuel)+"/100 km","Mantieni "+Fuel.n1(old)+" "+unit(fuel)+"/100 km","Inserisci consumo reale"},new String[]{consumptionSource(model,details),"Solo se corretto per questa alimentazione","Valore misurato da te"},null,-1,(d,n)->{if(!same(a,id,model,details,fuel))return;if(n==0){Prefs.setOfficialConsumption(a,suggested,consumptionSource(model,details));FuelWidgets.redraw(a);done.run();}else if(n==1){Prefs.setConsumption(a,old);FuelWidgets.redraw(a);done.run();}else if(n==2)editConsumption(a,done);});return;
         }
         editConsumption(a,done);
     }
@@ -114,7 +118,7 @@ final class VehicleParameters{
             final String id=Garage.active(a),model=Prefs.carModel(a),details=Prefs.carDetails(a);final int fuel=Prefs.fuel(a);
             CatalogSync.refresh(a,()->{if(same(a,id,model,details,fuel)){refreshed.run();review(a,done,refreshed);}else done.run();});return;
         }
-        Ui.choiceSheet(a,Prefs.carModel(a),"Completa i dati del veicolo. Le corrispondenze non certe richiedono conferma.",new String[]{"Capacità serbatoio "+Fuel.NAMES[Prefs.fuel(a)],"Consumo "+Fuel.NAMES[Prefs.fuel(a)],"Tariffa ACI","Aggiorna dati online","Continua"},new String[]{capacity>0?Fuel.n1(capacity)+(Prefs.fuel(a)==3?" kg":" L")+(tankConflict(a)?" · verifica dato in conflitto":" · salva o verifica"):"Dato mancante · cerca variante",Prefs.consumption(a)>0?Fuel.n1(Prefs.consumption(a))+" "+unit(Prefs.fuel(a))+"/100 km"+(consumptionConflict(a)?" · da verificare":""):"Dato da configurare",rate>0?TripOptions.format(rate)+" €/km · "+TripOptions.source(a):"Dato mancante · cerca corrispondenza","Scarica gli archivi aggiornati, se disponibili","Usa i dati disponibili"},null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
+        Ui.choiceSheet(a,Prefs.carModel(a),"Completa i dati del veicolo. Le corrispondenze non certe richiedono conferma. Scaricare un catalogo non garantisce di trovare la variante.",new String[]{"Capacità serbatoio "+Fuel.NAMES[Prefs.fuel(a)],"Consumo "+Fuel.NAMES[Prefs.fuel(a)],"Tariffa ACI","Aggiorna dati online","Continua"},new String[]{capacity>0?Fuel.n1(capacity)+(Prefs.fuel(a)==3?" kg":" L")+(tankConflict(a)?" · verifica dato in conflitto":" · salva o verifica"):"Dato mancante · cerca variante",Prefs.consumption(a)>0?Fuel.n1(Prefs.consumption(a))+" "+unit(Prefs.fuel(a))+"/100 km"+(consumptionConflict(a)?" · da verificare":""):"Dato da configurare",rate>0?TripOptions.format(rate)+" €/km · "+TripOptions.source(a):"Dato mancante · cerca corrispondenza","Scarica gli archivi aggiornati, se disponibili","Usa i dati disponibili"},null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
             Runnable back=new Runnable(){public void run(){refreshed.run();review(a,done,refreshed);}};
             if(n==0)tank(a,back);else if(n==1)consumption(a,back);else if(n==2)TripOptions.aci(a,back);else if(n==3)CatalogSync.refresh(a,back);else done.run();
         }});

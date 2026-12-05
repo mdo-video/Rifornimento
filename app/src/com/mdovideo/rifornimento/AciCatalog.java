@@ -61,7 +61,8 @@ final class AciCatalog {
     }
     static boolean verifiedAlias(String query,String info,String name,int fuel){
         // Explicit cross-catalog mapping; never infer exactness from model family alone.
-        return fuel==2 && query.equals("lancia ypsilon 1.2l 5mt lpg fwd 69 hp") && name.equals("lancia ypsilon 1.2 69cv 5p benz gpl");
+        return fuel==2 && query.equals("lancia ypsilon 1.2l 5mt lpg fwd 69 hp") && name.equals("lancia ypsilon 1.2 69cv 5p benz gpl") ||
+               fuel==3 && query.equals("fiat qubo 1.4l natural power 5mt fwd 70 hp") && name.equals("fiat qubo 1.4 70cv benz met");
     }
     static Entry exact(List<Entry> matches){if(matches.isEmpty()||!matches.get(0).exact)return null;Entry first=matches.get(0);for(Entry e:matches)if(e!=first&&e.exact&&Math.abs(e.rate-first.rate)>.00001)return null;return first;}
 }

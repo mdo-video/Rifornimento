@@ -62,6 +62,8 @@ public final class StabilityTest{
   check(VehicleCare.setDue(c,careId,"bollo","2027-02-28")&&!VehicleCare.setDue(c,careId,"bollo","2027-02-29"),"valid due date");
   check(!VehicleCare.setDue(c,careId,"unknown","2027-02-28")&&!VehicleCare.validLog("1:100;2:90"),"reject malformed care data");
   check(Garage.select(c,Garage.ids(c).get(1))&&VehicleCare.odometer(c,Garage.active(c))==-1&&VehicleCare.due(c,Garage.active(c),"bollo").isEmpty(),"care per vehicle");
+  List<AciCatalog.Entry> qubo=AciCatalog.match(new ByteArrayInputStream("3\tFIAT QUBO 1.4 70CV BENZ+MET\t0.4032\n0\tFIAT QUBO 1.4 77CV\t0.38\n".getBytes("UTF-8")),"Fiat Qubo 1.4L Natural Power 5MT FWD (70 HP)","1360 / 2008–2019 · 77 CV",3);
+  check(qubo.size()==1&&AciCatalog.exact(qubo)!=null,"verified Qubo ACI alias in methane category");
   System.out.println("Stability tests OK (JVM fakes; no Android instrumentation)");
  }
 }

@@ -35,6 +35,10 @@ final class TankCatalog {
     static boolean bifuelName(String name){
         String n=canonical(name);return n.matches(".*\\b(?:gpl|lpg|cng|metano|natural power|easypower|ecochic|eco g|bifuel|bi fuel)\\b.*");
     }
+    static boolean quboNaturalPower(String name,String details){
+        Spec s=Spec.parse(details);
+        return s!=null&&canonical(name).equals("fiat qubo 1.4l natural power 5mt fwd 70 hp")&&(s.cc==1368||s.cc==1360)&&(s.hp==70||s.hp==77)&&s.start>=2008&&s.end<=2019;
+    }
     static Candidate manufacturerCandidate(String name,String details,int fuel){
         return manufacturerCandidate(name,details,fuel,false);
     }
@@ -45,7 +49,10 @@ final class TankCatalog {
         if(s==null)return null;
         int from=0,to=0,cc=0,hp=0;double cap=0;String label="",source="";
         // Explicit factory equipment for automatic use; generic 1.2 Ypsilon can only be suggested.
-        if(n.startsWith("lancia ypsilon ")&&s.cc==1242&&n.matches(".*\\b1\\.2l?\\b.*")&&(n.matches(".*\\b(?:lpg|gpl|ecochic)\\b.*")||suggestion&&fuel==0&&!bifuelName(n))){
+        if(quboNaturalPower(name,details)){
+            from=2008;to=2019;cc=1368;hp=s.hp;cap=fuel==0?45:fuel==3?13:0;
+            label="Fiat Qubo 1.4 Natural Power 77/70 CV";source="Fiat · scheda tecnica 2009 / libretto 2017 (metano circa 13 kg)";
+        }else if(n.startsWith("lancia ypsilon ")&&s.cc==1242&&n.matches(".*\\b1\\.2l?\\b.*")&&(n.matches(".*\\b(?:lpg|gpl|ecochic)\\b.*")||suggestion&&fuel==0&&!bifuelName(n))){
             from=2012;to=2023;cc=1242;hp=69;cap=fuel==0?40:fuel==2?30.5:0;
             label="Lancia Ypsilon 1.2 69 CV Ecochic GPL";source="Lancia · scheda tecnica 2012 / libretto 2023";
         }else if(n.startsWith("fiat panda ")&&s.cc==1242&&n.matches(".*\\b1\\.2l?\\b.*")&&n.matches(".*\\b(?:lpg|gpl|easypower)\\b.*")){

@@ -33,6 +33,9 @@ public class TankTest{
         if(sandero==null||sandero.capacity!=49.6||TankCatalog.manufacturerCandidate("Dacia Sandero 1.2 Eco-G 120","1199 / 2025 · 120 CV",2)!=null)throw new AssertionError("Dacia verified model year only");
         if(TankCatalog.officialCapacity("Lancia Ypsilon 1.2L 5MT LPG FWD (69 HP)","1242 / 2021– · 69 CV",0)!=40||TankCatalog.officialCapacity("Lancia Ypsilon 1.2L 5MT LPG FWD (69 HP)","1242 / 2021– · 69 CV",2)!=30.5)throw new AssertionError("documented open generation");
         if(TankCatalog.officialCapacity("Fiat Panda 1.2 EasyPower","1242 / 2012– · 69 CV",2)!=0)throw new AssertionError("unknown generation remains conservative");
+        String qubo="Fiat Qubo 1.4L Natural Power 5MT FWD (70 HP)",qd="1360 / 2008–2019 · 77 CV";
+        if(TankCatalog.officialCapacity(qubo,qd,0)!=45||TankCatalog.officialCapacity(qubo,qd,3)!=13)throw new AssertionError("documented variant with catalog cylinder discrepancy");
+        if(TankCatalog.officialCapacity("Fiat Qubo 1.4L 5MT FWD (77 HP)",qd,3)!=0)throw new AssertionError("no methane for petrol-only variant");
         System.out.println("Tank catalog tests OK");
     }
 }
