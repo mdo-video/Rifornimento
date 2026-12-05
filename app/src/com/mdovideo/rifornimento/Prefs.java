@@ -27,12 +27,22 @@ final class Prefs {
         return Math.max(0,Math.min(3,vp(c).getInt("fuel", 0)));
     }
 
+    static int declaredFuel(String name,int fallback){
+        String n=AciCatalog.norm(name);
+        boolean gas=n.matches(".*\\b(?:gpl|lpg|easypower|eco g|ecog)\\b.*");
+        boolean methane=n.matches(".*\\b(?:metano|cng|natural power|tgi|g tron|gtron)\\b.*");
+        if(gas&&!methane)return 2;if(methane&&!gas)return 3;return Math.max(0,Math.min(3,fallback));
+    }
+    static int factoryFuel(Context c){return declaredFuel(carModel(c),vp(c).getInt("factory_fuel_v1",fuel(c)));}
+    static int[] supportedFuels(Context c){int f=factoryFuel(c);return f>=2?new int[]{0,f}:new int[]{f};}
+    static boolean supportsFuel(Context c,int fuel){for(int f:supportedFuels(c))if(f==fuel)return true;return false;}
+    static String factoryFuelLabel(Context c){int f=factoryFuel(c);return f>=2?"Benzina + "+Fuel.NAMES[f]:Fuel.NAMES[f];}
     static String parameterKey(String name,String details,int fuel){return "tank:"+name+":"+details+":"+fuel;}
     static String fuelKey(Context c,int fuel){return parameterKey(carModel(c),carDetails(c),fuel);}
     static boolean scopedConsumption(Context c){return vp(c).getBoolean("cons_profiles_v1",false);}
     static double consumptionFor(Context c,int fuel){
         SharedPreferences p=vp(c);String key="cons:"+fuelKey(c,fuel);
-        double n=p.contains(key)?p.getFloat(key,0):!scopedConsumption(c)&&fuel==fuel(c)?p.getFloat("cons",5.5f):0;
+        double n=p.contains(key)?p.getFloat(key,0):!scopedConsumption(c)&&fuel==fuel(c)?p.getFloat("cons",carModel(c).isEmpty()?5.5f:0):0;
         return Double.isFinite(n)&&n>0&&n<=50?n:0;
     }
     static void setFuel(Context c,int v){
@@ -45,7 +55,7 @@ final class Prefs {
                 if(prior>0)e.putFloat("cons:"+old,(float)prior).putString("cons_source:"+old,"Valore precedente · da verificare");
             }
             double n=consumptionFor(c,v);
-            e.putBoolean("cons_profiles_v1",true).putInt("fuel",v);
+            e.putBoolean("cons_profiles_v1",true).putInt("factory_fuel_v1",factoryFuel(c)).putInt("fuel",v);
             if(n>0)e.putFloat("cons",(float)n).putString("carSource",p.getString("cons_source:"+next,"Manuale"));
             else e.remove("cons").putString("carSource","Consumo da configurare");
             e.commit();
@@ -83,18 +93,21 @@ final class Prefs {
         if(name==null||name.trim().isEmpty()||details==null||source==null||fuel<0||fuel>3||!(consumption>0&&consumption<=50))return false;
         if(add&&!carModel(c).isEmpty())return Garage.create(c,name,details,fuel,consumption,source);
         String key=parameterKey(name.trim(),details,fuel);
-        return vp(c).edit().putString("car",name.trim()).putString("carDetails",details).putInt("fuel",fuel).putFloat("cons",(float)consumption).putString("carSource",source).putBoolean("cons_profiles_v1",true).putFloat("cons:"+key,(float)consumption).putString("cons_source:"+key,source).commit();
+        return vp(c).edit().putString("car",name.trim()).putString("carDetails",details).putInt("fuel",fuel).putInt("factory_fuel_v1",declaredFuel(name,fuel)).putFloat("cons",(float)consumption).putString("carSource",source).putBoolean("cons_profiles_v1",true).putFloat("cons:"+key,(float)consumption).putString("cons_source:"+key,source).commit();
     }
     static int tripReserve(Context c){return TripLogic.reservePercent(sp(c).getInt("trip_reserve",15));}
     static void setTripReserve(Context c,int n){sp(c).edit().putInt("trip_reserve",TripLogic.reservePercent(n)).apply();}
-    static double aciRate(Context c){return vp(c).getFloat("aci_rate:"+tankKey(c),0);}
-    static double aciReference(Context c){return vp(c).getFloat("aci_ref:"+tankKey(c),0);}
-    static String aciReferenceName(Context c){return vp(c).getString("aci_ref_name:"+tankKey(c),"");}
-    static void setAciReference(Context c,double rate,String name){vp(c).edit().putFloat("aci_ref:"+tankKey(c),(float)rate).putString("aci_ref_name:"+tankKey(c),name).apply();}
-    static int aciYear(Context c){return vp(c).getInt("aci_year:"+tankKey(c),0);}
-    static void setAciRate(Context c,double rate){vp(c).edit().putFloat("aci_rate:"+tankKey(c),(float)rate).putInt("aci_year:"+tankKey(c),java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)).apply();}
+    private static String aciKey(Context c){return fuelKey(c,factoryFuel(c));}
+    static double aciRate(Context c){return vp(c).getFloat("aci_rate:"+aciKey(c),0);}
+    static double aciReference(Context c){return vp(c).getFloat("aci_ref:"+aciKey(c),0);}
+    static String aciReferenceName(Context c){return vp(c).getString("aci_ref_name:"+aciKey(c),"");}
+    static void setAciReference(Context c,double rate,String name){vp(c).edit().putFloat("aci_ref:"+aciKey(c),(float)rate).putString("aci_ref_name:"+aciKey(c),name).apply();}
+    static int aciYear(Context c){return vp(c).getInt("aci_year:"+aciKey(c),0);}
+    static void setAciRate(Context c,double rate){vp(c).edit().putFloat("aci_rate:"+aciKey(c),(float)rate).putInt("aci_year:"+aciKey(c),java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)).apply();}
     private static String tankKey(Context c){return fuelKey(c,fuel(c));}
-    static double tankCapacity(Context c){double n=vp(c).getFloat(tankKey(c),0);return Double.isFinite(n)&&n>0&&n<=250?n:0;}
+    static double tankCapacity(Context c){return tankCapacityFor(c,fuel(c));}
+    static double tankCapacityFor(Context c,int fuel){double n=vp(c).getFloat(fuelKey(c,fuel),0);return Double.isFinite(n)&&n>0&&n<=250?n:0;}
+    static void suggestTank(Context c,int fuel,double n){if(tankCapacityFor(c,fuel)<=0&&Double.isFinite(n)&&n>0&&n<=250){if(fuel==fuel(c))setTankCapacity(c,n);else vp(c).edit().putFloat(fuelKey(c,fuel),(float)n).apply();}}
     static void setTankCapacity(Context c,double n){
         if(Double.isFinite(n)&&n>=0&&n<=250){
             SharedPreferences.Editor e=vp(c).edit().putFloat(tankKey(c),(float)n);
@@ -107,7 +120,8 @@ final class Prefs {
         if(Double.isFinite(n)&&n>0&&n<=250){setTankCapacity(c,n);vp(c).edit().putBoolean("tank_reviewed:"+tankKey(c),true).apply();}
     }
     static String fillKey(Context c){return "fill:"+tankKey(c);}
-    static int fillLevel(Context c){int n=vp(c).getInt(fillKey(c),-1);return n>=0&&n<=100?n:-1;}
+    static int fillLevel(Context c){return fillLevelFor(c,fuel(c));}
+    static int fillLevelFor(Context c,int fuel){int n=vp(c).getInt("fill:"+fuelKey(c,fuel),-1);return n>=0&&n<=100?n:-1;}
     static void setFillLevel(Context c,int level){if(level< -1||level>100)return;vp(c).edit().putInt(fillKey(c),level).remove("range:"+tankKey(c)).apply();FuelWidgets.redraw(c);}
     static int manualRange(Context c){return vp(c).getInt("range:"+tankKey(c),-1);}
     static void setManualRange(Context c,int km){if(km<0)vp(c).edit().remove("range:"+tankKey(c)).apply();else vp(c).edit().putInt("range:"+tankKey(c),km).apply();FuelWidgets.redraw(c);}
@@ -134,12 +148,19 @@ final class Prefs {
         vp(c).edit().putBoolean("auto", v).apply();
     }
 
+    static boolean consumptionChecked(Context c){return vp(c).getBoolean("cons_checked:"+tankKey(c),false);}
+    static void suggestConsumption(Context c,int fuel,double n,String source){
+        if(!Double.isFinite(n)||n<=0||n>50||consumptionFor(c,fuel)>0)return;
+        String key=fuelKey(c,fuel);SharedPreferences.Editor e=vp(c).edit().putFloat("cons:"+key,(float)n).putString("cons_source:"+key,source).putBoolean("cons_checked:"+key,true);
+        if(fuel==fuel(c))e.putFloat("cons",(float)n).putString("carSource",source).putBoolean("cons_profiles_v1",true);e.apply();
+    }
+    static void setOfficialConsumption(Context c,double n,String source){setConsumption(c,n);setCarSource(c,source);}
     static double consumption(Context c) {
         return consumptionFor(c,fuel(c));
     }
 
     static void setConsumption(Context c, double v) {
-        if(Double.isFinite(v)&&v>0&&v<=50)vp(c).edit().putFloat("cons",(float)v).putBoolean("cons_profiles_v1",true).putFloat("cons:"+tankKey(c),(float)v).putString("cons_source:"+tankKey(c),"Manuale").putString("carSource","Manuale").apply();
+        if(Double.isFinite(v)&&v>0&&v<=50)vp(c).edit().putFloat("cons",(float)v).putBoolean("cons_profiles_v1",true).putFloat("cons:"+tankKey(c),(float)v).putString("cons_source:"+tankKey(c),"Manuale").putBoolean("cons_checked:"+tankKey(c),true).putString("carSource","Manuale").apply();
     }
 
     static boolean dynamicSaving(Context c){

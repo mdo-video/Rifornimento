@@ -230,12 +230,12 @@ public class SettingsActivity extends Activity {
         form.setPadding(Ui.dp(this,24),Ui.dp(this,8),Ui.dp(this,24),Ui.dp(this,12));
         final android.widget.TextView specs=Ui.text(this,car.year+" · "+car.fuel+" · "+car.power+" CV · "+car.cc+" cm³",14,Ui.MUTED);
         form.addView(specs,Ui.wide(this,0));
-        final int f=car.fuelIndex();
+        final int f=car.fuelIndex()<0?-1:Prefs.declaredFuel(car.name,car.fuelIndex());
         if(f<0||f>=Fuel.NAMES.length){new AlertDialog.Builder(this).setTitle("Carburante non supportato").setMessage("Seleziona un veicolo compatibile oppure inseriscilo manualmente.").setPositiveButton("Manuale",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){vehicleManual();}}).setNegativeButton("Chiudi",null).show();return;}
         final android.widget.EditText cons=new android.widget.EditText(this);
         cons.setInputType(8194); cons.setHint("Es. 6,0");
         final boolean hasCatalog=car.consumption>0;
-        final double initial=hasCatalog?car.consumption:addingVehicle?0:Prefs.consumption(this);
+        final double initial=hasCatalog?car.consumption:!addingVehicle&&Prefs.carModel(this).equals(car.name)&&Prefs.carDetails(this).equals(car.cc+" / "+car.year+" · "+car.power+" CV")&&Prefs.fuel(this)==f?Prefs.consumption(this):0;
         if(initial>0 && (hasCatalog || f==Prefs.fuel(this))) cons.setText(Fuel.n1(initial));
         final android.widget.TextView note=Ui.text(this,hasCatalog?"Consumo misto da catalogo. Puoi correggerlo.":"Consumo non presente nel catalogo. Verifica il valore prima di salvare.",14,Ui.MUTED);
         form.addView(note,Ui.wide(this,16));

@@ -10,7 +10,7 @@ final class AciCatalog {
     private static String compact(String s){return norm(s).replace(" ","");}
     private static String brand(String s){return s.equals("mercedes")?"mercedesbenz":s.equals("vw")?"volkswagen":s;}
     static List<Entry> match(Context c){
-        try{return match(CatalogFiles.open(c,CatalogFiles.ACI),Prefs.carModel(c),Prefs.carDetails(c),Prefs.fuel(c));}catch(Exception e){return new ArrayList<Entry>();}
+        try{return match(CatalogFiles.open(c,CatalogFiles.ACI),Prefs.carModel(c),Prefs.carDetails(c),Prefs.factoryFuel(c));}catch(Exception e){return new ArrayList<Entry>();}
     }
     static List<Entry> match(InputStream input,String model,String details,int fuel)throws IOException{
         List<Entry> found=new ArrayList<Entry>();Set<String> seen=new HashSet<String>();
@@ -25,6 +25,7 @@ final class AciCatalog {
                 String name=norm(row[1]);Set<String> words=new HashSet<String>(Arrays.asList(name.split(" ")));
                 String normalizedName=makeForm(name);String[] parts=normalizedName.split(" ");
                 if(parts.length<2||!parts[0].equals(q[0])||!familyMatches(q,parts))continue;
+                if(fuel<3){int wanted=power(info),actual=power(name);if(wanted>0&&actual>0&&Math.abs(wanted-actual)>3)continue;}
                 int score=0;for(String word:words)if(tokens.contains(word))score+=word.matches("[0-9]+(\\.[0-9]+)?")?4:2;
                 for(String word:words)if(word.matches("[0-9]+(cv|hp)")){String hp=word.replaceAll("(cv|hp)$","");if(tokens.contains(hp+"cv")||tokens.contains(hp+"hp")||info.contains(hp+" cv")||info.contains(hp+" hp"))score+=5;}
                 for(String word:words)if(word.matches("[0-9]+\\.[0-9]+")&&info.contains(word+"l"))score+=5;

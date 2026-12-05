@@ -20,7 +20,7 @@ final class Garage {
         List<String> ids=ids(c);if(ids.size()>=slots(c))return false;
         String id=UUID.randomUUID().toString();
         String key=Prefs.parameterKey(name.trim(),details,fuel);
-        if(!profile(c,id).edit().putString("car",name.trim()).putString("carDetails",details).putInt("fuel",fuel).putFloat("cons",(float)consumption).putString("carSource",source).putBoolean("cons_profiles_v1",true).putFloat("cons:"+key,(float)consumption).putString("cons_source:"+key,source).commit())return false;
+        if(!profile(c,id).edit().putString("car",name.trim()).putString("carDetails",details).putInt("fuel",fuel).putInt("factory_fuel_v1",Prefs.declaredFuel(name,fuel)).putFloat("cons",(float)consumption).putString("carSource",source).putBoolean("cons_profiles_v1",true).putFloat("cons:"+key,(float)consumption).putString("cons_source:"+key,source).commit())return false;
         ids.add(id);boolean ok=meta(c).edit().putString("ids",join(ids)).putString("active",id).commit();if(!ok)profile(c,id).edit().clear().commit();return ok;
     }
     // Hide the removed vehicle; never wipe the legacy file (also contains app-wide settings).

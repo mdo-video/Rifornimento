@@ -13,3 +13,5 @@ Ignore ID Modello in header detection; verified cross-catalog alias for Lancia Y
 1.70.1: archivio beta scaricabile separatamente da GitHub; la pubblicazione verifica conteggi per alimentazione, non l'identità di ogni variante. Fonte ufficiale annuale invariata, possibilità di ripetere l'import via workflow_dispatch. Dati convenzionali 2026, non tariffe settimanali; copertura e diritti di riuso da verificare prima della commercializzazione.
 
 1.70.2: alias marca e varianti modello con sigle separate/unite, ordinamento candidati per potenza e cilindrata nominale; nessuna nuova assegnazione automatica per semplice somiglianza. Build 1.70.1: 3.141 righe annuali, non conteggio auto uniche.
+
+1.70.4: ACI riferita all'alimentazione costruttiva della motorizzazione, non al carburante attivo; per GPL/metano si usa la categoria corrispondente anche quando si viaggia a benzina. Vecchi valori riferiti alla categoria benzina-only di una bifuel non vengono riutilizzati automaticamente. Corrispondenze con potenza esplicitamente incompatibile escluse per benzina/diesel/GPL; CNG può avere potenze distinte. Copertura dell'archivio non ampliata da questo rilascio.

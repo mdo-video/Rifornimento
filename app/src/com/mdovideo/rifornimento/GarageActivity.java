@@ -34,13 +34,21 @@ public class GarageActivity extends Activity {
         c.addView(Ui.text(this,Garage.ids(this).size()+" auto · "+Garage.slots(this)+" posti",13,Ui.MUTED));
         LinearLayout active=Ui.card(this);active.addView(Ui.text(this,"Auto attiva",12,Ui.ACCENT));
         active.addView(Ui.text(this,Prefs.carModel(this),22,Ui.TEXT),Ui.wide(this,4));
-        active.addView(Ui.text(this,Prefs.carDetails(this)+" · "+Fuel.NAMES[Prefs.fuel(this)],13,Ui.MUTED));
-        int level=Prefs.fillLevel(this),range=Prefs.rangeKm(this);double capacity=Prefs.tankCapacity(this);
-        active.addView(Ui.text(this,range>=0?range+" km di autonomia stimata":"Autonomia da configurare",23,Ui.TEXT),Ui.wide(this,8));
-        active.addView(Ui.text(this,(level>=0?"Carburante "+level+"%":"Livello non registrato")+(capacity>0?" · "+Fuel.n1(capacity)+(Prefs.fuel(this)==3?" kg":" L"):" · serbatoio da verificare"),13,Ui.MUTED));
-        active.addView(Ui.text(this,"Consumo "+Fuel.NAMES[Prefs.fuel(this)]+": "+(Prefs.consumption(this)>0?Fuel.n1(Prefs.consumption(this))+(Prefs.fuel(this)==3?" kg/100 km":" L/100 km"):"da configurare"),13,Ui.MUTED),Ui.wide(this,4));
-        if(VehicleParameters.tankConflict(this))active.addView(Ui.text(this,"Capacità da verificare",13,Ui.DANGER),Ui.wide(this,4));
-        button(active,"Dati automobile",Ui.TEXT_ONLY,()->VehicleParameters.review(this,()->build()));c.addView(active,Ui.wide(this,8));
+        active.addView(Ui.text(this,Prefs.carDetails(this)+" · "+Prefs.factoryFuelLabel(this),13,Ui.MUTED));
+        for(final int fuel:Prefs.supportedFuels(this)){
+            double cap=Prefs.tankCapacityFor(this,fuel),cons=Prefs.consumptionFor(this,fuel);int level=Prefs.fillLevelFor(this,fuel);
+            boolean selected=fuel==Prefs.fuel(this);int range=selected?Prefs.rangeKm(this):Fuel.rangeKm(cap,level,cons);
+            String unit=fuel==3?" kg":" L";
+            LinearLayout tank=Ui.column(this);tank.addView(Ui.text(this,Fuel.NAMES[fuel]+(selected?" · In uso":""),16,selected?Ui.ACCENT:Ui.TEXT));
+            tank.addView(Ui.text(this,range>=0?range+" km di autonomia stimata":"Autonomia da configurare",21,Ui.TEXT),Ui.wide(this,4));
+            tank.addView(Ui.text(this,(level>=0?"Livello "+level+"%":"Livello non registrato")+(cap>0?" · Serbatoio "+Fuel.n1(cap)+unit:" · Capacità da verificare")+(cons>0?" · "+Fuel.n1(cons)+unit+"/100 km":" · Consumo da configurare"),13,Ui.MUTED),Ui.wide(this,3));
+            if(selected&&(VehicleParameters.tankConflict(this)||VehicleParameters.consumptionConflict(this)))tank.addView(Ui.text(this,"Dati da verificare",13,Ui.DANGER));
+            if(!selected)button(tank,"Usa "+Fuel.NAMES[fuel],Ui.TEXT_ONLY,()->VehicleParameters.changeFuel(this,fuel,()->build()));
+            active.addView(tank,Ui.wide(this,12));
+        }
+        double aci=TripOptions.rate(this);
+        active.addView(Ui.text(this,aci>0?"ACI veicolo · "+TripOptions.format(aci)+" €/km · "+TripOptions.source(this):"ACI veicolo · da configurare",13,Ui.MUTED),Ui.wide(this,6));
+        button(active,"Dati automobile",Ui.TEXT_ONLY,()->VehicleParameters.review(this,()->build(),()->build()));c.addView(active,Ui.wide(this,8));
         LinearLayout odo=Ui.card(this);odo.addView(Ui.text(this,"Chilometraggio",15,Ui.TEXT));
         int km=VehicleCare.odometer(this,id);odo.addView(Ui.text(this,km>=0?String.format(Locale.ITALY,"%,d km",km):"Non registrato",25,Ui.ACCENT),Ui.wide(this,5));
         button(odo,"Aggiorna chilometraggio",Ui.FILLED,()->record(id));if(km>=0)button(odo,"Registro chilometraggio",Ui.TEXT_ONLY,()->readings(id));c.addView(odo,Ui.wide(this,8));

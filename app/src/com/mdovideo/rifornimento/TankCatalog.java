@@ -62,8 +62,17 @@ final class TankCatalog {
         if(!(cap>0)||s.start<from||s.end>to||s.hp>0&&Math.abs(s.hp-hp)>1||!suggestion&&s.hp<=0)return null;
         Candidate c=new Candidate();c.name=label;c.start=from;c.end=to;c.cc=cc;c.hp=hp;c.capacity=cap;c.fuel=fuel;c.source=source;return c;
     }
+    static double officialCapacity(String name,String details,int fuel){
+        Candidate m=manufacturerCandidate(name,details,fuel);if(m==null)return 0;
+        // The catalog's open-ended year is a variant generation, not a confirmed build year.
+        // Narrow exception: the explicitly identified 2021 Ypsilon variant, documented to MY23.
+        boolean open=details.matches(".*[-–]\\s*·.*");
+        Spec spec=Spec.parse(details);
+        if(open&&!(canonical(name).equals("lancia ypsilon 1.2l 5mt lpg fwd 69 hp")&&spec.start==2021))return 0;
+        return m.capacity;
+    }
     static double lookup(Context c,String name,String details,int fuel){
-        Candidate m=manufacturerCandidate(name,details,fuel);Spec ms=Spec.parse(details);if(m!=null&&ms.end<=m.end&&!details.matches(".*[-–]\\s*·.*"))return m.capacity;
+        double official=officialCapacity(name,details,fuel);if(official>0)return official;
         if(fuel<0||fuel>3||name==null)return 0;
         Spec s=Spec.parse(details);if(s==null||s.hp<=0||details.matches(".*[-–]\\s*·.*"))return 0;
         try{return lookup(CatalogFiles.open(c,CatalogFiles.TANKS),name,s.start,s.end,s.cc,s.hp,fuel);}catch(Exception e){return 0;}

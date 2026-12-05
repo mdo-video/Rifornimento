@@ -31,11 +31,11 @@ final class BackupFormat {
         if(key.equals(VehicleCare.LOG))return value instanceof String&&VehicleCare.validLog((String)value);
         if(VehicleCare.dueKey(key))return value instanceof String&&VehicleCare.validDate((String)value);
         if(key.equals("elog")||key.equals("history_v1"))return value instanceof String&&((String)value).length()<=MAX_STRING;
-        if(key.equals("fuel"))return integer(value,0,3);
+        if(key.equals("fuel")||key.equals("factory_fuel_v1"))return integer(value,0,3);
         if(key.equals("comparison_mode"))return integer(value,0,3);
         if(key.equals("euros"))return bounded(value,0,500);
         if(key.equals("cons")||key.startsWith("cons:tank:"))return bounded(value,.01,50);
-        if(key.equals("cons_profiles_v1")||key.startsWith("tank_reviewed:tank:"))return value instanceof Boolean;
+        if(key.equals("cons_profiles_v1")||key.startsWith("tank_reviewed:tank:")||key.startsWith("cons_checked:tank:"))return value instanceof Boolean;
         if(key.startsWith("cons_source:tank:"))return value instanceof String&&((String)value).length()<=4000;
         if(key.equals("auto"))return value instanceof Boolean;
         if(key.startsWith("tank:"))return bounded(value,0,250);

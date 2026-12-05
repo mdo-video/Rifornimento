@@ -831,7 +831,7 @@ public class MainActivity extends Activity {
         TextView fuelSelect=Ui.chip(this,Fuel.NAMES[fuel]+" ▾",true);
         fuelSelect.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),0);
         fuelSelect.setOnClickListener(new View.OnClickListener(){public void onClick(View w){
-            Ui.choiceSheet(MainActivity.this,"Carburante",null,Fuel.NAMES,null,null,fuel,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){changeFuel(n);}});
+            VehicleParameters.chooseFuel(MainActivity.this,()->{visibleOthers=20;visibleMissing=10;render();});
         }});
         filters.addView(fuelSelect,new LinearLayout.LayoutParams(0,-2,1));
         if(fuel<2){

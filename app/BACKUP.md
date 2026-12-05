@@ -4,3 +4,5 @@ Portable binary .rifornimento file: magic, schema version, payload length, SHA-2
 1.70: il backup include le letture del contachilometri (care_odometer_v1) e le tre date scadenza per profilo. Il formato envelope resta 1; i backup precedenti sono leggibili dalla 1.70. Un backup con le nuove chiavi richiede 1.70 o successiva per il ripristino. Test reali ancora necessari.
 
 1.70.3: inclusi cons_profiles_v1, cons:tank:…, cons_source:tank:… e tank_reviewed:tank:… per veicolo. Le preferenze precedenti restano leggibili; i backup con nuove chiavi richiedono 1.70.3 o successiva. Dati preesistenti non vengono cancellati. La capacità modificata invalida il valore manuale di autonomia per la sola alimentazione coinvolta.
+
+1.70.4: nuove chiavi factory_fuel_v1 e cons_checked:tank:…; tariffa ACI usa le chiavi già esistenti della categoria costruttiva. Backup con nuove chiavi richiede 1.70.4 o successiva; precedenti ancora leggibili.

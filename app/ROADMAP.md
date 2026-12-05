@@ -51,3 +51,8 @@ Spostato tipo di viaggio sotto Opzioni viaggio, A/R predefinito e modalità visi
 
 ### 1.70.3 — correzione parametri e prima estensione serbatoi
 Consumi separati per veicolo, variante e alimentazione, migrazione conservativa del dato precedente, nessun riuso automatico tra carburanti. Conferma valori discordanti con schede ufficiali prima del viaggio, azzeramento dell'autonomia manuale quando varia capacità. Capacità utili GPL e kg metano distinti; dati ufficiali mirati Lancia, Fiat e Dacia, schema online predisposto per ulteriori righe GPL/CNG. Backup esteso e test JVM. Copertura generale ancora parziale; ricerca online resta aggiornamento archivi, non interrogazione del web per ogni automobile. Pianificazione mista simultanea dei due carburanti e audit prestazioni ancora aperti. 1.70.4 ampliamento ACI, 1.70.5 completamento bifuel.
+
+### 1.70.4 — identità motorizzazione e bifuel
+Alimentazione costruttiva distinta da carburante selezionato. Riconoscimento da sigle esplicite e profilo salvato; ACI unica per variante, esclusi riferimenti benzina-only per bifuel GPL/CNG. Garage con entrambi i serbatoi, livelli e consumi; scelta del carburante in Opzioni viaggio. Dati WLTP mirati Lancia 2021 con conferma se in conflitto. Aggiornamento immediato del riepilogo Garage dopo modifica. Test automatici aggiunti. Il calcolo resta per un carburante per volta; uso misto, ampliamento dei cataloghi e prestazioni restano aperti.
+
+1.70.4: conferma serbatoio ufficiale in un passaggio per corrispondenze tecniche documentate; consumo suggerito accessibile anche dal Garage. La Ypsilon GPL generazione 2021 con intervallo aperto è riconosciuta esplicitamente tramite scheda e libretto MY23; nessuna estensione indiscriminata ad altre generazioni.

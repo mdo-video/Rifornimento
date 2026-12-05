@@ -29,7 +29,7 @@ public final class BackupTest{
   Garage.select(target,Garage.ids(target).get(0));
   check(Prefs.fillLevel(target)==70&&Prefs.manualRange(target)==618&&Math.abs(Prefs.aciRate(target)-.354)<.00001&&Prefs.history(target).get(0).euros==20,"restore first car");
   check(VehicleCare.odometer(target,Garage.active(target))==120000&&VehicleCare.due(target,Garage.active(target),"bollo").equals("2027-01-31")&&VehicleCare.due(target,Garage.active(target),"assicurazione").isEmpty(),"restore isolated care");
-  Prefs.setFuel(target,2);check(Prefs.consumption(target)==8&&Prefs.tankCapacity(target)==30.5&&Prefs.fillLevel(target)==55&&Prefs.tankReviewed(target),"restore separate fuel profile");Prefs.setFuel(target,0);
+  Prefs.setFuel(target,2);check(Prefs.factoryFuel(target)==0&&Prefs.consumption(target)==8&&Prefs.tankCapacity(target)==30.5&&Prefs.fillLevel(target)==55&&Prefs.tankReviewed(target),"restore separate fuel profile");Prefs.setFuel(target,0);
   check(target.getSharedPreferences("widget_trip_"+Garage.active(target),0).getString("trip_destination","").equals("Milano"),"restore legacy trip");
   check(BackupStore.hasPrevious(target),"automatic previous copy");
   BackupStore.restore(target,BackupStore.previousSnapshot(target));

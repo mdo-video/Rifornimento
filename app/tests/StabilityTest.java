@@ -24,6 +24,13 @@ public final class StabilityTest{
   Prefs.setFuel(c,2);check(Prefs.consumption(c)==8&&Prefs.tankCapacity(c)==30.5&&Prefs.fillLevel(c)==60,"LPG independent profile");
   Prefs.setManualRange(c,100);Prefs.confirmTankCapacity(c,31);check(Prefs.manualRange(c)==-1&&Prefs.tankReviewed(c),"changed capacity invalidates range");
   Prefs.setFuel(c,0);
+  Context bifuel=new Context();Prefs.saveVehicle(bifuel,"Lancia Ypsilon 1.2L 5MT LPG FWD (69 HP)","1242 / 2021 · 69 CV",0,6.2,"Manuale");
+  check(Prefs.factoryFuel(bifuel)==2&&Prefs.supportsFuel(bifuel,0)&&Prefs.supportsFuel(bifuel,2)&&!Prefs.supportsFuel(bifuel,1),"factory fuel independent of selected petrol");
+  Prefs.setAciReference(bifuel,.4133,"LANCIA YPSILON 1.2 69CV 5P BENZ+GPL");Prefs.setAciRate(bifuel,.42);Prefs.setFuel(bifuel,2);
+  check(Math.abs(Prefs.aciReference(bifuel)-.4133)<.00001&&Math.abs(Prefs.aciRate(bifuel)-.42)<.00001,"ACI shared by bifuel");
+  Prefs.suggestConsumption(bifuel,2,7.7,"WLTP");check(Math.abs(Prefs.consumption(bifuel)-7.7)<.00001,"specific suggested gas consumption");
+  Prefs.setFuel(bifuel,0);check(Math.abs(Prefs.consumption(bifuel)-6.2)<.00001,"petrol preserved");
+  check(Prefs.declaredFuel("Volkswagen Golf TGI",0)==3&&Prefs.declaredFuel("Dacia Sandero Eco-G",0)==2,"general fuel markers");
   check(Garage.create(c,"Third","",1,5,"test")&&!Garage.create(c,"Fourth","",0,5,"test"),"three default slots");
   check(Garage.expand(c,20)&&!Garage.expand(c,21),"slot limits");
   for(int i=3;i<20;i++)check(Garage.create(c,"Auto "+i,"",0,5,"test"),"add up to 20");
@@ -36,7 +43,7 @@ public final class StabilityTest{
   check(AciCatalog.match(new ByteArrayInputStream("0\tVOLKSWAGEN GOLF 1.6\t0.4\n".getBytes("UTF-8")),"VW Golf","1598 / 2014",0).size()==1,"brand alias");
   check(AciCatalog.exact(AciCatalog.match(new ByteArrayInputStream("0\tVOLKSWAGEN GOLF 1.6\t0.4\n".getBytes("UTF-8")),"VW Golf","1598 / 2014",0))==null,"alias needs confirmation");
   List<AciCatalog.Entry> ranked=AciCatalog.match(new ByteArrayInputStream("1\tVOLKSWAGEN GOLF 2.0 TDI 150CV\t0.4\n1\tVOLKSWAGEN GOLF 1.6 TDI 105CV\t0.35\n1\tVOLKSWAGEN GOLFPLUS 2.0 TDI 150CV\t0.5\n".getBytes("UTF-8")),"VW Golf 2.0L TDI 150 HP","1968 / 2020 · 150 CV",1);
-  check(ranked.size()==2&&ranked.get(0).name.contains("150CV")&&AciCatalog.exact(ranked)==null,"rank engine suggestions without false exact match");
+  check(ranked.size()==1&&ranked.get(0).name.contains("150CV")&&AciCatalog.exact(ranked)==null,"rank engine suggestions without false exact match");
   check(AciCatalog.exact(AciCatalog.match(new ByteArrayInputStream("2\tLANCIA YPSILON 1.2 69CV 5P BENZ+GPL\t0.4133\n".getBytes("UTF-8")),"Lancia Ypsilon 1.2L 5MT LPG FWD (69 HP)","1242 / 2019 · 69 CV",2))!=null,"verified Ypsilon LPG alias");
   check(ReleaseIntegrity.asset("https://github.com/mdo-video/Rifornimento/releases/download/v1.58/Rifornimento.apk","v1.58"),"official asset");
   check(!ReleaseIntegrity.asset("https://evil.example/Rifornimento.apk","v1.58"),"wrong asset");

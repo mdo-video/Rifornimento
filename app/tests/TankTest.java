@@ -31,6 +31,8 @@ public class TankTest{
         if(TankCatalog.candidates(new ByteArrayInputStream(gas.getBytes("UTF-8")),"Test Car CNG","999 / 2021 · 90 CV",3).size()!=1)throw new AssertionError("CNG candidate");
         TankCatalog.Candidate sandero=TankCatalog.manufacturerCandidate("Dacia Sandero 1.2 Eco-G 120","1199 / 2026 · 120 CV",2);
         if(sandero==null||sandero.capacity!=49.6||TankCatalog.manufacturerCandidate("Dacia Sandero 1.2 Eco-G 120","1199 / 2025 · 120 CV",2)!=null)throw new AssertionError("Dacia verified model year only");
+        if(TankCatalog.officialCapacity("Lancia Ypsilon 1.2L 5MT LPG FWD (69 HP)","1242 / 2021– · 69 CV",0)!=40||TankCatalog.officialCapacity("Lancia Ypsilon 1.2L 5MT LPG FWD (69 HP)","1242 / 2021– · 69 CV",2)!=30.5)throw new AssertionError("documented open generation");
+        if(TankCatalog.officialCapacity("Fiat Panda 1.2 EasyPower","1242 / 2012– · 69 CV",2)!=0)throw new AssertionError("unknown generation remains conservative");
         System.out.println("Tank catalog tests OK");
     }
 }
