@@ -118,3 +118,6 @@ Calcolo pieno-pieno ponderato per distanza su monocarburante, separazione interv
 
 ### 1.74.1 — distinguere catalogo e pianificazione
 Stima di viaggio separata dai dati grezzi, applicata anche a profili catalogo esistenti, rispetto valori manuali e misurati. Margini indicativi per benzina/diesel e due riferimenti mirati; archivio reale universale ancora aperto. Nessuna correzione automatica GPL/CNG.
+
+### 1.74.2 — onboarding veicolo rapido
+Un solo salvataggio dopo la scelta della variante, recupero dati non bloccante, espansione gratuita entro 20 posti. Profili incompleti consentiti senza dati inventati; copertura cataloghi ancora aperta.

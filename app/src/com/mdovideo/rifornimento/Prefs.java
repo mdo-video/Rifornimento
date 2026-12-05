@@ -101,10 +101,12 @@ final class Prefs {
 
     static boolean saveVehicle(Context c,String name,String details,int fuel,double consumption,String source){return saveVehicle(c,name,details,fuel,consumption,source,false);}
     static boolean saveVehicle(Context c,String name,String details,int fuel,double consumption,String source,boolean add) {
-        if(name==null||name.trim().isEmpty()||details==null||source==null||fuel<0||fuel>3||!(consumption>0&&consumption<=50))return false;
+        if(name==null||name.trim().isEmpty()||details==null||source==null||fuel<0||fuel>3||!Garage.validConsumption(consumption,source))return false;
         if(add&&!carModel(c).isEmpty())return Garage.create(c,name,details,fuel,consumption,source);
         String key=parameterKey(name.trim(),details,fuel);
-        return vp(c).edit().putString("car",name.trim()).putString("carDetails",details).putInt("fuel",fuel).putInt("factory_fuel_v1",declaredFuel(name,fuel)).putFloat("cons",(float)consumption).putString("carSource",source).putBoolean("cons_profiles_v1",true).putFloat("cons:"+key,(float)consumption).putString("cons_source:"+key,source).commit();
+        SharedPreferences.Editor edit=vp(c).edit().putString("car",name.trim()).putString("carDetails",details).putInt("fuel",fuel).putInt("factory_fuel_v1",declaredFuel(name,fuel)).putString("carSource",source).putBoolean("cons_profiles_v1",true).putString("cons_source:"+key,source);
+        if(consumption>0)edit.putFloat("cons",(float)consumption).putFloat("cons:"+key,(float)consumption);else edit.remove("cons").remove("cons:"+key);
+        return edit.commit();
     }
     static int tripReserve(Context c){return TripLogic.reservePercent(sp(c).getInt("trip_reserve",15));}
     static void setTripReserve(Context c,int n){sp(c).edit().putInt("trip_reserve",TripLogic.reservePercent(n)).apply();}

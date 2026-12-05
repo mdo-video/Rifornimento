@@ -44,6 +44,15 @@ final class CatalogSync {
             throw new IOException("Troppi reindirizzamenti");
         }finally{if(conn!=null)conn.disconnect();tmp.delete();}
     }
+    // Called only on a worker; no progress dialog, no blocking user actions.
+    static void refreshQuiet(Context c){
+        synchronized(CatalogSync.class){if(running||recent(c))return;running=true;}
+        try{
+            c.getSharedPreferences("catalog_sync",0).edit().putLong("attempt",System.currentTimeMillis()).apply();
+            download(c);
+        }catch(Exception e){android.util.Log.w("Rifornimento","Cataloghi automatici",e);}
+        finally{synchronized(CatalogSync.class){running=false;}}
+    }
     static void refresh(final Activity a,final Runnable done){
         synchronized(CatalogSync.class){if(running){Toast.makeText(a,"Aggiornamento già in corso",Toast.LENGTH_SHORT).show();done.run();return;}running=true;}
         final Context app=a.getApplicationContext();app.getSharedPreferences("catalog_sync",0).edit().putLong("attempt",System.currentTimeMillis()).apply();

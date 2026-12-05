@@ -81,6 +81,18 @@ public final class StabilityTest{
   check(ConsumptionPlan.estimate("Other","1600 / 2022 · 100 CV",3,4.2)==4.2,"no unverified CNG correction");
   check(ConsumptionPlan.estimate("Fiat 500X 1.3L Multijet II 5MT FWD (95 HP)","1248 / 2016 · 95 CV",1,4.2)!=5.6,"no wrong-year specific match");
   check(ConsumptionPlan.effective("Other","1600 / 2022",0,6,"Misurato pieno-pieno · 500 km")==6,"measured preserved");
+  Context quick=new Context();
+  check(Prefs.saveVehicle(quick,"Auto iniziale","1000 / 2002",0,0,Garage.UNKNOWN_CONSUMPTION),"unknown consumption allowed without fake value");
+  check(Prefs.consumption(quick)==0&&!Prefs.vp(quick).contains("cons"),"unknown stored as absence");
+  check(!Prefs.saveVehicle(quick,"Errore","",0,0,"Manuale"),"reject zero manual consumption");
+  check(Garage.createCatalog(quick,"Seconda","",0,5,"Manuale")&&Garage.createCatalog(quick,"Terza","",1,5,"Manuale"),"three default slots");
+  check(Garage.slotsForAdd(quick)==5&&Garage.slots(quick)==3,"preview expansion without mutation");
+  check(Garage.createCatalog(quick,"Quarta","",0,0,Garage.UNKNOWN_CONSUMPTION)&&Garage.slots(quick)==5&&Garage.ids(quick).size()==4,"atomic auto expansion");
+  check(Prefs.consumption(quick)==0&&Prefs.history(quick).isEmpty(),"new incomplete profile isolated");
+  Prefs.suggestConsumption(quick,0,6,"Catalogo · consumo misto");
+  check(Prefs.consumption(quick)>0,"missing consumption can be recovered");
+  for(int i=4;i<20;i++)check(Garage.createCatalog(quick,"Auto "+i,"",0,5,"Manuale"),"auto expand up to twenty");
+  check(Garage.slotsForAdd(quick)==0&&!Garage.createCatalog(quick,"Overflow","",0,5,"Manuale"),"hard limit auto expansion");
   System.out.println("Stability tests OK (JVM fakes; no Android instrumentation)");
  }
 }

@@ -98,11 +98,50 @@ final class VehicleParameters{
         }
         return added;
     }
+    private static boolean pendingData(Context c,String id){
+        SharedPreferences p=Garage.profile(c,id);String model=p.getString("car",""),details=p.getString("carDetails","");
+        if(model.isEmpty())return false;
+        int selected=Math.max(0,Math.min(3,p.getInt("fuel",0))),factory=Prefs.declaredFuel(model,p.getInt("factory_fuel_v1",selected));
+        for(int fuel:factory>=2?new int[]{0,factory}:new int[]{factory}){
+            String key=Prefs.parameterKey(model,details,fuel);
+            if(p.getFloat(key,0)<=0||p.getFloat("cons:"+key,!p.getBoolean("cons_profiles_v1",false)&&selected==fuel?p.getFloat("cons",0):0)<=0)return true;
+        }
+        String k=Prefs.parameterKey(model,details,factory);
+        return TripOptions.year()==2026&&p.getFloat("aci_ref:"+k,0)<=0&&!(p.getFloat("aci_rate:"+k,0)>0&&p.getInt("aci_year:"+k,0)==2026);
+    }
+    private static void recoverAci(Context c,String id){
+        if(TripOptions.year()!=2026)return;
+        SharedPreferences p=Garage.profile(c,id);String model=p.getString("car",""),details=p.getString("carDetails","");
+        if(model.isEmpty())return;
+        int factory=Prefs.declaredFuel(model,p.getInt("factory_fuel_v1",p.getInt("fuel",0)));String k=Prefs.parameterKey(model,details,factory);
+        if(p.getFloat("aci_ref:"+k,0)>0||p.getFloat("aci_rate:"+k,0)>0&&p.getInt("aci_year:"+k,0)==2026)return;
+        try{
+            AciCatalog.Entry exact=AciCatalog.exact(AciCatalog.match(CatalogFiles.open(c,CatalogFiles.ACI),model,details,factory));
+            if(exact==null)return;
+            synchronized(Garage.class){
+                if(Garage.ids(c).contains(id)&&model.equals(p.getString("car",""))&&details.equals(p.getString("carDetails",""))&&p.getFloat("aci_ref:"+k,0)<=0&&!(p.getFloat("aci_rate:"+k,0)>0&&p.getInt("aci_year:"+k,0)==2026))
+                    p.edit().putFloat("aci_ref:"+k,(float)exact.rate).putString("aci_ref_name:"+k,exact.name).apply();
+            }
+        }catch(Exception e){android.util.Log.w("Rifornimento","Verifica tariffa ACI",e);}
+    }
+    private static final java.util.concurrent.ExecutorService autoWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    static void completeAutomatically(Activity a,String id,Runnable done){
+        final Context c=a.getApplicationContext();
+        autoWorker.execute(()->{
+            try{
+                if(!Garage.ids(c).contains(id))return;
+                fillSavedProfile(c,id);recoverAci(c,id);
+                if(pendingData(c,id)&&!CatalogSync.recent(c)){CatalogSync.refreshQuiet(c);fillSavedProfile(c,id);recoverAci(c,id);}
+                FuelWidgets.redraw(c);
+            }catch(Exception e){android.util.Log.w("Rifornimento","Completamento profilo",e);}
+            finally{a.runOnUiThread(()->{if(!a.isFinishing()&&!a.isDestroyed())done.run();});}
+        });
+    }
     static void refreshGarage(final Activity a,final Runnable done){
         CatalogSync.refresh(a,()->{
             final Context c=a.getApplicationContext();
             new Thread(()->{
-                int added=0;for(String id:Garage.ids(c))added+=fillSavedProfile(c,id);
+                int added=0;for(String id:Garage.ids(c)){added+=fillSavedProfile(c,id);recoverAci(c,id);}
                 final int count=added;
                 a.runOnUiThread(()->{if(a.isFinishing()||a.isDestroyed())return;
                     FuelWidgets.redraw(a);

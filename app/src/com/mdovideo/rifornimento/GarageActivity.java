@@ -13,12 +13,20 @@ import java.util.*;
 public class GarageActivity extends ThemedActivity {
     @Override protected void onCreate(Bundle b){super.onCreate(b);}
     @Override protected void onResume(){
-        super.onResume();build();
+        super.onResume();build();completeActive();
         android.content.SharedPreferences migration=getSharedPreferences("profile_refresh",0);
         if(!migration.getBoolean("photo_v10_attempted",false)){
             migration.edit().putBoolean("photo_v10_attempted",true).apply();
             CarPhoto.refreshGarage(this,false,()->build());
         }
+    }
+    private String completedId="";
+    private void completeActive(){
+        final String id=Garage.active(this);if(Prefs.carModel(this).isEmpty()||id.equals(completedId))return;
+        completedId=id;VehicleParameters.completeAutomatically(this,id,()->{if(id.equals(Garage.active(this)))build();});
+    }
+    private void addVehicle(){
+        Intent i=new Intent(this,SettingsActivity.class);i.putExtra(SettingsActivity.EXTRA_VEHICLE,true);i.putExtra(SettingsActivity.EXTRA_ADD,true);startActivity(i);
     }
     private void manage(){
         Intent i=new Intent(this,SettingsActivity.class);i.putExtra(SettingsActivity.EXTRA_VEHICLE,true);startActivity(i);
@@ -42,7 +50,7 @@ public class GarageActivity extends ThemedActivity {
     }
     private void switchVehicle(String id){
         if(id.equals(Garage.active(this)))return;
-        if(Garage.select(this,id)){VehicleParameters.fillMissing(this);build(false);}
+        if(Garage.select(this,id)){VehicleParameters.fillMissing(this);build(false);completeActive();}
         else error("Cambio auto non riuscito");
     }
     private boolean showAllVehicles;
@@ -83,6 +91,7 @@ public class GarageActivity extends ThemedActivity {
             item.setOnClickListener(v->switchVehicle(id));card.addView(item,Ui.wide(this,6));
         }
         if(ids.size()>5)card.addView(action(showAllVehicles?"Mostra meno":"Mostra tutte ("+ids.size()+")",R.drawable.i_car,Ui.TEXT_ONLY,()->{showAllVehicles=!showAllVehicles;build();}),Ui.wide(this,4));
+        if(ids.size()<Garage.MAX_SLOTS||Prefs.carModel(this).isEmpty())card.addView(action("Aggiungi automobile",R.drawable.i_add,Ui.OUTLINED,()->addVehicle()),Ui.wide(this,8));
         card.addView(action("Aggiorna tutte le auto",R.drawable.i_refresh,Ui.TEXT_ONLY,()->VehicleParameters.refreshGarage(this,()->build())),Ui.wide(this,6));
         parent.addView(card);
     }
@@ -96,7 +105,7 @@ public class GarageActivity extends ThemedActivity {
         vehiclePicker(left,id);
         if(Prefs.carModel(this).isEmpty()){
             left.addView(Ui.text(this,"Configura l'automobile per visualizzare autonomia, consumi e scadenze.",14,Ui.MUTED),Ui.wide(this,12));
-            left.addView(action("Configura auto",R.drawable.i_add,Ui.FILLED,()->manage()),Ui.wide(this,8));return;
+            left.addView(action("Configura auto",R.drawable.i_add,Ui.FILLED,()->addVehicle()),Ui.wide(this,8));return;
         }
         VehicleParameters.fillMissing(this);
         int[] fuels=Prefs.supportedFuels(this);
@@ -159,7 +168,7 @@ public class GarageActivity extends ThemedActivity {
         }
         double aci=TripOptions.rate(this);
         LinearLayout technical=Ui.card(this);
-        row(technical,R.drawable.i_euro,"Tariffa ACI",aci>0?TripOptions.format(aci)+" €/km · "+TripOptions.source(this):"Da configurare",()->TripOptions.aci(this,()->build()));
+        row(technical,R.drawable.i_euro,"Tariffa ACI",aci>0?TripOptions.format(aci)+" €/km · "+TripOptions.source(this):"Non trovata · facoltativa per viaggi",()->TripOptions.aci(this,()->build()));
         Ui.rule(technical,0);
         row(technical,R.drawable.i_settings,"Dati automobile","Consumi, serbatoi e variante",()->VehicleParameters.review(this,()->build(),()->build()));
         Ui.rule(technical,0);

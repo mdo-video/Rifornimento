@@ -70,3 +70,6 @@ Storico monocarburante: card pieno-pieno con media ponderata e costo carburante/
 
 ## Consumo di pianificazione 1.74.1
 Conservare il valore grezzo per fonte catalogo, derivare il valore operativo centralmente; mostrare entrambi e non correggere manuale o misurato. Nessuna equivalenza di carburanti. Fonte e limiti in CONSUMPTION-DATA.md.
+
+## Inserimento auto 1.74.2
+Ricerca e conferma breve, niente revisione obbligatoria dopo salvataggio. Auto espansione atomica entro 20 posti. Recupero dati per ID su worker, refresh cataloghi silenzioso con limite temporale. Dati mancanti non bloccano la creazione, ma non autorizzano calcoli privi di parametri; ACI solo riferimento esatto.
