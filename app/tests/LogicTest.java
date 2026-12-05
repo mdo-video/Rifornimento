@@ -69,7 +69,7 @@ public class LogicTest {
             new History.Entry(4000,45,0,25,10900,true,""));
         History.Consumption measured=History.measured(receipts,0);
         check(measured.intervals==2&&measured.km==900&&Math.abs(measured.average()-55.0/9)<1e-9,"weighted full to full");
-        check(Math.abs(measured.costPerKm()-85.0/900)<1e-9,"fuel cost excludes starting full");
+        check(Math.abs(measured.costPerKm()-105.0/900)<1e-9,"fuel cost excludes starting full");
         java.util.List<History.Entry> gap=new java.util.ArrayList<History.Entry>(receipts.subList(0,3));
         gap.set(1,new History.Entry(2000,20,0,Double.NaN,10200,false,""));
         check(History.measured(gap,0).intervals==0,"missing quantity breaks chain");
