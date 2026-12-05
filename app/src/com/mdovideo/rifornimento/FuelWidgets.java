@@ -64,7 +64,7 @@ public class FuelWidgets extends AppWidgetProvider {
     }
     static String lastTripOrigin(Context c){return store(c).getString("trip_origin","");}
     static String lastTripDestination(Context c){return store(c).getString("trip_destination","");}
-    static boolean lastTripRound(Context c){return store(c).getBoolean("trip_round",false);}
+    static boolean lastTripRound(Context c){return store(c).getBoolean("trip_round",true);}
     static void redraw(Context c){
         try{AppWidgetManager manager=AppWidgetManager.getInstance(c);if(manager==null)return;
             for(int i=0;i<TYPES.length;i++){int[] ids=manager.getAppWidgetIds(new ComponentName(c,TYPES[i]));if(ids.length>0)manager.updateAppWidget(ids,views(c,i));}

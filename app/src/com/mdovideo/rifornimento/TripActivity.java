@@ -18,7 +18,7 @@ public class TripActivity extends Activity {
     private Button roundButton,fullButton,calculate;
     private TextView status;
     private LinearLayout results;
-    private boolean round,full,automatic,busy;
+    private boolean round=true,full,automatic,busy;
     private LinearLayout tripForm;
     private Button editTrip;
     private int generation;
@@ -47,7 +47,7 @@ public class TripActivity extends Activity {
         LinearLayout modes=Ui.row(this);
         roundButton=tripChip(round?"Andata e ritorno ▾":"Solo andata ▾",true);fullButton=tripChip(budgetLabel(),false);
         modes.addView(roundButton,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=Ui.dp(this,8);modes.addView(fullButton,lp);tripForm.addView(modes,Ui.wide(this,14));
-        roundButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)Ui.choiceSheet(TripActivity.this,"Tipo di viaggio",null,new String[]{"Solo andata","Andata e ritorno"},null,null,round?1:0,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){round=n==1;roundButton.setText(round?"Andata e ritorno ▾":"Solo andata ▾");results.removeAllViews();status.setText("");}});}});
+        roundButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)Ui.choiceSheet(TripActivity.this,"Tipo di viaggio",null,new String[]{"Andata e ritorno","Solo andata"},new String[]{"Calcola anche il rientro alla partenza","Calcola una sola tappa; il rientro sarà un nuovo viaggio"},null,round?0:1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){round=n==0;roundButton.setText(round?"Andata e ritorno ▾":"Solo andata ▾");results.removeAllViews();status.setText("");}});}});
         fullButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)editBudget();}});
         int fuel=Prefs.fuel(this),level=Prefs.fillLevel(this),rangeKm=Prefs.rangeKm(this);
         String vehicle=Prefs.carModel(this).isEmpty()?"Veicolo non configurato":Prefs.carModel(this).replaceFirst("(?i)\\s+\\d+(?:MT|AT|DCT).*","");
