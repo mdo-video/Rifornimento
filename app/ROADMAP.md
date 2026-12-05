@@ -100,3 +100,6 @@ Unificati i 17 simboli i_* e le quattro icone del footer; compatibilità tramite
 
 ### 1.71 — registro dettagliato e Home bifuel
 Registro per veicolo con importo, carburante, data, quantità e prezzo unitario derivato, contachilometri, distributore e pieno opzionali. Storico modificabile e cancellabile per voce; formato storico retrocompatibile e backup esistente. Livello del solo carburante rifornito aggiornato esplicitamente per ricevute di oggi; correzioni storiche non modificano il livello. Home: autonomia combinata con livelli separati; stima locale A/R usando carburante alternativo se necessario, prezzi di zona per l'altro carburante, distanze indicative (non percorsi verificati), condivisa con widget. Pubblicazione cataloghi non bloccante. Test dispositivo e validazione backup necessari; prossima milestone 1.72 consumi reali.
+
+### 1.71.1 — Home dashboard e confronto separato
+Home con riepilogo auto/autonomia, livelli individuali, azioni rapide registrazione e viaggio, una raccomandazione, accesso al confronto completo, spesa mensile e stato dati. Confronto in sottoschermata con filtri, ordinamenti e dettagli esistenti. Footer invariato e senza azione sovrapposta. Nessuna modifica al motore. Test Android di entrambe le schermate, ritorno e stati vuoti necessari. 1.72 rimane prossima milestone.

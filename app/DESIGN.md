@@ -10,3 +10,6 @@ Ruoli condivisi Ui.heading, Ui.value, Ui.hero, Ui.rule, Ui.plainRow e label/sect
 
 ## Iconografia condivisa 1.70.14
 Un solo vettore per concetto, in res/drawable/i_*. Footer, impostazioni, pulsanti e selettori usano gli stessi identificatori. Tutti i 17 simboli di interfaccia: viewport 24×24, 24 dp, stroke 2, linecap e linejoin round, fill trasparente. Il contesto cambia solo tint e contenitore, non la geometria. Le vecchie risorse nav_* sono alias senza disegno proprio. Il controllo tests/test_icons.py impedisce nuove varianti e stili incoerenti. Icona di lancio, widget e notifiche di sistema non sono parte di questa famiglia.
+
+## Home dashboard 1.71.1
+La Home è un punto di partenza, non il motore di ricerca completo: auto e autonomia dominanti, azioni rapide, un solo distributore consigliato con nome/prezzo e risparmio secondario, spesa mensile e stato dati. Il confronto completo ha un titolo proprio, back e controlli dedicati. Footer canonico invariato; nessun pulsante fisso aggiuntivo. Dati mancanti espliciti. Non nascondere avvisi di disponibilità e aggiornamento. Verifica su schermi piccoli e font grandi prima di stabilizzare.
