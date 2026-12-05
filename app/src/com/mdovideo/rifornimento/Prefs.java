@@ -40,10 +40,21 @@ final class Prefs {
     static String parameterKey(String name,String details,int fuel){return "tank:"+name+":"+details+":"+fuel;}
     static String fuelKey(Context c,int fuel){return parameterKey(carModel(c),carDetails(c),fuel);}
     static boolean scopedConsumption(Context c){return vp(c).getBoolean("cons_profiles_v1",false);}
-    static double consumptionFor(Context c,int fuel){
+    static double rawConsumptionFor(Context c,int fuel){
         SharedPreferences p=vp(c);String key="cons:"+fuelKey(c,fuel);
         double n=p.contains(key)?p.getFloat(key,0):!scopedConsumption(c)&&fuel==fuel(c)?p.getFloat("cons",carModel(c).isEmpty()?5.5f:0):0;
         return Double.isFinite(n)&&n>0&&n<=50?n:0;
+    }
+    static double consumptionFor(Context c,int fuel){
+        return ConsumptionPlan.effective(carModel(c),carDetails(c),fuel,rawConsumptionFor(c,fuel),consumptionSourceFor(c,fuel));
+    }
+    static String consumptionDescription(Context c,int fuel){
+        String source=consumptionSourceFor(c,fuel);double raw=rawConsumptionFor(c,fuel);
+        if(ConsumptionPlan.catalog(source)&&raw>0){
+            String unit=fuel==3?" kg/100 km":" L/100 km";
+            return ConsumptionPlan.explanation(carModel(c),carDetails(c),fuel,raw)+" · Catalogo "+Fuel.n1(raw)+unit;
+        }
+        return source;
     }
     static void setFuel(Context c,int v){
         if(v<0||v>3)return;
@@ -51,10 +62,10 @@ final class Prefs {
             SharedPreferences p=vp(c);int previous=fuel(c);if(v==previous)return;
             SharedPreferences.Editor e=p.edit();String old=fuelKey(c,previous),next=fuelKey(c,v);
             if(!scopedConsumption(c)&&p.contains("cons")&&!p.contains("cons:"+old)){
-                double prior=consumptionFor(c,previous);
-                if(prior>0)e.putFloat("cons:"+old,(float)prior).putString("cons_source:"+old,"Valore precedente · da verificare");
+                double prior=rawConsumptionFor(c,previous);
+                if(prior>0)e.putFloat("cons:"+old,(float)prior).putString("cons_source:"+old,p.getString("carSource","Valore precedente · da verificare"));
             }
-            double n=consumptionFor(c,v);
+            double n=rawConsumptionFor(c,v);
             e.putBoolean("cons_profiles_v1",true).putInt("factory_fuel_v1",factoryFuel(c)).putInt("fuel",v);
             if(n>0)e.putFloat("cons",(float)n).putString("carSource",p.getString("cons_source:"+next,"Manuale"));
             else e.remove("cons").putString("carSource","Consumo da configurare");

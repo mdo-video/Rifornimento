@@ -215,7 +215,7 @@ public class SettingsActivity extends ThemedActivity {
             Ui.rule(body,0);
         }
         String consumption=Prefs.consumption(this)>0?Fuel.n1(Prefs.consumption(this))+" "+unit+"/100 km":"Da configurare";
-        String consumptionInfo=VehicleParameters.consumptionConflict(this)?" · Da verificare":Prefs.consumption(this)>0?" · "+Prefs.carSource(this):"";
+        String consumptionInfo=VehicleParameters.consumptionConflict(this)?" · Da verificare":Prefs.consumption(this)>0?" · "+Prefs.consumptionDescription(this,fuel):"";
         vehicleRow(body,R.drawable.i_trend,"Consumo",consumption+consumptionInfo,()->VehicleParameters.consumption(this,()->build()));
         Ui.rule(body,0);
         String capacity=Prefs.tankCapacity(this)>0?Fuel.n1(Prefs.tankCapacity(this))+" "+unit:"Da configurare";
@@ -365,13 +365,24 @@ public class SettingsActivity extends ThemedActivity {
         if(f<0||f>=Fuel.NAMES.length){new AlertDialog.Builder(this).setTitle("Carburante non supportato").setMessage("Seleziona un veicolo compatibile oppure inseriscilo manualmente.").setPositiveButton("Manuale",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){vehicleManual();}}).setNegativeButton("Chiudi",null).show();return;}
         final android.widget.EditText cons=new android.widget.EditText(this);
         cons.setInputType(8194); cons.setHint("Es. 6,0");
-        final boolean hasCatalog=car.consumption>0;
-        final double initial=hasCatalog?car.consumption:!addingVehicle&&Prefs.carModel(this).equals(car.name)&&Prefs.carDetails(this).equals(car.cc+" / "+car.year+" · "+car.power+" CV")&&Prefs.fuel(this)==f?Prefs.consumption(this):0;
-        if(initial>0 && (hasCatalog || f==Prefs.fuel(this))) cons.setText(Fuel.n1(initial));
-        final android.widget.TextView note=Ui.text(this,hasCatalog?"Consumo misto da catalogo. Puoi correggerlo.":"Consumo non presente nel catalogo. Verifica il valore prima di salvare.",14,Ui.MUTED);
-        form.addView(note,Ui.wide(this,16));
-        form.addView(Ui.field(this,f==3?"Consumo (kg/100 km)":"Consumo (L/100 km)",cons,null),Ui.wide(this,12));
         final String tankDetails=car.cc+" / "+car.year+" · "+car.power+" CV";
+        // Never relabel a gasoline row as LPG/CNG solely from the model name.
+        final boolean hasCatalog=ConsumptionPlan.valid(car.consumption)&&car.fuelIndex()==f;
+        final boolean sameProfile=!addingVehicle&&Prefs.carModel(this).equals(car.name)&&Prefs.carDetails(this).equals(tankDetails)&&Prefs.fuel(this)==f;
+        final double savedRaw=sameProfile?Prefs.rawConsumptionFor(this,f):0;
+        final String savedSource=sameProfile?Prefs.consumptionSourceFor(this,f):"";
+        final double savedEffective=sameProfile?Prefs.consumptionFor(this,f):0;
+        final double suggestedConsumption=hasCatalog?ConsumptionPlan.estimate(car.name,tankDetails,f,car.consumption):0;
+        final double initial=savedEffective>0?savedEffective:suggestedConsumption;
+        if(initial>0)cons.setText(Fuel.n1(initial));
+        String unit=f==3?" kg/100 km":" L/100 km";
+        if(hasCatalog){
+            form.addView(Ui.text(this,"Dichiarato nel catalogo: "+Fuel.n1(car.consumption)+unit,14,Ui.MUTED),Ui.wide(this,12));
+            if(f<=1)form.addView(Ui.text(this,"Consigliato per il viaggio: "+Fuel.n1(suggestedConsumption)+unit+" · "+ConsumptionPlan.explanation(car.name,tankDetails,f,car.consumption),14,Ui.TEXT),Ui.wide(this,4));
+        }
+        final android.widget.TextView note=Ui.text(this,savedEffective>0?"Valore già salvato conservato.":!hasCatalog?"Nessun consumo verificato per questa alimentazione. Inserisci un valore dal manuale o misurato.":f>=2?"Verifica il dato e le unità del carburante.":"Stima modificabile: non è una misurazione della tua auto.",13,Ui.MUTED);
+        form.addView(note,Ui.wide(this,10));
+        form.addView(Ui.field(this,f==3?"Consumo usato nei calcoli (kg/100 km)":"Consumo usato nei calcoli (L/100 km)",cons,null),Ui.wide(this,12));
         final android.widget.EditText tank=new android.widget.EditText(this);
         tank.setInputType(8194);tank.setHint("Facoltativo");
         final double existing=!addingVehicle&&Prefs.carModel(this).equals(car.name)&&Prefs.carDetails(this).equals(tankDetails)&&Prefs.fuel(this)==f?Prefs.tankCapacity(this):0;
@@ -382,7 +393,7 @@ public class SettingsActivity extends ThemedActivity {
         final android.widget.ScrollView scroll=new android.widget.ScrollView(this); scroll.addView(form);
         final AlertDialog dialog=new AlertDialog.Builder(this).setTitle(car.name).setView(scroll).setNegativeButton("Annulla",null).setPositiveButton("Salva",null).create();
         form.setFocusableInTouchMode(true); form.requestFocus();
-        dialog.setOnShowListener(new DialogInterface.OnShowListener(){public void onShow(DialogInterface d){dialog.getButton(-1).setOnClickListener(new View.OnClickListener(){public void onClick(View v){double value;try{value=Double.parseDouble(cons.getText().toString().replace(',','.'));}catch(Exception e){value=0;}if(!(value>0&&value<=50)){cons.setError("Inserisci un consumo valido");return;} double capacity=0;String rawTank=tank.getText().toString().trim();if(!rawTank.isEmpty()){try{capacity=Double.parseDouble(rawTank.replace(',','.'));}catch(Exception e){capacity=0;}if(!(capacity>0&&capacity<=250)){tank.setError("Inserisci una capacità valida");return;}} if(!Prefs.saveVehicle(SettingsActivity.this,car.name,tankDetails,f,value,hasCatalog && Math.abs(value-car.consumption)<0.051?"Catalogo · consumo misto":"Manuale · veicolo da catalogo offline",addingVehicle)){cons.setError("Salvataggio non riuscito");return;}if(capacity>0)Prefs.setTankCapacity(SettingsActivity.this,capacity);dialog.dismiss();vehicleSaved();}});}});dialog.show();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener(){public void onShow(DialogInterface d){dialog.getButton(-1).setOnClickListener(new View.OnClickListener(){public void onClick(View v){double value;try{value=Double.parseDouble(cons.getText().toString().replace(',','.'));}catch(Exception e){value=0;}if(!(value>0&&value<=50)){cons.setError("Inserisci un consumo valido");return;} double capacity=0;String rawTank=tank.getText().toString().trim();if(!rawTank.isEmpty()){try{capacity=Double.parseDouble(rawTank.replace(',','.'));}catch(Exception e){capacity=0;}if(!(capacity>0&&capacity<=250)){tank.setError("Inserisci una capacità valida");return;}} double stored=value;String source="Manuale · veicolo da catalogo offline";if(savedRaw>0&&Math.abs(value-savedEffective)<.051){stored=savedRaw;source=savedSource;}else if(hasCatalog&&Math.abs(value-suggestedConsumption)<.051){stored=car.consumption;source=ConsumptionPlan.CATALOG;}if(!Prefs.saveVehicle(SettingsActivity.this,car.name,tankDetails,f,stored,source,addingVehicle)){cons.setError("Salvataggio non riuscito");return;}if(capacity>0)Prefs.setTankCapacity(SettingsActivity.this,capacity);dialog.dismiss();vehicleSaved();}});}});dialog.show();
     }
 
     private void vehicleManual() {

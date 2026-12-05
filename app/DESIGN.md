@@ -67,3 +67,6 @@ Solo per fonte verificata MY21, dopo ricerca di foto reali nere: trasformazione 
 
 ## Consumo reale 1.74
 Storico monocarburante: card pieno-pieno con media ponderata e costo carburante/km; evidenza campione e conferma esplicita prima di applicare. Nessuna attribuzione arbitraria dei km bifuel. Esportazione CSV per profilo tramite SAF, con valori mancanti vuoti e protezione formule.
+
+## Consumo di pianificazione 1.74.1
+Conservare il valore grezzo per fonte catalogo, derivare il valore operativo centralmente; mostrare entrambi e non correggere manuale o misurato. Nessuna equivalenza di carburanti. Fonte e limiti in CONSUMPTION-DATA.md.

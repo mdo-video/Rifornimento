@@ -68,6 +68,19 @@ public final class StabilityTest{
   check(Garage.select(c,Garage.ids(c).get(1))&&VehicleCare.odometer(c,Garage.active(c))==-1&&VehicleCare.due(c,Garage.active(c),"bollo").isEmpty(),"care per vehicle");
   List<AciCatalog.Entry> qubo=AciCatalog.match(new ByteArrayInputStream("3\tFIAT QUBO 1.4 70CV BENZ+MET\t0.4032\n0\tFIAT QUBO 1.4 77CV\t0.38\n".getBytes("UTF-8")),"Fiat Qubo 1.4L Natural Power 5MT FWD (70 HP)","1360 / 2008–2019 · 77 CV",3);
   check(qubo.size()==1&&AciCatalog.exact(qubo)!=null,"verified Qubo ACI alias in methane category");
+  check(Garage.select(c,Garage.LEGACY),"legacy profile for plan test");
+  check(Prefs.saveVehicle(c,"Fiat 500X 1.3L Multijet II 5MT FWD (95 HP)","1248 / 2018–2024 · 95 CV",1,4.2,ConsumptionPlan.CATALOG),"catalog diesel saved");
+  check(Math.abs(Prefs.rawConsumptionFor(c,1)-4.2)<.00001&&Math.abs(Prefs.consumptionFor(c,1)-5.6)<.00001,"raw catalog distinct from planning");
+  check(Math.abs(Prefs.consumptionFor(c,1)-5.6)<.00001,"no compound adjustment");
+  Prefs.setConsumption(c,6.1);
+  check(Math.abs(Prefs.consumptionFor(c,1)-6.1)<.00001,"manual overrides plan");
+  check(Prefs.saveVehicle(c,"Alfa Romeo MiTo 0.9L 6MT FWD (105 HP)","875 / 2016–2018 · 105 CV",0,4.2,ConsumptionPlan.CATALOG),"catalog petrol saved");
+  check(Prefs.consumptionFor(c,0)==7.0,"MiTo planning estimate");
+  check(ConsumptionPlan.estimate("Other","1600 / 2022 · 100 CV",0,6)==7.4,"generic petrol");
+  check(ConsumptionPlan.estimate("Other","1600 / 2022 · 100 CV",1,6)==7.1,"generic diesel");
+  check(ConsumptionPlan.estimate("Other","1600 / 2022 · 100 CV",3,4.2)==4.2,"no unverified CNG correction");
+  check(ConsumptionPlan.estimate("Fiat 500X 1.3L Multijet II 5MT FWD (95 HP)","1248 / 2016 · 95 CV",1,4.2)!=5.6,"no wrong-year specific match");
+  check(ConsumptionPlan.effective("Other","1600 / 2022",0,6,"Misurato pieno-pieno · 500 km")==6,"measured preserved");
   System.out.println("Stability tests OK (JVM fakes; no Android instrumentation)");
  }
 }

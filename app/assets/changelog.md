@@ -1,5 +1,5 @@
-# Rifornimento 1.74 — consumo misurato e registro CSV
+# Rifornimento 1.74.1 — consumo dichiarato e pianificazione
 
-- Storico: stima pieno-pieno, media ponderata per km e costo carburante/km; intervalli incompleti o incompatibili esclusi. Minimo 100 km, monocarburante soltanto. Nessuna sostituzione automatica del consumo: conferma esplicita, fonte misurata registrata.
-- Esporta registro CSV per veicolo con data, importo, carburante, quantità, prezzo unitario, km, pieno e distributore. Separatore punto e virgola, decimali italiani, UTF-8 BOM, protezione da formule; salvataggio tramite selettore Android.
-- Nessuna modifica al routing o ai dati esistenti. Test automatici aggiunti; verifica su dispositivo necessaria. Prima esportazione professionale, non ancora registro trasferte/nota spese ACI.
+- Catalogo: il valore grezzo rimane salvato, mentre Home, Garage, Viaggio e widget leggono una stima di pianificazione distinta per benzina/diesel. Anche i profili esistenti con fonte catalogo riconosciuta ricevono la stessa logica, senza migrazione distruttiva né aumento cumulativo. Manuale e pieno-pieno invariati.
+- Stime mirate per MiTo 105 CV e 500X 95 CV, con corrispondenza esatta; per gli altri modelli margine indicativo per anno/carburante, non dato reale. Nessuna correzione statistica per GPL/metano in assenza di evidenza. Evita precompilazione da riga con carburante diverso.
+- Conferma veicolo: dichiarato e consumo usato separati, valore personalizzato precedente conservato. Test JVM regressione. Fonti e limiti in CONSUMPTION-DATA.md. Non è un archivio universale di misurazioni reali.

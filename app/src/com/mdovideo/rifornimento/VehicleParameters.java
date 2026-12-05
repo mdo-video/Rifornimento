@@ -114,8 +114,8 @@ final class VehicleParameters{
         });
     }
     static boolean consumptionConflict(Context c){
-        double official=officialConsumption(Prefs.carModel(c),Prefs.carDetails(c),Prefs.fuel(c));
-        return !Prefs.consumptionChecked(c)&&official>0&&Prefs.consumption(c)>0&&Math.abs(official-Prefs.consumption(c))>.5;
+        double official=officialConsumption(Prefs.carModel(c),Prefs.carDetails(c),Prefs.fuel(c)),raw=Prefs.rawConsumptionFor(c,Prefs.fuel(c));
+        return !Prefs.consumptionChecked(c)&&official>0&&raw>0&&Math.abs(official-raw)>.5;
     }
     static void chooseFuel(final Activity a,final Runnable done){
         final int[] fuels=Prefs.supportedFuels(a);String[] names=new String[fuels.length],details=new String[fuels.length];int selected=-1;
@@ -134,7 +134,7 @@ final class VehicleParameters{
     private static void editConsumption(final Activity a,final Runnable done){
         final String id=Garage.active(a),model=Prefs.carModel(a),details=Prefs.carDetails(a);final int fuel=Prefs.fuel(a);
         double value=Prefs.consumption(a);
-        Ui.askNumber(a,"Consumo "+Fuel.NAMES[fuel],consumptionLabel(Prefs.carSource(a))+". I valori omologati possono essere molto inferiori a quelli reali. Per autonomia e costi inserisci un consumo misurato o una stima prudenziale.",unit(fuel)+"/100 km",value>0?Fuel.n1(value):"",50,n->{
+        Ui.askNumber(a,"Consumo "+Fuel.NAMES[fuel],(ConsumptionPlan.catalog(Prefs.carSource(a))?Prefs.consumptionDescription(a,fuel):consumptionLabel(Prefs.carSource(a)))+". I valori omologati possono essere molto inferiori a quelli reali. Per autonomia e costi inserisci un consumo misurato o una stima prudenziale.",unit(fuel)+"/100 km",value>0?Fuel.n1(value):"",50,n->{
             if(same(a,id,model,details,fuel)&&n>0&&n<=50){Prefs.setConsumption(a,n);FuelWidgets.redraw(a);done.run();}
         });
     }
@@ -176,7 +176,7 @@ final class VehicleParameters{
         return m!=null&&Math.abs(m.capacity-Prefs.tankCapacityFor(c,fuel))>.5;
     }
     static boolean consumptionConflictFor(Context c,int fuel){
-        double official=officialConsumption(Prefs.carModel(c),Prefs.carDetails(c),fuel),saved=Prefs.consumptionFor(c,fuel);
+        double official=officialConsumption(Prefs.carModel(c),Prefs.carDetails(c),fuel),saved=Prefs.rawConsumptionFor(c,fuel);
         return !Prefs.consumptionCheckedFor(c,fuel)&&official>0&&saved>0&&Math.abs(official-saved)>.5;
     }
     static void pickLevel(final Activity a,final int fuel,final Runnable done){

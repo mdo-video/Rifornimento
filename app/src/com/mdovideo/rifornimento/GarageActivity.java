@@ -144,7 +144,7 @@ public class GarageActivity extends ThemedActivity {
                 progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             }
             tank.addView(Ui.text(this,(cap>0?"Capacità "+Fuel.n1(cap)+unit:"Capacità da verificare")+" · "+(cons>0?Fuel.n1(cons)+unit+"/100 km":"Consumo da configurare"),12,Ui.MUTED),Ui.wide(this,7));
-            if(cons>0)tank.addView(Ui.text(this,VehicleParameters.consumptionLabel(Prefs.consumptionSourceFor(this,fuel)),12,Ui.MUTED),Ui.wide(this,4));
+            if(cons>0)tank.addView(Ui.text(this,ConsumptionPlan.catalog(Prefs.consumptionSourceFor(this,fuel))?Prefs.consumptionDescription(this,fuel):VehicleParameters.consumptionLabel(Prefs.consumptionSourceFor(this,fuel)),12,Ui.MUTED),Ui.wide(this,4));
             if(VehicleParameters.tankConflictFor(this,fuel)||VehicleParameters.consumptionConflictFor(this,fuel))tank.addView(Ui.text(this,"Dati da verificare",13,Ui.WARNING),Ui.wide(this,4));
             tank.setFocusable(true);tank.setContentDescription(Fuel.NAMES[fuel]+", "+(level<0?"livello non registrato":level+" percento")+", "+(range<0?"autonomia non disponibile":range+" km stimati")+", aggiorna livello");
             tank.setOnClickListener(v->VehicleParameters.pickLevel(this,fuel,()->build()));
