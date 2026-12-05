@@ -42,14 +42,14 @@ final class Ui {
     static final int OUTLINED = 2;
     static final int TEXT_ONLY = 3;
 
-    static final int SURFACE = Color.parseColor("#111318");
-    static final int CONTAINER = Color.parseColor("#1D2024");
-    static final int CONTAINER_HIGH = Color.parseColor("#282A2F");
-    static final int CONTAINER_HIGHEST = Color.parseColor("#33353A");
-    static final int TEXT = Color.parseColor("#E2E2E9");
-    static final int MUTED = Color.parseColor("#C4C6D0");
-    static final int OUTLINE = Color.parseColor("#8E9099");
-    static final int OUTLINE_VARIANT = Color.parseColor("#44474E");
+    static int SURFACE = Color.parseColor("#141218");
+    static int CONTAINER = Color.parseColor("#211F26");
+    static int CONTAINER_HIGH = Color.parseColor("#2B2930");
+    static int CONTAINER_HIGHEST = Color.parseColor("#36343B");
+    static int TEXT = Color.parseColor("#E6E0E9");
+    static int MUTED = Color.parseColor("#CAC4D0");
+    static int OUTLINE = Color.parseColor("#938F99");
+    static int OUTLINE_VARIANT = Color.parseColor("#49454F");
     static final int DANGER = Color.parseColor("#FFB4AB");
 
     static int ACCENT = Color.parseColor("#A8C7FA");
@@ -62,6 +62,14 @@ final class Ui {
     private Ui() { }
 
     static void init(Context c) {
+        SURFACE=dynamic(c,"system_neutral1_900",SURFACE);
+        CONTAINER=blend(SURFACE,dynamic(c,"system_neutral1_800",CONTAINER),.55f);
+        CONTAINER_HIGH=dynamic(c,"system_neutral1_800",CONTAINER_HIGH);
+        CONTAINER_HIGHEST=blend(CONTAINER_HIGH,dynamic(c,"system_neutral1_700",CONTAINER_HIGHEST),.45f);
+        TEXT=dynamic(c,"system_neutral1_100",TEXT);
+        MUTED=dynamic(c,"system_neutral2_200",MUTED);
+        OUTLINE=dynamic(c,"system_neutral2_500",OUTLINE);
+        OUTLINE_VARIANT=dynamic(c,"system_neutral2_700",OUTLINE_VARIANT);
         ACCENT = dynamic(c, "system_accent1_200", ACCENT);
         ON_ACCENT = dynamic(c, "system_accent1_800", ON_ACCENT);
         PRIMARY_CONTAINER = dynamic(c, "system_accent1_700", PRIMARY_CONTAINER);
@@ -70,6 +78,9 @@ final class Ui {
         ON_SECONDARY_CONTAINER = dynamic(c, "system_accent2_100", ON_SECONDARY_CONTAINER);
     }
 
+    private static int blend(int a,int b,float f){
+        return Color.rgb(Math.round(Color.red(a)*(1-f)+Color.red(b)*f),Math.round(Color.green(a)*(1-f)+Color.green(b)*f),Math.round(Color.blue(a)*(1-f)+Color.blue(b)*f));
+    }
     private static int dynamic(Context c, String name, int fallback) {
         int id = c.getResources().getIdentifier(name, "color", "android");
         return id == 0 ? fallback : c.getResources().getColor(id, null);
@@ -99,6 +110,7 @@ final class Ui {
     /** Barra in alto, contenuto scorrevole e barra in basso. Se back è true c'è la freccia. */
     static Page page(final Activity a, String title, boolean back) {
         init(a);
+        a.getWindow().setStatusBarColor(SURFACE);a.getWindow().setNavigationBarColor(CONTAINER);
         Page p = new Page();
         p.root = new FrameLayout(a);
         p.root.setBackgroundColor(SURFACE);
@@ -237,7 +249,7 @@ final class Ui {
         LinearLayout l = column(c);
         int p = dp(c, 16);
         l.setPadding(p, p, p, p);
-        l.setBackground(shape(c, CONTAINER, 16));
+        l.setBackground(shape(c, CONTAINER, 20));
         return l;
     }
 
@@ -260,10 +272,10 @@ final class Ui {
         GradientDrawable bg = shape(c, fill, 24);
         if (style == OUTLINED) bg.setStroke(dp(c, 1), OUTLINE);
         b.setBackground(ripple(bg, shape(c, Color.WHITE, 24)));
-        b.setTextColor(style == FILLED ? ON_ACCENT : style == TONAL ? ON_SECONDARY_CONTAINER : ACCENT);
+        b.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{0x66E6E0E9,style == FILLED ? ON_ACCENT : style == TONAL ? ON_SECONDARY_CONTAINER : ACCENT}));
         b.setMinHeight(dp(c, 48));
         b.setMinimumHeight(dp(c, 48));
-        b.setPadding(dp(c, 24), dp(c, 8), dp(c, 24), dp(c, 8));
+        b.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
         return b;
     }
 
@@ -293,9 +305,9 @@ final class Ui {
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(dp(c, 44));
         t.setPadding(dp(c, 16), dp(c, 4), dp(c, 16), dp(c, 4));
-        GradientDrawable bg = shape(c, selected ? SECONDARY_CONTAINER : Color.TRANSPARENT, 8);
+        GradientDrawable bg = shape(c, selected ? SECONDARY_CONTAINER : Color.TRANSPARENT, 14);
         if (!selected) bg.setStroke(dp(c, 1), OUTLINE_VARIANT);
-        t.setBackground(ripple(bg, shape(c, Color.WHITE, 8)));
+        t.setBackground(ripple(bg, shape(c, Color.WHITE, 14)));
         t.setClickable(true);
         t.setFocusable(true);
         return t;
@@ -412,6 +424,52 @@ final class Ui {
     }
 
     /** Dialogo con un campo numerico. Accetta virgola e punto. */
+
+    /** Shared Material-3-inspired modal bottom sheet: no platform AlertDialog chrome. */
+    static Dialog choiceSheet(final Activity a,String title,String subtitle,String[] names,String[] details,int[] icons,int selected,final DialogInterface.OnClickListener callback){
+        init(a);
+        final Dialog d=new Dialog(a);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout outer=column(a);
+        GradientDrawable surface=shape(a,CONTAINER_HIGH,0);
+        float r=dp(a,28);surface.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});
+        outer.setBackground(surface);
+        outer.setPadding(dp(a,16),dp(a,12),dp(a,16),dp(a,16));
+        View handle=new View(a);handle.setBackground(shape(a,OUTLINE,4));
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(dp(a,32),dp(a,4));hp.gravity=Gravity.CENTER_HORIZONTAL;outer.addView(handle,hp);
+        TextView heading=text(a,title,24,TEXT);heading.setTypeface(medium());
+        outer.addView(heading,wide(a,18));
+        if(subtitle!=null&&!subtitle.isEmpty())outer.addView(text(a,subtitle,14,MUTED),wide(a,5));
+        LinearLayout items=column(a);
+        for(int i=0;i<names.length;i++){
+            final int choice=i;boolean active=i==selected;
+            LinearLayout item=row(a);
+            item.setMinimumHeight(dp(a,details==null?56:72));item.setPadding(dp(a,14),dp(a,10),dp(a,14),dp(a,10));
+            item.setBackground(ripple(shape(a,active?SECONDARY_CONTAINER:CONTAINER,16),shape(a,Color.WHITE,16)));
+            int fg=active?ON_SECONDARY_CONTAINER:TEXT;
+            if(icons!=null&&i<icons.length&&icons[i]!=0){
+                ImageView icon=new ImageView(a);icon.setImageResource(icons[i]);icon.setColorFilter(active?ON_SECONDARY_CONTAINER:ACCENT);
+                LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(a,24),dp(a,24));ip.rightMargin=dp(a,14);item.addView(icon,ip);
+            }
+            LinearLayout labels=column(a);TextView name=text(a,names[i],16,fg);name.setTypeface(medium());labels.addView(name);
+            if(details!=null&&i<details.length&&details[i]!=null&&!details[i].isEmpty())labels.addView(text(a,details[i],13,active?ON_SECONDARY_CONTAINER:MUTED),wide(a,4));
+            item.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+            TextView arrow=text(a,active?"✓":"›",23,active?ON_SECONDARY_CONTAINER:MUTED);arrow.setPadding(dp(a,8),0,0,0);item.addView(arrow);
+            item.setFocusable(true);item.setContentDescription(names[i]+(active?", selezionato":""));
+            item.setOnClickListener(new View.OnClickListener(){public void onClick(View w){d.dismiss();callback.onClick(d,choice);}});
+            items.addView(item,wide(a,6));
+        }
+        ScrollView list=new ScrollView(a);list.setFillViewport(false);list.addView(items);
+        int heightLimit=Math.round(a.getResources().getDisplayMetrics().heightPixels*.48f);
+        int estimated=dp(a,(details==null?62:78)*names.length);
+        outer.addView(list,new LinearLayout.LayoutParams(-1,Math.min(heightLimit,estimated)));
+        Button cancel=button(a,"Annulla",TEXT_ONLY);cancel.setOnClickListener(new View.OnClickListener(){public void onClick(View v){d.dismiss();}});outer.addView(cancel,wide(a,8));
+        d.setContentView(outer);d.setCanceledOnTouchOutside(true);
+        Window win=d.getWindow();
+        if(win!=null){win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));win.setGravity(Gravity.BOTTOM);win.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams p=win.getAttributes();p.dimAmount=.45f;win.setAttributes(p);win.setWindowAnimations(R.style.SheetMotion);}
+        d.show();if(win!=null)win.setLayout(-1,-2);return d;
+    }
+
     static void askNumber(final Activity a, String title, String message, String label, String current,
                           final double max, final NumberCallback cb) {
         final EditText input = new EditText(a);

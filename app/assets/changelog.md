@@ -1,8 +1,7 @@
-# Rifornimento 1.42
+# Rifornimento 1.43
 
-- Home più pulita: rimossi aggiornamento e impostazioni dalla barra superiore; al loro posto livello carburante cliccabile.
-- Aggiornamento dati tramite trascinamento verso il basso o stato dati espanso; impostazioni dalla barra inferiore.
-- Unica schermata rifornimento: budget, pieno, capacità, livello, fotocamera e galleria.
-- Foto visibile mentre si seleziona e corregge la percentuale; un solo indicatore viene preselezionato automaticamente.
-- Lettura non riuscita: avviso nella schermata, nuovo scatto o cursore manuale senza ulteriori finestre.
-- Nessun dato salvato finché non si conferma; conferma unica.
+- Pull-to-refresh animato: indicatore segue il gesto, icona ruota, feedback aptico e rilascio per scegliere.
+- Pannello di aggiornamento dal basso con animazione, icone e descrizioni; indicatore di attività reale durante i download e la ricerca posizione.
+- Selettori carburante e modalità con lo stesso pannello, senza finestre di sistema.
+- Palette Material You, superfici e componenti condivisi armonizzati in stile Material 3.
+- Home e funzioni di rifornimento mantenute.

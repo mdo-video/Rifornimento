@@ -91,7 +91,12 @@ public class MainActivity extends Activity {
     private Bundle restoredFuelDraft;
     private String gaugeProfile="";
     private String fullTankProfile="";
-    private AlertDialog refreshDialog;
+    private android.app.Dialog refreshDialog;
+    private LinearLayout pullPill;
+    private ImageView pullIcon;
+    private TextView pullLabel;
+    private float pullFraction;
+    private boolean pullArmed;
     private float pullX,pullY;
     private boolean pullEligible,pullTriggered;
     private boolean comparisonExpanded;
@@ -131,6 +136,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        pullTriggered=false;pullEligible=false;settlePull();
         foreground = false;
         ui.removeCallbacks(priceTick);
         stopTracking();
@@ -417,36 +423,71 @@ public class MainActivity extends Activity {
 
     private void showRefreshMenu(){
         if(isFinishing()||isDestroyed()||(refreshDialog!=null&&refreshDialog.isShowing()))return;
-        refreshDialog=new AlertDialog.Builder(this).setTitle("Aggiorna dati")
-            .setItems(new String[]{"Aggiorna tutto","Solo posizione","Solo prezzi MIMIT"},new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){
+        refreshDialog=Ui.choiceSheet(this,"Aggiorna dati","Scegli cosa aggiornare",
+            new String[]{"Aggiorna tutto","Solo posizione","Solo prezzi MIMIT"},
+            new String[]{"Posizione e prezzi dei distributori","Rileva la posizione e ricalcola le distanze","Scarica i prezzi ufficiali aggiornati"},
+            new int[]{R.drawable.i_refresh,R.drawable.i_location,R.drawable.i_trend},0,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){
                 if(w==0||w==1){denied=false;start(true);}
                 if(w==0||w==2)refreshPrices(true);
-            }}).setNegativeButton("Annulla",null).create();
-        refreshDialog.show();
+            }});
     }
 
+    private void installPullIndicator(Ui.Page page){
+        pullPill=Ui.row(this);pullPill.setGravity(Gravity.CENTER_VERTICAL);
+        pullPill.setPadding(Ui.dp(this,14),Ui.dp(this,9),Ui.dp(this,16),Ui.dp(this,9));
+        pullPill.setBackground(Ui.shape(this,Ui.SECONDARY_CONTAINER,24));pullPill.setElevation(Ui.dp(this,6));
+        pullIcon=new ImageView(this);pullIcon.setImageResource(R.drawable.i_refresh);pullIcon.setColorFilter(Ui.ON_SECONDARY_CONTAINER);
+        pullPill.addView(pullIcon,new LinearLayout.LayoutParams(Ui.dp(this,22),Ui.dp(this,22)));
+        pullLabel=Ui.text(this,"Trascina per aggiornare",13,Ui.ON_SECONDARY_CONTAINER);pullLabel.setPadding(Ui.dp(this,8),0,0,0);pullPill.addView(pullLabel);
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);lp.topMargin=Ui.dp(this,54);page.root.addView(pullPill,lp);
+        pullPill.setVisibility(View.GONE);pullPill.setAlpha(0);
+        if(pullTriggered)drawPull(pullFraction);
+    }
+    private void drawPull(float fraction){
+        pullFraction=Math.max(0,Math.min(1.3f,fraction));
+        if(pullPill==null||dashboardScroll==null)return;
+        float amount=Math.min(1,pullFraction);
+        pullPill.animate().cancel();dashboardScroll.animate().cancel();
+        pullPill.setVisibility(View.VISIBLE);pullPill.setAlpha(Math.min(1,amount*2.5f));
+        pullPill.setTranslationY(Ui.dp(this,12)*amount-Ui.dp(this,18)*(1-amount));
+        dashboardScroll.setTranslationY(Ui.dp(this,52)*amount);
+        pullIcon.setRotation(270*amount);
+        pullLabel.setText(amount>=1?"Rilascia per aggiornare":"Trascina per aggiornare");
+    }
+    private void settlePull(){
+        pullFraction=0;pullArmed=false;
+        if(dashboardScroll!=null)dashboardScroll.animate().translationY(0).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        if(pullPill!=null){final View pill=pullPill;pill.animate().alpha(0).translationY(-Ui.dp(this,16)).setDuration(150).withEndAction(new Runnable(){public void run(){if(pullFraction==0)pill.setVisibility(View.GONE);}}).start();}
+    }
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){
         int action=e.getActionMasked();
         if(action==android.view.MotionEvent.ACTION_DOWN){
-            pullTriggered=false;pullEligible=false;
+            pullTriggered=false;pullEligible=false;pullArmed=false;pullFraction=0;
             if(dashboardScroll!=null&&Prefs.setupDone(this)&&dashboardScroll.getScrollY()==0){
                 int[] xy=new int[2];dashboardScroll.getLocationOnScreen(xy);
                 pullX=e.getRawX();pullY=e.getRawY();
                 pullEligible=pullY>=xy[1]&&pullY<xy[1]+dashboardScroll.getHeight()&&pullX>=xy[0]&&pullX<xy[0]+dashboardScroll.getWidth();
             }
-        }else if(action==android.view.MotionEvent.ACTION_POINTER_DOWN){pullEligible=false;}
-        else if(action==android.view.MotionEvent.ACTION_MOVE&&pullEligible&&!pullTriggered){
+        }else if(action==android.view.MotionEvent.ACTION_POINTER_DOWN){
+            pullEligible=false;if(pullTriggered){pullArmed=false;settlePull();return true;}
+        }else if(action==android.view.MotionEvent.ACTION_MOVE&&pullEligible&&!pullTriggered){
             float dx=e.getRawX()-pullX,dy=e.getRawY()-pullY;
-            if(dy<-Ui.dp(this,12)||Math.abs(dx)>Math.max(Ui.dp(this,24),dy))pullEligible=false;
-            else if(dy>Ui.dp(this,90)&&dy>Math.abs(dx)*1.5f&&dashboardScroll!=null&&dashboardScroll.getScrollY()==0){
-                pullTriggered=true;pullEligible=false;
+            if(dy<-Ui.dp(this,10)||Math.abs(dx)>Math.max(Ui.dp(this,22),dy))pullEligible=false;
+            else if(dy>Ui.dp(this,16)&&dy>Math.abs(dx)*1.5f&&dashboardScroll!=null&&dashboardScroll.getScrollY()==0){
+                pullTriggered=true;
                 android.view.MotionEvent cancel=android.view.MotionEvent.obtain(e);cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);
-                super.dispatchTouchEvent(cancel);cancel.recycle();return true;
+                super.dispatchTouchEvent(cancel);cancel.recycle();
             }
         }
         if(pullTriggered){
-            if(action==android.view.MotionEvent.ACTION_UP){pullTriggered=false;showRefreshMenu();}
-            else if(action==android.view.MotionEvent.ACTION_CANCEL)pullTriggered=false;
+            if(action==android.view.MotionEvent.ACTION_MOVE&&pullEligible&&e.getPointerCount()==1){
+                float fraction=(e.getRawY()-pullY)/Ui.dp(this,96);boolean ready=fraction>=1;
+                if(ready&&!pullArmed&&pullPill!=null)pullPill.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                pullArmed=ready;drawPull(fraction);
+            }else if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){
+                boolean open=action==android.view.MotionEvent.ACTION_UP&&pullArmed&&pullEligible;
+                pullTriggered=false;pullEligible=false;settlePull();if(open)showRefreshMenu();
+            }
             return true;
         }
         if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL)pullEligible=false;
@@ -652,6 +693,7 @@ public class MainActivity extends Activity {
         Ui.Page page = Ui.page(this, "Rifornimento", false);
         final android.widget.ScrollView scroll = (android.widget.ScrollView) page.content.getParent();
         dashboardScroll = scroll;
+        installPullIndicator(page);
         if (oldScroll > 0) scroll.post(new Runnable(){public void run(){if(dashboardScroll == scroll) scroll.scrollTo(0,oldScroll);}});
         final int currentLevel=Prefs.fillLevel(this);
         LinearLayout fuelHeader=Ui.row(this);
@@ -739,7 +781,7 @@ public class MainActivity extends Activity {
         TextView fuelSelect=Ui.chip(this,Fuel.NAMES[fuel]+" ▾",true);
         fuelSelect.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),0);
         fuelSelect.setOnClickListener(new View.OnClickListener(){public void onClick(View w){
-            new AlertDialog.Builder(MainActivity.this).setTitle("Carburante").setSingleChoiceItems(Fuel.NAMES,fuel,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){Prefs.setFuel(MainActivity.this,n);visibleOthers=20;visibleMissing=10;d.dismiss();render();}}).setNegativeButton("Chiudi",null).show();
+            Ui.choiceSheet(MainActivity.this,"Carburante",null,Fuel.NAMES,null,null,fuel,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){Prefs.setFuel(MainActivity.this,n);visibleOthers=20;visibleMissing=10;render();}});
         }});
         filters.addView(fuelSelect,new LinearLayout.LayoutParams(0,-2,1));
         if(fuel<2){
@@ -747,7 +789,7 @@ public class MainActivity extends Activity {
             modeSelect.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),0);
             modeSelect.setOnClickListener(new View.OnClickListener(){public void onClick(View w){
                 final int[] choices={Fuel.AUTO,Fuel.SELF,Fuel.FULL};
-                new AlertDialog.Builder(MainActivity.this).setTitle("Modalità di rifornimento").setSingleChoiceItems(new String[]{"Automatico","Self","Servito"},mode==Fuel.AUTO?0:mode==Fuel.SELF?1:2,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){Prefs.setMode(MainActivity.this,choices[n]);visibleOthers=20;visibleMissing=10;d.dismiss();render();}}).setNegativeButton("Chiudi",null).show();
+                Ui.choiceSheet(MainActivity.this,"Modalità di rifornimento",null,new String[]{"Automatico","Self","Servito"},null,null,mode==Fuel.AUTO?0:mode==Fuel.SELF?1:2,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){Prefs.setMode(MainActivity.this,choices[n]);visibleOthers=20;visibleMissing=10;render();}});
             }});
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=Ui.dp(this,6);filters.addView(modeSelect,lp);
         }
@@ -893,6 +935,12 @@ public class MainActivity extends Activity {
         TextView toggle=Ui.text(this,summary+(statusExpanded?" ▴":" ▾"),12,warning?AMBER:Ui.MUTED);
         toggle.setGravity(Gravity.CENTER_VERTICAL);toggle.setMinHeight(Ui.dp(this,32));toggle.setFocusable(true);
         toggle.setOnClickListener(new View.OnClickListener(){public void onClick(View w){statusExpanded=!statusExpanded;render();}});
+        if(locating||pricesRefreshing||loading){
+            LinearLayout busy=Ui.row(this);busy.setPadding(0,Ui.dp(this,2),0,Ui.dp(this,2));
+            android.widget.ProgressBar spin=new android.widget.ProgressBar(this);spin.setIndeterminate(true);spin.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));
+            busy.addView(spin,new LinearLayout.LayoutParams(Ui.dp(this,16),Ui.dp(this,16)));
+            TextView busyText=Ui.text(this,locating&&pricesRefreshing?"Aggiornamento dati…":locating?"Aggiornamento posizione…":pricesRefreshing?"Aggiornamento prezzi…":"Ricalcolo distributori…",12,Ui.ACCENT);busyText.setPadding(Ui.dp(this,6),0,0,0);busy.addView(busyText);col.addView(busy);
+        }
         col.addView(toggle);if(statusExpanded||data==null){col.addView(info,Ui.wide(this,0));Button refresh=Ui.button(this,"Aggiorna dati",Ui.TEXT_ONLY);refresh.setOnClickListener(new View.OnClickListener(){public void onClick(View w){showRefreshMenu();}});col.addView(refresh,Ui.wide(this,0));}
     }
 

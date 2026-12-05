@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#111318</color>
-    <color name="accent">#A8C7FA</color>
+    <color name="bg">#141218</color>
+    <color name="accent">#D0BCFF</color>
     <color name="icon_bg">#0B6B4F</color>
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:colorPrimary">@color/bg</item>
@@ -15,5 +15,9 @@
     <style name="Dialog" parent="android:Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:windowBackground">@drawable/dialog_bg</item>
+    </style>
+    <style name="SheetMotion">
+        <item name="android:windowEnterAnimation">@anim/sheet_enter</item>
+        <item name="android:windowExitAnimation">@anim/sheet_exit</item>
     </style>
 </resources>
