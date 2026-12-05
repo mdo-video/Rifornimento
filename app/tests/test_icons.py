@@ -26,4 +26,6 @@ assert "final int tab=selected==0?0:selected==1?1:selected==3?2:3;" in ui
 assert "Class<?> target=dest==0?MainActivity.class:dest==1?HistoryActivity.class:dest==2?TripActivity.class:SettingsActivity.class;" in ui
 for p in (root/"src").rglob("*.java"):
     assert not re.search(r"R\.drawable\.nav_(home|route|history|settings)\b",p.read_text()),p
+assert "p.railHost.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER_HORIZONTAL);" in ui, "Tablet navigation must be vertically centered"
+assert "shell.addView(p.railHost,new LinearLayout.LayoutParams(" in ui
 print("Icon system: 19 canonical vectors, shared navigation OK")

@@ -190,7 +190,7 @@ final class Ui {
         p.root.setBackgroundColor(SURFACE);
         LinearLayout shell=row(a);shell.setGravity(Gravity.TOP);
         p.root.addView(shell,new FrameLayout.LayoutParams(-1,-1));
-        p.railHost=column(a);p.railHost.setVisibility(View.GONE);
+        p.railHost=column(a);p.railHost.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER_HORIZONTAL);p.railHost.setVisibility(View.GONE);
         p.railHost.setPadding(dp(a,8),dp(a,12),dp(a,8),dp(a,12));
         shell.addView(p.railHost,new LinearLayout.LayoutParams(dp(a,a.getResources().getConfiguration().fontScale>1.3f?120:88),-1));
         LinearLayout column = column(a);
