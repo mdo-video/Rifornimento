@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.mdovideo.rifornimento"
-    android:versionCode="51"
-    android:versionName="1.50">
+    android:versionCode="52"
+    android:versionName="1.51">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -36,6 +36,34 @@
         <receiver android:name=".InstallReceiver" android:exported="false" />
         <receiver android:name=".UpdateScheduleReceiver" android:exported="false">
             <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+        </receiver>
+        <receiver android:name=".FuelWidgets$Tank" android:label="@string/widget_tank" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tank" />
+        </receiver>
+        <receiver android:name=".FuelWidgets$Nearby" android:label="@string/widget_nearby" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_nearby" />
+        </receiver>
+        <receiver android:name=".FuelWidgets$Prices" android:label="@string/widget_prices" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_prices" />
+        </receiver>
+        <receiver android:name=".FuelWidgets$History" android:label="@string/widget_history" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_history" />
+        </receiver>
+        <receiver android:name=".FuelWidgets$Trip" android:label="@string/widget_trip" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_trip" />
+        </receiver>
+        <receiver android:name=".FuelWidgets$Actions" android:label="@string/widget_actions" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_actions" />
+        </receiver>
+        <receiver android:name=".FuelWidgets$Wide" android:label="@string/widget_wide" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_wide" />
         </receiver>
     </application>
 </manifest>

@@ -65,7 +65,7 @@ final class Prefs {
     static void setTankCapacity(Context c,double n){sp(c).edit().putFloat(tankKey(c),(float)n).apply();}
     static String fillKey(Context c){return "fill:"+tankKey(c);}
     static int fillLevel(Context c){return sp(c).getInt(fillKey(c),-1);}
-    static void setFillLevel(Context c,int level){sp(c).edit().putInt(fillKey(c),level).remove("range:"+tankKey(c)).apply();}
+    static void setFillLevel(Context c,int level){sp(c).edit().putInt(fillKey(c),level).remove("range:"+tankKey(c)).apply();FuelWidgets.redraw(c);}
     static int manualRange(Context c){return sp(c).getInt("range:"+tankKey(c),-1);}
     static void setManualRange(Context c,int km){if(km<0)sp(c).edit().remove("range:"+tankKey(c)).apply();else sp(c).edit().putInt("range:"+tankKey(c),km).apply();}
     static int rangeKm(Context c){int manual=manualRange(c);return manual>=0?manual:Fuel.rangeKm(tankCapacity(c),fillLevel(c),consumption(c));}
@@ -154,11 +154,11 @@ final class Prefs {
         entries.add(new History.Entry(System.currentTimeMillis(),euros,fuel(c)));
         List<Double> l=log(c);l.add(euros);
         while(l.size()>KEEP)l.remove(0);
-        sp(c).edit().putString("elog",encodeLog(l)).putString("history_v1",History.encode(entries)).apply();
+        sp(c).edit().putString("elog",encodeLog(l)).putString("history_v1",History.encode(entries)).apply();FuelWidgets.redraw(c);
     }
 
     static synchronized void clearLog(Context c) {
-        sp(c).edit().remove("elog").putString("history_v1","").apply();
+        sp(c).edit().remove("elog").putString("history_v1","").apply();FuelWidgets.redraw(c);
     }
 
     private static String encodeLog(List<Double> l) {

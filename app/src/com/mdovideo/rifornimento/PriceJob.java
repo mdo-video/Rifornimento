@@ -24,7 +24,7 @@ public class PriceJob extends JobService {
             boolean retry=false;
             try{if(!Thread.currentThread().isInterrupted())retry=!Fuel.refreshCache(getFilesDir(),false);}
             catch(Exception e){retry=true;android.util.Log.w("Rifornimento","Prezzi in background",e);}
-            if(!Thread.currentThread().isInterrupted())jobFinished(params,retry);
+            if(!Thread.currentThread().isInterrupted()){FuelWidgets.refreshSaved(PriceJob.this);jobFinished(params,retry);}
         }});
         worker.start();return true;
     }

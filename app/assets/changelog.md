@@ -1,7 +1,7 @@
-# Rifornimento 1.50
+# Rifornimento 1.51
 
-- Notifica della nuova versione appena rilevata, prima del download APK, anche in background.
-- Un solo avviso per versione; testo aggiornato silenziosamente quando il file è pronto, se la notifica è ancora visibile.
-- Tocco sulla notifica apre Aggiornamenti con note e stato download.
-- Controlli periodici ogni 15 minuti in background (soggetti alla pianificazione Android), ogni 5 minuti circa nella Home attiva; ripristino pianificazione dopo aggiornamento e riavvio.
-- Stato permessi e ultimo controllo riuscito nella schermata Aggiornamenti. Nessun servizio permanente o push esterno.
+- Corretto il calcolo Viaggio: OSRM restituisce una tratta in meno rispetto ai punti; aggiunti test per itinerario diretto e con sosta.
+- Sette widget Android: Serbatoio, Convenienza, Prezzi in zona, Storico, Viaggio, Azioni rapide e Rifornimento esteso.
+- Widget con palette Material 3, scorciatoie alle sezioni e navigazione Google Maps.
+- Dati locali e ultima posizione disponibile; aggiornamento con l'app e job prezzi, niente GPS in background per i widget. Dati non recenti o cambiati richiedono apertura dell'app.
+- Ultimo viaggio salvato per riaprire gli indirizzi, non una nuova navigazione automatica.

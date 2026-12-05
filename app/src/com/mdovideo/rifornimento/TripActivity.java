@@ -37,14 +37,15 @@ public class TripActivity extends Activity {
         LinearLayout c=page.content;c.setPadding(Ui.dp(this,20),Ui.dp(this,4),Ui.dp(this,20),Ui.dp(this,16));
         tripForm=Ui.column(this);c.addView(tripForm);
         origin=new EditText(this);origin.setSingleLine(true);origin.setHint("Posizione attuale");
-        destination=new EditText(this);destination.setSingleLine(true);destination.setHint("Dove vuoi andare?");
+        if(getIntent().getBooleanExtra("widget_trip",false)){origin.setText(FuelWidgets.lastTripOrigin(this));round=FuelWidgets.lastTripRound(this);}
+        destination=new EditText(this);destination.setSingleLine(true);destination.setHint("Dove vuoi andare?");if(getIntent().getBooleanExtra("widget_trip",false))destination.setText(FuelWidgets.lastTripDestination(this));
         tripForm.addView(addressRow("Partenza",origin,R.drawable.i_locate),Ui.wide(this,4));
         View divider=new View(this);divider.setBackgroundColor(Ui.OUTLINE_VARIANT);
         LinearLayout.LayoutParams rule=new LinearLayout.LayoutParams(-1,Ui.dp(this,1));rule.topMargin=Ui.dp(this,6);rule.bottomMargin=Ui.dp(this,6);tripForm.addView(divider,rule);
         tripForm.addView(addressRow("Destinazione",destination,R.drawable.i_location),Ui.wide(this,4));
         amount=new EditText(this);amount.setSingleLine(true);amount.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);amount.setText(Fuel.e2(Prefs.budget(this)));
         LinearLayout modes=Ui.row(this);
-        roundButton=tripChip("Solo andata ▾",true);fullButton=tripChip(budgetLabel(),false);
+        roundButton=tripChip(round?"Andata e ritorno ▾":"Solo andata ▾",true);fullButton=tripChip(budgetLabel(),false);
         modes.addView(roundButton,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=Ui.dp(this,8);modes.addView(fullButton,lp);tripForm.addView(modes,Ui.wide(this,14));
         roundButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)Ui.choiceSheet(TripActivity.this,"Tipo di viaggio",null,new String[]{"Solo andata","Andata e ritorno"},null,null,round?1:0,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){round=n==1;roundButton.setText(round?"Andata e ritorno ▾":"Solo andata ▾");results.removeAllViews();status.setText("");}});}});
         fullButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)editBudget();}});
@@ -178,6 +179,7 @@ public class TripActivity extends Activity {
     private void showResults(TripRouting.Place a,TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,List<TripLogic.Result> found,int tested,int candidates,int errors,String date,double reference,boolean fill,boolean range,int fuel,int mode,double euros,double capacity,int level,int manualRange,double consumption,boolean auto){
         double km=out.km+(back==null?0:back.km),minutes=out.minutes+(back==null?0:back.minutes);
         status.setText(Fuel.n1(km)+" km · "+(Math.round(minutes)/60>0?Math.round(minutes)/60+" h ":"")+Math.round(minutes)%60+" min stimati");
+        FuelWidgets.saveTrip(this,origin.getText().toString(),destination.getText().toString(),b.label,km,back!=null);
         results.removeAllViews();collapseForm();
         results.addView(Ui.text(this,a.label+" – "+b.label,13,Ui.MUTED),Ui.wide(this,4));
         if(!range)results.addView(Ui.text(this,"Capacità o livello non noti: verifica lo spazio per il rifornimento dalla Home.",13,Ui.DANGER),Ui.wide(this,4));
@@ -233,7 +235,7 @@ public class TripActivity extends Activity {
     }
     private void showNoStop(final TripRouting.Place a,final TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,double cap,int level,int manualRange,double consumption){
         final boolean round=back!=null;double km=out.km+(round?back.km:0),minutes=out.minutes+(round?back.minutes:0);
-        status.setText(Fuel.n1(km)+" km · "+Math.round(minutes)+" min stimati");results.removeAllViews();collapseForm();
+        status.setText(Fuel.n1(km)+" km · "+Math.round(minutes)+" min stimati");FuelWidgets.saveTrip(this,origin.getText().toString(),destination.getText().toString(),b.label,km,round);results.removeAllViews();collapseForm();
         results.addView(Ui.text(this,a.label+" – "+b.label,13,Ui.MUTED),Ui.wide(this,4));
         LinearLayout card=Ui.card(this);card.addView(Ui.text(this,"Nessun rifornimento necessario",20,Ui.TEXT));card.addView(Ui.text(this,"Autonomia stimata sufficiente con riserva. Spesa alla pompa prevista: 0 €.",13,Ui.MUTED),Ui.wide(this,6));
         Button map=Ui.button(this,"Indicazioni",Ui.FILLED);map.setOnClickListener(new View.OnClickListener(){public void onClick(View w){openMap(a,b,null,round);}});card.addView(map,Ui.wide(this,8));results.addView(card,Ui.wide(this,6));

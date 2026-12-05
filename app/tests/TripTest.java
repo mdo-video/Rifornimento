@@ -35,6 +35,9 @@ public class TripTest{
         check(TripLogic.required(574.7,4.2,37.1,70,-1)>0,"reserve needs top-up");
         c.leg=0;r=TripLogic.evaluate(c,route(200,200),null,route(200,20,180),0,0,5,2,5,40,25,false,-1,true);
         check(r!=null&&Math.abs(r.quantity-2)<1e-8&&Math.abs(r.arrivalFuel-2)<1e-8,"automatic topup reserve");
+        check(TripLogic.validRouteShape(2,1,20,45.8,43),"direct OSRM route: two points one leg");
+        check(TripLogic.validRouteShape(3,2,20,46.2,45),"waypoint route: three points two legs");
+        check(!TripLogic.validRouteShape(2,2,20,45.8,43),"reject inconsistent leg count");
         System.out.println("Trip logic tests OK");
     }
 }

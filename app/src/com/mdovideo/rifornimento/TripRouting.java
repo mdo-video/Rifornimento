@@ -135,7 +135,7 @@ final class TripRouting {
         double[] km=new double[segments.length()],minutes=new double[km.length];
         for(int i=0;i<km.length;i++){km[i]=segments.getJSONObject(i).getDouble("distance")/1000;minutes[i]=segments.getJSONObject(i).getDouble("duration")/60;if(!(km[i]>=0)||!Double.isFinite(minutes[i])||minutes[i]<0)throw new IOException("Percorso non valido");}
         double total=route.getDouble("distance")/1000,time=route.getDouble("duration")/60;
-        if(geometry.size()<2||km.length!=count||!(total>0)||!Double.isFinite(time)||time<0)throw new IOException("Percorso non valido");
+        if(!TripLogic.validRouteShape(count,km.length,geometry.size(),total,time))throw new IOException("Percorso non valido");
         return new TripLogic.Route(geometry,total,time,km,minutes);
     }
 }

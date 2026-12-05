@@ -2,6 +2,7 @@ package com.mdovideo.rifornimento;
 import java.util.*;
 final class TripLogic {
     static final double CORRIDOR=3.0;
+    static boolean validRouteShape(int points,int legs,int geometry,double km,double minutes){return points>=2&&legs==points-1&&geometry>=2&&Double.isFinite(km)&&km>0&&Double.isFinite(minutes)&&minutes>=0;}
     static final double MINUTE_VALUE=.15;
     static final int MAX_CANDIDATES=6;
     static final long FRESH_MS=7L*24*60*60*1000;

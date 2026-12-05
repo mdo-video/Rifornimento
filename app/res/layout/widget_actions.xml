@@ -1,0 +1,4 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="6dp" android:background="@drawable/widget_surface">
+<TextView android:id="@+id/widget_action_one" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:text="Registra spesa" android:textSize="12sp" android:textStyle="bold" android:textColor="#381E72" android:background="@drawable/widget_button"/>
+<TextView android:id="@+id/widget_action_two" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="3dp" android:gravity="center" android:text="Aggiorna livello" android:textSize="12sp" android:textColor="#D0BCFF"/>
+</LinearLayout>

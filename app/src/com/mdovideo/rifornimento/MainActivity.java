@@ -128,6 +128,7 @@ public class MainActivity extends Activity {
             return;
         }
         handleUpdateIntent();
+        handleWidgetIntent();
         beginTracking();
         if(latestFix==null||System.currentTimeMillis()-latestFix.getTime()>REFRESH_AFTER)start(false);else render();
         checkPriceCache();ui.removeCallbacks(priceTick);ui.postDelayed(priceTick,60000L);
@@ -151,6 +152,12 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleUpdateIntent();
+        if(Prefs.setupDone(this))handleWidgetIntent();
+    }
+
+    private void handleWidgetIntent(){
+        String action=getIntent().getStringExtra("widget_action");if(action==null)return;getIntent().removeExtra("widget_action");
+        if("level".equals(action))budgetDialog();else if("refuel".equals(action))recordRefuel();else if("refresh".equals(action))showRefreshMenu();
     }
 
     private void handleUpdateIntent() {
@@ -729,6 +736,7 @@ public class MainActivity extends Activity {
         }}).start();
     }
     private void render() {
+        FuelWidgets.redraw(this);
         if (!Prefs.setupDone(this)) {
             welcome();
             return;
@@ -882,6 +890,7 @@ public class MainActivity extends Activity {
             TextView limit=Ui.text(this,"Budget oltre il pieno · max stimato "+Fuel.e2(maxBudget)+" € ("+litresText(litres)+(fuel==3?" kg":" L")+") ▾",12,AMBER);
             limit.setMinHeight(Ui.dp(this,32));limit.setGravity(Gravity.CENTER_VERTICAL);limit.setOnClickListener(new View.OnClickListener(){public void onClick(View w){budgetDialog();}});col.addView(limit,Ui.wide(this,2));
         }
+        if(lastPosition!=null)FuelWidgets.snapshot(this,data,lastPosition,litres,cons,isFullTank());
         if(litres>.001)addResults(col,fuel,mode,litres,cons);
         else col.addView(Ui.text(this,"Serbatoio pieno secondo il livello indicato. Modifica il livello per confrontare i distributori.",14,Ui.MUTED),Ui.wide(this,8));
         addRefuelButton(page);
@@ -1513,11 +1522,7 @@ public class MainActivity extends Activity {
         openDirections(s);
     }
 
-    private void addRefuelButton(Ui.Page page) {
-        Button b = Ui.button(this, "Ho fatto rifornimento", Ui.FILLED);
-        Ui.icon(b, R.drawable.i_fuel);
-        b.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
+    private void recordRefuel(){
                 Ui.askRefuel(MainActivity.this,
                         new Ui.NumberCallback() {
                             public void onNumber(double value) {
@@ -1531,6 +1536,14 @@ public class MainActivity extends Activity {
                                 render();
                             }
                         });
+    }
+
+    private void addRefuelButton(Ui.Page page) {
+        Button b = Ui.button(this, "Ho fatto rifornimento", Ui.FILLED);
+        Ui.icon(b, R.drawable.i_fuel);
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                recordRefuel();
             }
         });
         page.bottom.setVisibility(View.VISIBLE);
