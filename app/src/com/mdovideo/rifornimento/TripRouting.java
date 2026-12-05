@@ -22,8 +22,9 @@ final class TripRouting {
         Cached(TripLogic.Route r){time=System.currentTimeMillis();route=r;}
     }
     static final class Place{
-        final String label;final TripLogic.Point point;
-        Place(String s,double a,double b){label=s;point=new TripLogic.Point(a,b);}
+        final String label;final TripLogic.Point point;final boolean locality;
+        Place(String s,double a,double b){this(s,a,b,false);}
+        Place(String s,double a,double b,boolean city){label=s;point=new TripLogic.Point(a,b);locality=city;}
     }
     private final Context context;
     private final String base;
@@ -86,7 +87,8 @@ final class TripRouting {
             if(!ad.hasLatitude()||!ad.hasLongitude()||!italy(ad.getLatitude(),ad.getLongitude()))continue;
             String label=ad.getAddressLine(0);if(label==null||label.trim().isEmpty())label=query;
             boolean duplicate=false;for(Place p:out)if(Fuel.haversine(p.point.lat,p.point.lng,ad.getLatitude(),ad.getLongitude())<.015)duplicate=true;
-            if(!duplicate)out.add(new Place(label,ad.getLatitude(),ad.getLongitude()));
+            boolean city=TripLogic.localityQuery(query,ad.getLocality());
+            if(!duplicate)out.add(new Place(label,ad.getLatitude(),ad.getLongitude(),city));
         }
         return out;
     }
@@ -165,10 +167,11 @@ final class TripRouting {
         remember(key,result);
         return result;
     }
-    // Recovery is explicitly requested, local only, limited to 8 alternative endpoints.
+    // Local recovery never changes the requested destination without confirmation.
+    // City-centre searches allow a wider radius than precise addresses.
     Place recoverArrival(Place from,Place target,boolean round,LegProgress callback)throws Exception{
         if(!embedded)throw new IOException("BRouter: recupero disponibile solo nel motore integrato.");
-        List<TripLogic.Point> candidates=TripLogic.nearbyArrival(target.point);int checked=0;
+        List<TripLogic.Point> candidates=target.locality?TripLogic.cityArrival(target.point):TripLogic.nearbyArrival(target.point);int checked=0;
         for(TripLogic.Point point:candidates){
             if(Thread.currentThread().isInterrupted())throw new InterruptedException();
             if(callback!=null)callback.completed(checked,candidates.size());
@@ -176,14 +179,14 @@ final class TripRouting {
                 if(!italy(point.lat,point.lng)||!new File(EmbeddedRouting.segments(context),EmbeddedRouting.tile(point)).isFile())continue;
                 TripLogic.Route out=route(from.point,point);
                 TripLogic.Point road=out.points.get(out.points.size()-1);
-                if(!TripLogic.acceptableArrival(target.point,point,road))continue;
+                if(!TripLogic.acceptableArrival(target.point,point,road,target.locality))continue;
                 if(round){
                     TripLogic.Route back=route(point,from.point);
-                    if(!TripLogic.acceptableArrival(target.point,point,back.points.get(0)))continue;
+                    if(!TripLogic.acceptableArrival(target.point,point,back.points.get(0),target.locality))continue;
                 }
                 return new Place(target.label+" · arrivo alternativo ("+Math.round(Fuel.haversine(target.point.lat,target.point.lng,point.lat,point.lng)*1000)+" m circa)",point.lat,point.lng);
             }catch(RoutingFailure e){
-                if(e.kind==RoutingFailure.MEMORY||e.kind==RoutingFailure.TIMEOUT||e.kind==RoutingFailure.DAMAGED)throw e;
+                if(e.kind==RoutingFailure.MEMORY||e.kind==RoutingFailure.TIMEOUT||e.kind==RoutingFailure.DAMAGED||e.kind==RoutingFailure.MISSING||e.kind==RoutingFailure.UNKNOWN)throw e;
             }catch(IOException e){
                 if(!"BRouter: punto troppo distante dalla strada.".equals(e.getMessage()))throw e;
             }finally{checked++;if(callback!=null)callback.completed(checked,candidates.size());}
@@ -199,7 +202,8 @@ final class TripRouting {
             if(leg==null){root=readCache(key);if(root!=null)try{leg=parseRoute(root,2);}catch(Exception e){try{cacheFile(key).delete();}catch(Exception ignored){}}}
             if(leg==null){root=embedded?EmbeddedRouting.leg(context,points[i],points[i+1],profile):BRouterRouting.leg(context,points[i],points[i+1]);leg=parseRoute(root,2);fetched=true;}
             double startLimit=i==0?.35:.08,endLimit=i==points.length-2?.35:.08;
-            if(Fuel.haversine(points[i].lat,points[i].lng,leg.points.get(0).lat,leg.points.get(0).lng)>startLimit||Fuel.haversine(points[i+1].lat,points[i+1].lng,leg.points.get(leg.points.size()-1).lat,leg.points.get(leg.points.size()-1).lng)>endLimit)throw new IOException("BRouter: punto troppo distante dalla strada.");
+            if(Fuel.haversine(points[i].lat,points[i].lng,leg.points.get(0).lat,leg.points.get(0).lng)>startLimit)throw new RoutingFailure(RoutingFailure.START,"","aggancio iniziale oltre la distanza consentita","partenza troppo distante dalla strada utilizzabile.");
+            if(Fuel.haversine(points[i+1].lat,points[i+1].lng,leg.points.get(leg.points.size()-1).lat,leg.points.get(leg.points.size()-1).lng)>endLimit)throw new RoutingFailure(RoutingFailure.END,"","aggancio finale oltre la distanza consentita","destinazione troppo distante dalla strada utilizzabile.");
             if(fetched)saveCache(key,root);remember(key,leg);
             legs.add(leg);if(callback!=null)callback.completed(i+1,points.length-1);
         }

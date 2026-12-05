@@ -142,6 +142,13 @@ public class TripTest{
         TripLogic.Point city=new TripLogic.Point(43.77,11.25);
         List<TripLogic.Point> arrivalOptions=TripLogic.nearbyArrival(city);
         check(arrivalOptions.size()==8,"bounded arrival alternatives");
+        check(TripLogic.localityQuery("Firenze","Firenze")&&TripLogic.localityQuery("Firenze, Italia","Firenze"),"city centre query");
+        check(!TripLogic.localityQuery("Viale Belfiore, Firenze","Firenze")&&!TripLogic.localityQuery("43.77,11.25","Firenze")&&!TripLogic.localityQuery("Firenze, Via Roma","Firenze"),"precise address or coordinate remains narrow");
+        List<TripLogic.Point> cityOptions=TripLogic.cityArrival(city);
+        check(cityOptions.size()==12,"bounded wider city recovery");
+        TripLogic.Point wide=cityOptions.get(4);
+        check(Fuel.haversine(city.lat,city.lng,wide.lat,wide.lng)>1.0&&TripLogic.acceptableArrival(city,wide,wide,true)&&!TripLogic.acceptableArrival(city,wide,wide,false),"city recovery does not loosen exact address");
+        check(!TripLogic.acceptableArrival(city,new TripLogic.Point(43.80,11.25),new TripLogic.Point(43.80,11.25),true),"reject distant city recovery");
         for(TripLogic.Point option:arrivalOptions){
             double distance=Fuel.haversine(city.lat,city.lng,option.lat,option.lng);
             check(distance>=.149&&distance<=.301,"nearby endpoint radius");

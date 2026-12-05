@@ -3,6 +3,30 @@ import java.util.*;
 final class TripLogic {
     static final double CORRIDOR=3.0;
     // A small bounded set of alternative arrival coordinates; none is accepted without road routing.
+    // Only a query naming the locality itself permits a wider city-centre recovery.
+    static boolean localityQuery(String query,String locality){
+        if(query==null||locality==null||locality.trim().isEmpty())return false;
+        String[] parts=query.split(",",-1);
+        if(!placeName(parts[0]).equals(placeName(locality)))return false;
+        for(int i=1;i<parts.length;i++){
+            String suffix=placeName(parts[i]);
+            if(!suffix.equals("italia")&&!suffix.equals("italy")&&!suffix.matches("[a-z]{2}"))return false;
+        }
+        return true;
+    }
+    private static String placeName(String s){return java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+","").trim().replaceAll("\\s+"," ").toLowerCase(Locale.ROOT);}
+    static List<Point> cityArrival(Point target){
+        List<Point> points=new ArrayList<Point>();
+        double scale=Math.cos(Math.toRadians(target.lat));
+        if(!Double.isFinite(scale)||Math.abs(scale)<.1||!Double.isFinite(target.lng))return points;
+        // The narrow search already fails for some restricted historic centres.
+        // Try eight wider points first, then four nearer points; bounded, no silent substitution.
+        for(double radius:new double[]{.65,1.35,.30})for(int i=0;i<4;i++){
+            double angle=i*Math.PI/2+(radius==1.35?Math.PI/4:0);
+            points.add(new Point(target.lat+radius*Math.cos(angle)/111.195,target.lng+radius*Math.sin(angle)/(111.195*scale)));
+        }
+        return points;
+    }
     static List<Point> nearbyArrival(Point target){
         List<Point> points=new ArrayList<Point>();
         double scale=Math.cos(Math.toRadians(target.lat));
@@ -14,7 +38,10 @@ final class TripLogic {
         return points;
     }
     static boolean acceptableArrival(Point target,Point candidate,Point road){
-        return Fuel.haversine(target.lat,target.lng,road.lat,road.lng)<=.40
+        return acceptableArrival(target,candidate,road,false);
+    }
+    static boolean acceptableArrival(Point target,Point candidate,Point road,boolean locality){
+        return Fuel.haversine(target.lat,target.lng,road.lat,road.lng)<=(locality?1.50:.40)
             &&Fuel.haversine(candidate.lat,candidate.lng,road.lat,road.lng)<=.08;
     }
     // A single stop cannot supply more than the usable capacity above the reserve.

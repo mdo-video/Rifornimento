@@ -54,3 +54,6 @@ Initial tank below reserve is valid data, but its usable range is zero until rep
 
 ## 1.70.7
 Presentation-only changes to mixed and multi-stop plans, no-stop summary and ACI panel. Fuel distances shown from existing replay events; no changes to route scoring, reserve or purchase logic. Navigation actions grouped by leg. Footer shared across primary tabs. Single-stop alternative details preserved. Visual/device validation pending.
+
+## 1.70.8
+A locality-only query matching the Android geocoder locality permits an automatic, bounded offline recovery on destination island failures (12 candidate points; road endpoint within 1.5 km of original and 80 m of candidate). Explicit address and coordinate queries retain manual recovery within 400 m. The user must confirm the new point; legal access and parking are not guaranteed. Missing/damaged maps and resource errors are propagated; no online routing fallback. Real-map verification pending.

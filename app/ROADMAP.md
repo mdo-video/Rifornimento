@@ -76,3 +76,6 @@ Un serbatoio sotto riserva non blocca l'altro. Non viene consumato finché un ri
 
 ### 1.70.7 — gerarchia visiva Viaggio
 Riepilogo principale con spesa, distanza, durata, soste; itinerario compatto diviso per direzione, dettagli espandibili, bilancio a serbatoi, ACI secondaria e dettagli tecnici. Footer condiviso con pannello arrotondato e indicatore viola come mockup approvato. Motore bifuel e monocarburante invariati; revisione grafica complessiva 1.90 resta prevista. Verifica Android su diverse larghezze e font necessaria.
+
+### 1.70.8 — recupero destinazioni generiche
+Distingue la ricerca per nome di località riconosciuta dal geocoder da un indirizzo preciso. Per errore di destinazione isolata il motore integrato prova automaticamente un massimo di 12 punti, entro 1,5 km dal centro, senza passare a routing online. Conferma obbligatoria prima di usare un punto diverso. Indirizzi precisi mantengono limite 400 m e recupero su richiesta. Nessuna modifica al motore rifornimenti o al footer 1.70.7. Il caso Firenze non è garantito: test reali necessari.

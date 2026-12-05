@@ -185,10 +185,12 @@ public class TripActivity extends Activity {
     }
     private void cancel(){generation++;if(worker!=null)worker.interrupt();stopLocation();setBusy(false);status.setText("Calcolo annullato.");}
     private void fail(int token,String message){if(token!=generation||isDestroyed())return;stopLocation();setBusy(false);status.setText(message);}
-    private void routingFailed(int token,Exception error,double euros){
+    private void routingFailed(int token,Exception error,double euros){routingFailed(token,error,euros,true);}
+    private void routingFailed(int token,Exception error,double euros,boolean autoCity){
         fail(token,"Calcolo non riuscito. "+safe(error));
         if(token!=generation||isDestroyed()||!(error instanceof RoutingFailure))return;
         RoutingFailure failure=(RoutingFailure)error;
+        if(autoCity&&failure.kind==RoutingFailure.END&&TripRouting.embedded(this)&&start!=null&&end!=null&&end.locality){recoverArrival(start,end,euros);return;}
         LinearLayout help=Ui.card(this);
         if(failure.kind==RoutingFailure.MISSING&&!failure.tile.isEmpty()){
             Button maps=Ui.button(this,"Scarica mappa "+failure.tile,Ui.FILLED);
@@ -201,7 +203,7 @@ public class TripActivity extends Activity {
             final String originText=origin.getText().toString(),destinationText=destination.getText().toString();
             if(failure.kind==RoutingFailure.END&&TripRouting.embedded(this)&&start!=null&&end!=null){
                 final TripRouting.Place from=start,target=end;
-                Button recover=Ui.button(this,"Cerca un arrivo raggiungibile",Ui.FILLED);
+                Button recover=Ui.button(this,target.locality?"Cerca un arrivo in città":"Cerca un arrivo raggiungibile",Ui.FILLED);
                 recover.setOnClickListener(v->{
                     if(token!=generation||busy)return;
                     if(!originText.equals(origin.getText().toString())||!destinationText.equals(destination.getText().toString())){begin();return;}
@@ -226,7 +228,7 @@ public class TripActivity extends Activity {
         if(!TripRouting.embedded(this)||busy)return;
         final boolean rtn=round;final int policy=tripPolicy();
         results.removeAllViews();setBusy(true);final int token=++generation;
-        phase(0,"Ricerca arrivo","Verifico punti vicini alla destinazione…");
+        phase(0,"Ricerca arrivo",target.locality?"Cerco un accesso stradale vicino al centro…":"Verifico punti vicini alla destinazione…");
         final TripRouting api=new TripRouting(this);
         worker=new Thread(()->{
             try{
@@ -234,11 +236,11 @@ public class TripActivity extends Activity {
                 ui.post(()->{
                     if(token!=generation||isDestroyed()||isFinishing())return;
                     setBusy(false);
-                    if(alternative==null){chosenDestination=null;previousDestination="";status.setText("Nessun arrivo alternativo verificato entro circa 400 m. Inserisci una via o un parcheggio accessibile.");destination.requestFocus();return;}
+                    if(alternative==null){chosenDestination=null;previousDestination="";status.setText("Nessun arrivo alternativo verificato entro "+(target.locality?"1,5 km dal centro":"400 m dall'indirizzo")+". Scegli una via o un parcheggio accessibile.");destination.requestFocus();return;}
                     if(policy!=tripPolicy()||rtn!=round||!TripRouting.embedded(this)){status.setText("Opzioni cambiate. Pianifica nuovamente.");return;}
                     status.setText("Trovato un arrivo alternativo.");
                     new AlertDialog.Builder(this).setTitle("Arrivo alternativo trovato")
-                        .setMessage(alternative.label+"\n\nPercorso stradale verificato"+(rtn?" in entrambe le direzioni":"")+". Il punto non coincide con la destinazione originale. Verifica accesso e parcheggio.\n"+String.format(Locale.US,"%.6f, %.6f",alternative.point.lat,alternative.point.lng))
+                         .setMessage(alternative.label+"\n\nPercorso stradale verificato"+(rtn?" in entrambe le direzioni":"")+". Il punto non coincide con la destinazione originale. Verifica accesso e parcheggio.\n"+String.format(Locale.US,"%.6f, %.6f",alternative.point.lat,alternative.point.lng))
                         .setNegativeButton("Annulla",(d,w)->{status.setText("Destinazione originale mantenuta.");})
                         .setPositiveButton("Usa questo arrivo",(d,w)->{
                             if(token!=generation||busy||isDestroyed()||isFinishing())return;
@@ -248,7 +250,7 @@ public class TripActivity extends Activity {
                             status.setText("Arrivo alternativo selezionato. Pianifica il viaggio.");begin();
                         }).show();
                 });
-            }catch(Exception e){if(!Thread.currentThread().isInterrupted())ui.post(()->routingFailed(token,e,euros));}
+            }catch(Exception e){if(!Thread.currentThread().isInterrupted())ui.post(()->routingFailed(token,e,euros,false));}
         },"trip-arrival-recovery");worker.start();
     }
     private void refreshVehicleLabel(){if(vehicleLabel==null)return;if(tripFuelLabel!=null)tripFuelLabel.setText("Carburante: "+dualLabel()+" ▾");
