@@ -169,7 +169,7 @@ public class TripActivity extends Activity {
     }
     private void cancel(){generation++;if(worker!=null)worker.interrupt();stopLocation();setBusy(false);status.setText("Calcolo annullato.");}
     private void fail(int token,String message){if(token!=generation||isDestroyed())return;stopLocation();setBusy(false);status.setText(message);}
-    private void routingFailed(int token,Exception error){
+    private void routingFailed(int token,Exception error,double euros){
         fail(token,"Calcolo non riuscito. "+safe(error));
         if(token!=generation||isDestroyed()||!(error instanceof RoutingFailure))return;
         RoutingFailure failure=(RoutingFailure)error;
@@ -181,12 +181,59 @@ public class TripActivity extends Activity {
         }else if(failure.kind==RoutingFailure.DAMAGED){
             Button maps=Ui.button(this,"Gestisci mappe",Ui.OUTLINED);maps.setOnClickListener(v->openMaps());help.addView(maps,Ui.wide(this,4));
         }
+        if(failure.endpointFailure()){
+            final String originText=origin.getText().toString(),destinationText=destination.getText().toString();
+            if(failure.kind==RoutingFailure.END&&TripRouting.embedded(this)&&start!=null&&end!=null){
+                final TripRouting.Place from=start,target=end;
+                Button recover=Ui.button(this,"Cerca un arrivo raggiungibile",Ui.FILLED);
+                recover.setOnClickListener(v->{
+                    if(token!=generation||busy)return;
+                    if(!originText.equals(origin.getText().toString())||!destinationText.equals(destination.getText().toString())){begin();return;}
+                    recoverArrival(from,target,euros);
+                });help.addView(recover,Ui.wide(this,4));
+            }
+            Button edit=Ui.button(this,failure.kind==RoutingFailure.START?"Cambia partenza":"Cambia destinazione",Ui.OUTLINED);
+            edit.setOnClickListener(v->{if(busy)return;results.removeAllViews();status.setText("Inserisci un indirizzo stradale preciso.");
+                EditText field=failure.kind==RoutingFailure.START?origin:destination;
+                if(failure.kind==RoutingFailure.START){chosenOrigin=null;previousOrigin="";}else{chosenDestination=null;previousDestination="";}
+                field.requestFocus();field.selectAll();((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(field,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+            });help.addView(edit,Ui.wide(this,4));
+        }
         if(!failure.detail.isEmpty()){
             Button details=Ui.button(this,"Dettagli errore",Ui.TEXT_ONLY);
             details.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Diagnostica BRouter").setMessage(failure.detail).setPositiveButton("Chiudi",null).show());
             help.addView(details,Ui.wide(this,4));
         }
         if(help.getChildCount()>0)results.addView(help,Ui.wide(this,4));
+    }
+    private void recoverArrival(final TripRouting.Place from,final TripRouting.Place target,final double euros){
+        if(!TripRouting.embedded(this)||busy)return;
+        final boolean rtn=round;final int policy=tripPolicy();
+        results.removeAllViews();setBusy(true);final int token=++generation;
+        phase(0,"Ricerca arrivo","Verifico punti vicini alla destinazione…");
+        final TripRouting api=new TripRouting(this);
+        worker=new Thread(()->{
+            try{
+                final TripRouting.Place alternative=api.recoverArrival(from,target,rtn,(done,total)->progress(token,TripLogic.progressLevel(0,9700,done,total),"Ricerca arrivo · "+done+"/"+total,"Verifico la rete stradale locale…"));
+                ui.post(()->{
+                    if(token!=generation||isDestroyed()||isFinishing())return;
+                    setBusy(false);
+                    if(alternative==null){chosenDestination=null;previousDestination="";status.setText("Nessun arrivo alternativo verificato entro circa 400 m. Inserisci una via o un parcheggio accessibile.");destination.requestFocus();return;}
+                    if(policy!=tripPolicy()||rtn!=round||!TripRouting.embedded(this)){status.setText("Opzioni cambiate. Pianifica nuovamente.");return;}
+                    status.setText("Trovato un arrivo alternativo.");
+                    new AlertDialog.Builder(this).setTitle("Arrivo alternativo trovato")
+                        .setMessage(alternative.label+"\n\nPercorso stradale verificato"+(rtn?" in entrambe le direzioni":"")+". Il punto non coincide con la destinazione originale. Verifica accesso e parcheggio.\n"+String.format(Locale.US,"%.6f, %.6f",alternative.point.lat,alternative.point.lng))
+                        .setNegativeButton("Annulla",(d,w)->{status.setText("Destinazione originale mantenuta.");})
+                        .setPositiveButton("Usa questo arrivo",(d,w)->{
+                            if(token!=generation||busy||isDestroyed()||isFinishing())return;
+                            // Keep the accepted coordinate explicit in the input and in navigation; don't silently replace the city.
+                            String coords=String.format(Locale.US,"%.6f, %.6f",alternative.point.lat,alternative.point.lng);
+                            destination.setText(coords);previousDestination=coords;chosenDestination=alternative;
+                            status.setText("Arrivo alternativo selezionato. Pianifica il viaggio.");begin();
+                        }).show();
+                });
+            }catch(Exception e){if(!Thread.currentThread().isInterrupted())ui.post(()->routingFailed(token,e,euros));}
+        },"trip-arrival-recovery");worker.start();
     }
     private void refreshVehicleLabel(){if(vehicleLabel==null)return;if(tripFuelLabel!=null)tripFuelLabel.setText("Carburante: "+Fuel.NAMES[Prefs.fuel(this)]+" ▾");
         int fuel=Prefs.fuel(this),level=Prefs.fillLevel(this),rangeKm=Prefs.rangeKm(this);
@@ -251,7 +298,8 @@ public class TripActivity extends Activity {
             try{
                 final TripLogic.Route out=api.route(a.point,b.point);
                 if(rtn)progress(token,2500,"Calcolo ritorno","Creo il percorso di ritorno…");
-                final TripLogic.Route back=rtn?api.route(b.point,a.point):null;
+                final TripLogic.Route back;
+                try{back=rtn?api.route(b.point,a.point):null;}catch(RoutingFailure e){throw e.reversed();}
                 final double baseKm=out.km+(back==null?0:back.km);
                 if(capacity>0&&level>=0&&level<percent){ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;setBusy(false);status.setText("Livello iniziale sotto la riserva del "+percent+"%: fai rifornimento prima di pianificare il viaggio.");addAci(baseKm);}});return;}
                 if(auto&&TripLogic.canTravel(baseKm,consumption,capacity,level,manualRange,percent)){
@@ -331,7 +379,7 @@ public class TripActivity extends Activity {
                 final int tested=checked-failed,errors=failed,shortlisted=candidates.size();final String date=d.date;
                 Collections.sort(found,new Comparator<TripLogic.Result>(){public int compare(TripLogic.Result a,TripLogic.Result b){return Double.compare(a.score,b.score);}});
                 ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;finishProgress();setBusy(false);showResults(a,b,out,back,found,tested,shortlisted,errors,date,reference,comparisonReference,fill,capacity>0&&level>=0,fuel,mode,euros,capacity,level,manualRange,consumption,auto);}});
-            }catch(final Exception e){if(Thread.currentThread().isInterrupted())return;ui.post(new Runnable(){public void run(){routingFailed(token,e);}});}
+            }catch(final Exception e){if(Thread.currentThread().isInterrupted())return;ui.post(new Runnable(){public void run(){routingFailed(token,e,euros);}});}
         }});worker.start();
     }
     private TripMulti.Plan verifyMulti(TripRouting api,TripRouting.Place a,TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,List<TripMulti.Stop> stops,double capacity,int level,double consumption,int manual,boolean full,int percent,final int token,final int lo,final int hi,final String label)throws Exception{

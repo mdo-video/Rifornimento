@@ -42,3 +42,6 @@ Savings estimate compares same-input verified plans against the fastest verified
 
 ## 1.69
 Explicit dir./direzione cardinal labels are checked against local full-resolution route heading, both corridor and verified via route. Ambiguous or incompatible labels are excluded; unlabeled stations remain dependent on road routing and user verification. This is not a lane-level access guarantee. Bounded per-calculation decoded route cache (24 entries, 80k points); disk writes serialized, invalid coordinates and inconsistent leg totals rejected. Nearby corridor projections reused up to 4096 per corridor. CSV cancellation and download size bound. Reserve calculation unified for known vehicle fuel; invalid vehicle inputs rejected. Device validation and measured performance pending.
+
+## 1.70.4.5
+Endpoint recovery is opt-in and embedded-only. Eight candidate coordinates at 150/300 m, actual routed endpoint within 80 m of candidate and 400 m of original; verify both directions when requested. A successful alternative is offered for explicit consent; the input and navigation use the accepted coordinate. No automatic shift of station positions or routing profile. No guarantee of legal access/parking or recovery. Reverse base leg errors map to the original origin/destination. Tests cover candidate geometry and error mapping; real maps/device tests pending.

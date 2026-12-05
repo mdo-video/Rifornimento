@@ -165,6 +165,31 @@ final class TripRouting {
         remember(key,result);
         return result;
     }
+    // Recovery is explicitly requested, local only, limited to 8 alternative endpoints.
+    Place recoverArrival(Place from,Place target,boolean round,LegProgress callback)throws Exception{
+        if(!embedded)throw new IOException("BRouter: recupero disponibile solo nel motore integrato.");
+        List<TripLogic.Point> candidates=TripLogic.nearbyArrival(target.point);int checked=0;
+        for(TripLogic.Point point:candidates){
+            if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+            if(callback!=null)callback.completed(checked,candidates.size());
+            try{
+                if(!italy(point.lat,point.lng)||!new File(EmbeddedRouting.segments(context),EmbeddedRouting.tile(point)).isFile())continue;
+                TripLogic.Route out=route(from.point,point);
+                TripLogic.Point road=out.points.get(out.points.size()-1);
+                if(!TripLogic.acceptableArrival(target.point,point,road))continue;
+                if(round){
+                    TripLogic.Route back=route(point,from.point);
+                    if(!TripLogic.acceptableArrival(target.point,point,back.points.get(0)))continue;
+                }
+                return new Place(target.label+" · arrivo alternativo ("+Math.round(Fuel.haversine(target.point.lat,target.point.lng,point.lat,point.lng)*1000)+" m circa)",point.lat,point.lng);
+            }catch(RoutingFailure e){
+                if(e.kind==RoutingFailure.MEMORY||e.kind==RoutingFailure.TIMEOUT||e.kind==RoutingFailure.DAMAGED)throw e;
+            }catch(IOException e){
+                if(!"BRouter: punto troppo distante dalla strada.".equals(e.getMessage()))throw e;
+            }finally{checked++;if(callback!=null)callback.completed(checked,candidates.size());}
+        }
+        return null;
+    }
     private TripLogic.Route offlineRoute(LegProgress callback,TripLogic.Point[] points)throws Exception{
         List<TripLogic.Route> legs=new ArrayList<TripLogic.Route>();
         for(int i=0;i<points.length-1;i++){

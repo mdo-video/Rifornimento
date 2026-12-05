@@ -137,6 +137,17 @@ public class TripTest{
         check(RoutingFailure.classify("no track found").kind==RoutingFailure.NO_TRACK,"unknown route not missing map");
         check(RoutingFailure.retryMemory(64,256L*1048576,200L*1048576)==100,"bounded memory retry");
         check(RoutingFailure.retryMemory(64,128L*1048576,64L*1048576)==64,"no unsafe retry");
+        check(RoutingFailure.classify("target island detected for section 0").reversed().kind==RoutingFailure.START,"return endpoint maps to origin");
+        check(RoutingFailure.classify("start island detected for section 0").reversed().kind==RoutingFailure.END,"return origin maps to destination");
+        TripLogic.Point city=new TripLogic.Point(43.77,11.25);
+        List<TripLogic.Point> arrivalOptions=TripLogic.nearbyArrival(city);
+        check(arrivalOptions.size()==8,"bounded arrival alternatives");
+        for(TripLogic.Point option:arrivalOptions){
+            double distance=Fuel.haversine(city.lat,city.lng,option.lat,option.lng);
+            check(distance>=.149&&distance<=.301,"nearby endpoint radius");
+            check(TripLogic.acceptableArrival(city,option,option),"road close to alternate endpoint");
+        }
+        check(!TripLogic.acceptableArrival(city,arrivalOptions.get(0),new TripLogic.Point(43.79,11.25)),"reject distant road");
         System.out.println("Trip logic tests OK");
     }
 }

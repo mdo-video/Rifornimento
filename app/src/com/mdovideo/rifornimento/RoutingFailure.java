@@ -23,6 +23,12 @@ final class RoutingFailure extends IOException {
         if(s.contains("not mapped")||s.contains("no track found")||raw==null)return new RoutingFailure(NO_TRACK,"",detail,"nessun percorso trovato con il profilo selezionato. Prova indirizzi stradali precisi o un altro stile di viaggio.");
         return new RoutingFailure(UNKNOWN,"",detail,"errore del motore offline. Dettagli disponibili.");
     }
+    RoutingFailure reversed(){
+        if(kind==START)return new RoutingFailure(END,tile,detail,"destinazione non collegata alla rete stradale utilizzabile nel ritorno.");
+        if(kind==END)return new RoutingFailure(START,tile,detail,"partenza non collegata alla rete stradale utilizzabile nel ritorno.");
+        return this;
+    }
+    boolean endpointFailure(){return kind==START||kind==END;}
     static int retryMemory(int current,long heapBytes,long availableBytes){
         long budget=Math.min(heapBytes/2,availableBytes/2);
         int next=(int)Math.min(144,budget/1048576);

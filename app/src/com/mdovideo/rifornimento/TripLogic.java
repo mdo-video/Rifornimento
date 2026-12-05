@@ -2,6 +2,21 @@ package com.mdovideo.rifornimento;
 import java.util.*;
 final class TripLogic {
     static final double CORRIDOR=3.0;
+    // A small bounded set of alternative arrival coordinates; none is accepted without road routing.
+    static List<Point> nearbyArrival(Point target){
+        List<Point> points=new ArrayList<Point>();
+        double scale=Math.cos(Math.toRadians(target.lat));
+        if(!Double.isFinite(scale)||Math.abs(scale)<.1||!Double.isFinite(target.lng))return points;
+        for(double radius:new double[]{.15,.30})for(int i=0;i<4;i++){
+            double angle=i*Math.PI/2+(radius>.2?Math.PI/4:0);
+            points.add(new Point(target.lat+radius*Math.cos(angle)/111.195,target.lng+radius*Math.sin(angle)/(111.195*scale)));
+        }
+        return points;
+    }
+    static boolean acceptableArrival(Point target,Point candidate,Point road){
+        return Fuel.haversine(target.lat,target.lng,road.lat,road.lng)<=.40
+            &&Fuel.haversine(candidate.lat,candidate.lng,road.lat,road.lng)<=.08;
+    }
     // A single stop cannot supply more than the usable capacity above the reserve.
     static boolean singleStopPossible(double need,double capacity,int reservePercent){return !Double.isFinite(need)||!(capacity>0)||need<=capacity-reserve(capacity,reservePercent)+1e-6;}
     static boolean validRouteShape(int points,int legs,int geometry,double km,double minutes){return points>=2&&legs==points-1&&geometry>=2&&Double.isFinite(km)&&km>0&&Double.isFinite(minutes)&&minutes>=0;}
