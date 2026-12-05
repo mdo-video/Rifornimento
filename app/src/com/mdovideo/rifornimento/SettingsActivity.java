@@ -86,6 +86,9 @@ public class SettingsActivity extends Activity {
                     }
                 }), Ui.wide(this, 4));
 
+        Ui.section(col,"Viaggio");
+        col.addView(Ui.settingRow(this,R.drawable.i_fuel,"Riserva minima",Prefs.tripReserve(this)+"% · prima delle soste e a destinazione",0,null,new View.OnClickListener(){public void onClick(View v){TripOptions.reserve(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
+        col.addView(Ui.settingRow(this,R.drawable.i_euro,"Tariffa rimborso ACI",TripOptions.rate(this)>0?TripOptions.format(TripOptions.rate(this))+" €/km · "+TripOptions.source(this):"Da configurare per il veicolo",0,null,new View.OnClickListener(){public void onClick(View v){TripOptions.aci(a,new Runnable(){public void run(){build();}});}}),Ui.wide(this,4));
         // ---- Auto ----
         Ui.section(col, "Auto");
         col.addView(Ui.settingRow(this, R.drawable.i_car, "Profilo veicolo",

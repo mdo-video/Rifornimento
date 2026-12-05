@@ -1,7 +1,5 @@
-# Rifornimento 1.54
+# Rifornimento 1.55
 
-- Rimosso il limite artificiale di 1.200 km complessivi: viaggi lunghi e A/R calcolabili senza soglia fissa di distanza nell'app.
-- Ricerca fino a 12 soste, verifica stradale suddivisa in richieste piccole e concatenate.
-- Indicazioni Google Maps separate per andata/ritorno e, se necessario, per gruppi di tappe.
-- Test di regressione per 1.600 km e 2.700 km con più soste.
-- Restano i limiti di rete del servizio pubblico, copertura italiana dei dati MIMIT, ricerca euristica e autonomia stimata.
+- Riserva minima viaggio configurabile 15% (default), 20%, 25%, 30%; applicata prima di ogni sosta e alla fine del viaggio. Se il livello iniziale è inferiore, avviso di rifornire prima della partenza.
+- Rimborso chilometrico stimato sui km del percorso base, separato dal carburante. Tariffa manuale per veicolo e anno, link al servizio ACI. Per Fiat Panda 0.9 TwinAir 85 CV FWD benzina riconosciuta, riferimento convenzionale 2026 0,3540 €/km da confermare.
+- Test riserva minima e massima; autonomia e consumi sempre stimati. Nessun accesso automatico al servizio ACI autenticato, nessun catalogo completo o calcolo fiscale.

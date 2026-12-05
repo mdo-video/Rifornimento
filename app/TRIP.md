@@ -12,3 +12,6 @@ Fallback up to three corridor stops, two bounded candidate plans; verify each le
 
 ## 1.54
 Removed app-level 1200 km distance cap. Up to 12 stops; OSRM requests overlap at endpoints and contain at most five points. Maps directions split into sections with at most three intermediate waypoints. Italian coverage, service limits, and bounded heuristic search remain.
+
+## 1.55
+Reserve 15/20/25/30% explicit across planning. ACI estimate uses base distance, per-vehicle manually confirmed annual rate or narrowly matched 2026 conventional Panda reference (GU 297, 23 Dec 2025, code 23520); official expense service requires authentication and changes weekly. No automatic ACI retrieval.

@@ -34,25 +34,33 @@ public class TripTest{
         check(TripLogic.required(45,4.2,37.1,70,-1)==0,"no stop needed");
         check(TripLogic.required(574.7,4.2,37.1,70,-1)>0,"reserve needs top-up");
         c.leg=0;r=TripLogic.evaluate(c,route(200,200),null,route(200,20,180),0,0,5,2,5,40,25,false,-1,true);
-        check(r!=null&&Math.abs(r.quantity-2)<1e-8&&Math.abs(r.arrivalFuel-2)<1e-8,"automatic topup reserve");
+        check(r!=null&&Math.abs(r.quantity-6)<1e-8&&Math.abs(r.arrivalFuel-6)<1e-8,"automatic topup reserve");
         check(TripLogic.validRouteShape(2,1,20,45.8,43),"direct OSRM route: two points one leg");
         check(TripLogic.validRouteShape(3,2,20,46.2,45),"waypoint route: three points two legs");
         check(!TripLogic.validRouteShape(2,2,20,45.8,43),"reject inconsistent leg count");
         double need=TripMulti.needed(1149.5,4.2,37.1,70,-1);
-        check(need>24&&need<25,"round trip minimum fuel");
+        check(need>27&&need<29,"round trip minimum fuel");
         TripMulti.Stop s1=new TripMulti.Stop();s1.price=1.879;s1.fresh=true;
         TripMulti.Stop s2=new TripMulti.Stop();s2.price=1.879;s2.fresh=true;
-        TripMulti.Plan mp=TripMulti.evaluate(Arrays.asList(s1,s2),new double[]{450,900},1149.5,710,1149.5,710,37.1,70,4.2,-1,false);
+        TripMulti.Plan mp=TripMulti.evaluate(Arrays.asList(s1,s2),new double[]{400,850},1149.5,710,1149.5,710,37.1,70,4.2,-1,false);
         check(mp!=null&&mp.purchases.size()==2&&mp.pump>45&&mp.arrival>=TripLogic.reserve(37.1),"two stop round trip");
         check(TripMulti.evaluate(Arrays.asList(s1),new double[]{700},1149.5,710,1149.5,710,37.1,70,4.2,-1,false)==null,"unreachable first stop");
         check(TripMulti.evaluate(Arrays.asList(s1),new double[]{450},1450,900,1450,900,37.1,70,4.2,-1,false)==null,"unreachable second leg");
         check(TripMulti.needed(1600,4.2,37.1,70,-1)>40,"long round trip fuel demand");
-        TripMulti.Plan longPlan=TripMulti.evaluate(Arrays.asList(s1,s2),new double[]{450,1100},1600,960,1600,960,37.1,70,4.2,-1,false);
+        TripMulti.Plan longPlan=TripMulti.evaluate(Arrays.asList(s1,s2),new double[]{400,1050},1600,960,1600,960,37.1,70,4.2,-1,false);
         check(longPlan!=null&&longPlan.arrival>=TripLogic.reserve(37.1),"1600 km round trip");
         List<TripMulti.Stop> many=Arrays.asList(s1,s2,s1,s2,s1);
-        TripMulti.Plan extended=TripMulti.evaluate(many,new double[]{450,900,1350,1800,2250},2700,1600,2700,1600,37.1,70,4.2,-1,false);
+        TripMulti.Plan extended=TripMulti.evaluate(many,new double[]{400,850,1300,1750,2200},2700,1600,2700,1600,37.1,70,4.2,-1,false);
         check(extended!=null&&extended.purchases.size()==5&&extended.arrival>=TripLogic.reserve(37.1),"2700 km five-stop plan");
         check(TripMulti.MAX_STOPS>3,"extended stop allowance");
+        check(Math.abs(TripLogic.reserve(37.1,15)-5.565)<1e-8,"minimum reserve");
+        check(Math.abs(TripLogic.reserve(37.1,30)-11.13)<1e-8,"maximum reserve");
+        check(TripLogic.reservePercent(5)==15,"reject low reserve");
+        check(!TripLogic.canTravel(450,4.2,37.1,70,-1,30),"30 percent no-stop rejected");
+        TripMulti.Plan safe=TripMulti.evaluate(Arrays.asList(s1,s2),new double[]{300,800},1149.5,710,1149.5,710,37.1,70,4.2,-1,false,30);
+        check(safe!=null&&safe.arrival>=11.13-1e-6,"30 percent arrival");
+        for(TripMulti.Purchase purchase:safe.purchases)check(purchase.before>=11.13-1e-6,"30 percent before each stop");
+        check(TripMulti.evaluate(Arrays.asList(s1),new double[]{490.8},600,360,600,360,37.1,70,4.2,-1,false,15)==null,"reject screenshot first stop below reserve");
         System.out.println("Trip logic tests OK");
     }
 }

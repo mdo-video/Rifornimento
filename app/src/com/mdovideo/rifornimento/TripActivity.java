@@ -21,6 +21,8 @@ public class TripActivity extends Activity {
     private boolean round=true,full,automatic,busy;
     private LinearLayout tripForm;
     private Button editTrip;
+    private TextView reserveLabel;
+    private int plannedReserve=15;
     private int generation;
     private Thread worker;
     private LocationManager lm;
@@ -52,6 +54,7 @@ public class TripActivity extends Activity {
         int fuel=Prefs.fuel(this),level=Prefs.fillLevel(this),rangeKm=Prefs.rangeKm(this);
         String vehicle=Prefs.carModel(this).isEmpty()?"Veicolo non configurato":Prefs.carModel(this).replaceFirst("(?i)\\s+\\d+(?:MT|AT|DCT).*","");
         tripForm.addView(Ui.text(this,vehicle+" · "+Fuel.NAMES[fuel]+(level>=0?" · "+level+"%":"")+(rangeKm>=0?" · "+(Prefs.manualRange(this)>=0?"":"≈ ")+rangeKm+" km":""),13,Ui.MUTED),Ui.wide(this,14));
+        reserveLabel=Ui.text(this,"Riserva minima "+Prefs.tripReserve(this)+"% ▾",13,Ui.ACCENT);reserveLabel.setMinHeight(Ui.dp(this,44));reserveLabel.setGravity(Gravity.CENTER_VERTICAL);reserveLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)TripOptions.reserve(TripActivity.this,new Runnable(){public void run(){reserveLabel.setText("Riserva minima "+Prefs.tripReserve(TripActivity.this)+"% ▾");results.removeAllViews();status.setText("");}});}});tripForm.addView(reserveLabel);
         calculate=Ui.button(this,"Calcola convenienza",Ui.FILLED);calculate.setTextSize(16);calculate.setMinimumHeight(Ui.dp(this,52));calculate.setMinHeight(Ui.dp(this,52));tripForm.addView(calculate,Ui.wide(this,16));
         editTrip=Ui.button(this,"Modifica viaggio",Ui.TEXT_ONLY);editTrip.setVisibility(View.GONE);c.addView(editTrip);
         editTrip.setOnClickListener(new View.OnClickListener(){public void onClick(View w){tripForm.setVisibility(View.VISIBLE);editTrip.setVisibility(View.GONE);}});
@@ -88,7 +91,7 @@ public class TripActivity extends Activity {
             Ui.askNumber(TripActivity.this,"Budget",null,"Euro",amount.getText().toString(),500,new Ui.NumberCallback(){public void onNumber(double value){if(!Double.isFinite(value))return;full=false;automatic=false;amount.setText(Fuel.e2(value));fullButton.setText(budgetLabel());results.removeAllViews();status.setText("");}});
         }});
     }
-    private void setBusy(boolean b){busy=b;calculate.setText(b?"Annulla calcolo":"Calcola convenienza");origin.setEnabled(!b);destination.setEnabled(!b);amount.setEnabled(!b);roundButton.setEnabled(!b);fullButton.setEnabled(!b);}
+    private void setBusy(boolean b){busy=b;calculate.setText(b?"Annulla calcolo":"Calcola convenienza");origin.setEnabled(!b);destination.setEnabled(!b);amount.setEnabled(!b);roundButton.setEnabled(!b);fullButton.setEnabled(!b);reserveLabel.setEnabled(!b);}
     private void cancel(){generation++;if(worker!=null)worker.interrupt();stopLocation();setBusy(false);status.setText("Calcolo annullato.");}
     private void fail(int token,String message){if(token!=generation||isDestroyed())return;stopLocation();setBusy(false);status.setText(message);}
     private void begin(){
@@ -138,13 +141,14 @@ public class TripActivity extends Activity {
     private void progress(final int token,final String text){ui.post(new Runnable(){public void run(){if(token==generation&&!isDestroyed())status.setText(text);}});}
     private void plan(final int token,final double euros){
         final TripRouting.Place a=start,b=end;final boolean rtn=round,fill=full,auto=automatic;final int fuel=Prefs.fuel(this),mode=Prefs.mode(this),level=Prefs.fillLevel(this);
-        final double consumption=Prefs.consumption(this),capacity=Prefs.tankCapacity(this);final int manualRange=Prefs.manualRange(this);
+        final double consumption=Prefs.consumption(this),capacity=Prefs.tankCapacity(this);final int manualRange=Prefs.manualRange(this),percent=Prefs.tripReserve(this);plannedReserve=percent;
         final TripRouting api=new TripRouting(this);final File dir=getFilesDir();status.setText("Calcolo il percorso stradale…");
         worker=new Thread(new Runnable(){public void run(){
             try{
                 final TripLogic.Route out=api.route(a.point,b.point),back=rtn?api.route(b.point,a.point):null;
                 final double baseKm=out.km+(back==null?0:back.km);
-                if(auto&&TripLogic.canTravel(baseKm,consumption,capacity,level,manualRange)){
+                if(capacity>0&&level>=0&&level<percent){ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;setBusy(false);status.setText("Livello iniziale sotto la riserva del "+percent+"%: fai rifornimento prima di pianificare il viaggio.");addAci(baseKm);}});return;}
+                if(auto&&TripLogic.canTravel(baseKm,consumption,capacity,level,manualRange,percent)){
                     ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;setBusy(false);showNoStop(a,b,out,back,capacity,level,manualRange,consumption);}});return;
                 }
                 if(!Fuel.hasCache(dir)||Fuel.cacheDue(dir,System.currentTimeMillis()))Fuel.refreshCache(dir,false);
@@ -154,10 +158,10 @@ public class TripActivity extends Activity {
                 if(Prefs.livePrices(TripActivity.this))LivePrices.overlay(d,dir,a.point.lat,a.point.lng);
                 double sum=0;int n=0;for(Fuel.Station s:d.stations){double p=s.priceFor(fuel,mode);if(p>0){sum+=p;n++;}}
                 if(n==0){ui.post(new Runnable(){public void run(){fail(token,"Nessun prezzo disponibile lungo il percorso.");}});return;}
-                final double reference=sum/n,target=auto?TripLogic.required(baseKm,consumption,capacity,level,manualRange):fill?Fuel.spaceRemaining(capacity,level):euros/reference;
-                final double need=TripMulti.needed(baseKm,consumption,capacity,level,manualRange);
+                final double reference=sum/n,target=auto?TripLogic.required(baseKm,consumption,capacity,level,manualRange,percent):fill?Fuel.spaceRemaining(capacity,level):euros/reference;
+                final double need=TripMulti.needed(baseKm,consumption,capacity,level,manualRange,percent);
                 boolean budgetShort=!fill&&!auto&&Double.isFinite(need)&&need*reference>euros+.05;
-                List<TripLogic.Candidate> candidates=TripLogic.shortlist(d,co,cb,fuel,mode,fill?Math.max(target,5):target,consumption,reference,capacity,level,manualRange,fill||auto,System.currentTimeMillis());
+                List<TripLogic.Candidate> candidates=TripLogic.shortlist(d,co,cb,fuel,mode,fill?Math.max(target,5):target,consumption,reference,capacity,level,manualRange,fill||auto,System.currentTimeMillis(),percent);
                 final List<TripLogic.Result> found=new ArrayList<TripLogic.Result>();int checked=0,failed=0;
                 if(!budgetShort)for(TripLogic.Candidate c:candidates){
                     if(Thread.currentThread().isInterrupted())return;
@@ -165,7 +169,7 @@ public class TripActivity extends Activity {
                     TripLogic.Point station=new TripLogic.Point(c.station.lat,c.station.lng);
                     try{
                         TripLogic.Route via=c.leg==0?api.route(a.point,station,b.point):api.route(b.point,station,a.point);
-                        TripLogic.Result result=TripLogic.evaluate(c,out,back,via,fuel,mode,target,reference,consumption,capacity,level,fill,manualRange,auto);
+                        TripLogic.Result result=TripLogic.evaluate(c,out,back,via,fuel,mode,target,reference,consumption,capacity,level,fill,manualRange,auto,percent);
                         if(result!=null)found.add(result);
                     }catch(IOException e){failed++;String msg=e.getMessage();if(msg!=null&&msg.startsWith("Limite richieste"))break;}
                     catch(Exception ignored){failed++;}
@@ -176,10 +180,10 @@ public class TripActivity extends Activity {
                     TripMulti.Plan bestPlan=null;String issue="";
                     for(double fraction:new double[]{.85,.70}){
                         if(Thread.currentThread().isInterrupted())return;
-                        List<TripMulti.Stop> stops=TripMulti.choose(d,co,cb,fuel,mode,capacity,level,consumption,manualRange,fraction,System.currentTimeMillis());
+                        List<TripMulti.Stop> stops=TripMulti.choose(d,co,cb,fuel,mode,capacity,level,consumption,manualRange,fraction,System.currentTimeMillis(),percent);
                         if(stops.isEmpty())continue;
                         try{
-                            TripMulti.Plan proposed=verifyMulti(api,a,b,out,back,stops,capacity,level,consumption,manualRange,fill);
+                            TripMulti.Plan proposed=verifyMulti(api,a,b,out,back,stops,capacity,level,consumption,manualRange,fill,percent);
                             if(proposed!=null&&(bestPlan==null||(proposed.fresh&&!bestPlan.fresh)||(proposed.fresh==bestPlan.fresh&&proposed.pump+proposed.extraMinutes*TripLogic.MINUTE_VALUE<bestPlan.pump+bestPlan.extraMinutes*TripLogic.MINUTE_VALUE)))bestPlan=proposed;
                             if(bestPlan!=null&&bestPlan.fresh)break;
                         }catch(Exception e){issue=safe(e);if(issue.startsWith("Limite richieste"))break;}
@@ -195,7 +199,7 @@ public class TripActivity extends Activity {
             }catch(final Exception e){ui.post(new Runnable(){public void run(){fail(token,"Calcolo non riuscito. "+safe(e));}});}
         }});worker.start();
     }
-    private TripMulti.Plan verifyMulti(TripRouting api,TripRouting.Place a,TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,List<TripMulti.Stop> stops,double capacity,int level,double consumption,int manual,boolean full)throws Exception{
+    private TripMulti.Plan verifyMulti(TripRouting api,TripRouting.Place a,TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,List<TripMulti.Stop> stops,double capacity,int level,double consumption,int manual,boolean full,int percent)throws Exception{
         double[] positions=new double[stops.size()];double total=0,minutes=0;int index=0;
         for(int leg=0;leg<(back==null?1:2);leg++){
             List<TripLogic.Point> points=new ArrayList<TripLogic.Point>();points.add(leg==0?a.point:b.point);
@@ -211,7 +215,7 @@ public class TripActivity extends Activity {
                 minutes+=route.minutes;from=to;
             }
         }
-        return TripMulti.evaluate(stops,positions,total,minutes,out.km+(back==null?0:back.km),out.minutes+(back==null?0:back.minutes),capacity,level,consumption,manual,full);
+        return TripMulti.evaluate(stops,positions,total,minutes,out.km+(back==null?0:back.km),out.minutes+(back==null?0:back.minutes),capacity,level,consumption,manual,full,percent);
     }
     private void showInsufficient(TripRouting.Place a,TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,double estimate,double euros,boolean fill,boolean auto,String issue){
         double km=out.km+(back==null?0:back.km);status.setText(Fuel.n1(km)+" km · "+(back==null?"Andata":"Andata e ritorno"));results.removeAllViews();collapseForm();
@@ -219,7 +223,7 @@ public class TripActivity extends Activity {
         card.addView(Ui.text(this,"Spesa indicativa minima: "+Fuel.e2(estimate)+" € alla pompa, senza deviazioni.",16,Ui.TEXT),Ui.wide(this,8));
         if(!fill&&!auto&&estimate>euros)card.addView(Ui.text(this,"Budget "+Fuel.e2(euros)+" €: mancano circa "+Fuel.e2(estimate-euros)+" €.",14,Ui.DANGER),Ui.wide(this,6));
         card.addView(Ui.text(this,"Non ho verificato tutte le soste necessarie (ricerca fino a 12 soste). "+issue+" Non partire contando su questa stima senza verificare le soste.",13,Ui.MUTED),Ui.wide(this,6));
-        results.addView(card);
+        results.addView(card);addAci(km);
     }
     private void showMulti(final TripRouting.Place a,final TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,final TripMulti.Plan plan,double euros,boolean fill,boolean auto,int fuel,double cap,double reference){
         final boolean round=back!=null;status.setText(Fuel.n1(plan.km)+" km · "+(Math.round(plan.minutes)/60)+" h "+Math.round(plan.minutes)%60+" min stimati");results.removeAllViews();collapseForm();
@@ -239,6 +243,7 @@ public class TripActivity extends Activity {
             card.addView(Ui.text(this,"Prima "+Fuel.n1(p.before)+unit+" · dopo "+Fuel.n1(p.after)+unit+(!p.stop.fresh?" · prezzo da verificare":""),12,Ui.MUTED),Ui.wide(this,4));results.addView(card,Ui.wide(this,6));
         }
         results.addView(balance(plan.initial,Double.NaN,plan.arrival,plan.range,cap,fuel),Ui.wide(this,6));
+        addAci(out.km+(back==null?0:back.km));
         addMultiDirections(a,b,plan,0,round?"Andata":"Viaggio");
         if(round)addMultiDirections(b,a,plan,1,"Ritorno");
         results.addView(Ui.text(this,"Piano verificato sulle distanze stradali, non il minimo assoluto. Ricontrolla autonomia, prezzi e disponibilità prima di ogni tappa. Ricerca fino a 12 soste.",12,Ui.MUTED),Ui.wide(this,8));
@@ -268,16 +273,17 @@ public class TripActivity extends Activity {
         results.removeAllViews();collapseForm();
         results.addView(Ui.text(this,a.label+" – "+b.label,13,Ui.MUTED),Ui.wide(this,4));
         if(!range)results.addView(Ui.text(this,"Capacità o livello non noti: verifica lo spazio per il rifornimento dalla Home.",13,Ui.DANGER),Ui.wide(this,4));
-        if(TripLogic.canTravel(km,consumption,capacity,level,manualRange))results.addView(Ui.text(this,"Autonomia stimata sufficiente: puoi completare il viaggio anche senza rifornirti.",13,Ui.ACCENT),Ui.wide(this,4));
+        if(TripLogic.canTravel(km,consumption,capacity,level,manualRange,plannedReserve))results.addView(Ui.text(this,"Autonomia stimata sufficiente: puoi completare il viaggio anche senza rifornirti.",13,Ui.ACCENT),Ui.wide(this,4));
         double limit=Fuel.maxPumpBudget(capacity,level,reference);
         if(!fill&&!auto&&limit>=0&&euros>limit+.005)results.addView(Ui.text(this,"Alla partenza entra carburante per circa "+Fuel.e2(limit)+" €. Durante il viaggio lo spazio aumenta; verifico il budget alla sosta.",13,Ui.MUTED),Ui.wide(this,4));
-        if(found.isEmpty()){results.addView(Ui.text(this,TripLogic.canTravel(km,consumption,capacity,level,manualRange)?"Puoi completare il viaggio senza sosta. Se vuoi comunque rifornirti, prova un importo compatibile con lo spazio nel serbatoio.":errors>0?"Non sono riuscito a verificare tutte le soste. Alcuni percorsi non sono disponibili o il servizio ha raggiunto il limite.":"Nessun rifornimento compatibile verificato. Modifica il budget o il livello; potrebbe servire più di una sosta.",14,Ui.MUTED),Ui.wide(this,8));return;}
-        double minimum=Prefs.dynamicSaving(this)?Math.max(.05,Fuel.dynamicThreshold(auto?TripLogic.required(km,consumption,capacity,level,manualRange)*reference:fill?Fuel.spaceRemaining(capacity,level)*reference:euros)):Prefs.manualSaving(this);
+        if(found.isEmpty()){addAci(km);results.addView(Ui.text(this,TripLogic.canTravel(km,consumption,capacity,level,manualRange,plannedReserve)?"Puoi completare il viaggio senza sosta. Se vuoi comunque rifornirti, prova un importo compatibile con lo spazio nel serbatoio.":errors>0?"Non sono riuscito a verificare tutte le soste. Alcuni percorsi non sono disponibili o il servizio ha raggiunto il limite.":"Nessun rifornimento compatibile verificato. Modifica il budget o il livello; potrebbe servire più di una sosta.",14,Ui.MUTED),Ui.wide(this,8));return;}
+        double minimum=Prefs.dynamicSaving(this)?Math.max(.05,Fuel.dynamicThreshold(auto?TripLogic.required(km,consumption,capacity,level,manualRange,plannedReserve)*reference:fill?Fuel.spaceRemaining(capacity,level)*reference:euros)):Prefs.manualSaving(this);
         final TripLogic.Result baseline=TripLogic.referenceStop(found),recommended=TripLogic.recommend(found,minimum);
         TripLogic.Result best=recommended!=null?recommended:found.get(0);
         if(recommended==null)results.addView(Ui.text(this,"Nessun prezzo recente verificato. Le alternative seguenti non sono consigliate: controlla il prezzo prima di partire.",13,Ui.DANGER),Ui.wide(this,4));
         results.addView(resultCard(best,a,b,back!=null,fuel,mode,recommended!=null,baseline),Ui.wide(this,6));
-        if(recommended!=null&&Double.isFinite(best.arrivalFuel)){results.addView(balance(best.initialFuel,best.afterRefuel,best.arrivalFuel,best.arrivalRange,capacity,fuel),Ui.wide(this,8));double burn=TripMulti.burn(consumption,best.initialFuel,manualRange),without=best.initialFuel-km*burn;results.addView(Ui.text(this,without>=0?"Senza rifornimento: ≈ "+Math.round(without/burn)+" km all’arrivo"+(without<TripMulti.reserve(capacity,best.initialFuel,manualRange)?" · sotto la riserva":""):"Senza rifornimento: autonomia insufficiente",13,Ui.MUTED),Ui.wide(this,4));}
+        if(recommended!=null&&Double.isFinite(best.arrivalFuel)){results.addView(balance(best.initialFuel,best.afterRefuel,best.arrivalFuel,best.arrivalRange,capacity,fuel),Ui.wide(this,8));double burn=TripMulti.burn(consumption,best.initialFuel,manualRange),without=best.initialFuel-km*burn;results.addView(Ui.text(this,without>=0?"Senza rifornimento: ≈ "+Math.round(without/burn)+" km all’arrivo"+(without<TripMulti.reserve(capacity,best.initialFuel,manualRange,plannedReserve)?" · sotto la riserva":""):"Senza rifornimento: autonomia insufficiente",13,Ui.MUTED),Ui.wide(this,4));}
+        addAci(km);
         LinearLayout comparison=Ui.column(this);for(int group=0;group<(back==null?3:4);group++){TripLogic.Result pick=null;for(TripLogic.Result x:found)if(x.candidate.group==group&&x.candidate.fresh&&(pick==null||TripLogic.practicalCost(x)<TripLogic.practicalCost(pick)))pick=x;comparison.addView(Ui.text(this,TripLogic.groupName(group)+" · "+(pick==null?"non verificato":Fuel.e2(pick.score)+" € · +"+Math.round(pick.extraMin)+" min"),12,Ui.MUTED),Ui.wide(this,5));}results.addView(comparison,Ui.wide(this,4));
         final LinearLayout others=Ui.column(this);others.setVisibility(View.GONE);
         Button expand=Ui.button(this,"Confronta alternative",Ui.TEXT_ONLY);results.addView(expand,Ui.wide(this,4));expand.setOnClickListener(new View.OnClickListener(){public void onClick(View w){others.setVisibility(others.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}});
@@ -309,6 +315,20 @@ public class TripActivity extends Activity {
         Button map=Ui.button(this,"Indicazioni con sosta",best?Ui.FILLED:Ui.OUTLINED);c.addView(map,Ui.wide(this,6));map.setOnClickListener(new View.OnClickListener(){public void onClick(View w){openMap(a,b,r,round);}});
         return c;
     }
+    private void addAci(final double km){
+        final LinearLayout card=Ui.card(this);results.addView(card,Ui.wide(this,6));renderAci(card,km);
+    }
+    private void renderAci(final LinearLayout card,final double km){
+        card.removeAllViews();
+        double rate=TripOptions.rate(this);
+        card.addView(Ui.text(this,"Rimborso chilometrico ACI",15,Ui.TEXT));
+        if(rate>0){
+            card.addView(Ui.text(this,Fuel.e2(km*rate)+" €",22,Ui.ACCENT),Ui.wide(this,4));
+            card.addView(Ui.text(this,Fuel.n1(km)+" km × "+TripOptions.format(rate)+" €/km · "+TripOptions.source(this),12,Ui.MUTED),Ui.wide(this,4));
+        }else card.addView(Ui.text(this,"Tariffa da configurare per questo veicolo",13,Ui.MUTED),Ui.wide(this,4));
+        card.addView(Ui.text(this,"Stima sul percorso base; esclusi pedaggi e parcheggi. Conferma tariffa e km effettivi.",11,Ui.MUTED),Ui.wide(this,4));
+        Button button=Ui.button(this,rate>0?"Verifica tariffa":"Imposta tariffa",Ui.TEXT_ONLY);button.setOnClickListener(new View.OnClickListener(){public void onClick(View w){TripOptions.aci(TripActivity.this,new Runnable(){public void run(){renderAci(card,km);}});}});card.addView(button);
+    }
     private void collapseForm(){tripForm.setVisibility(View.GONE);editTrip.setVisibility(View.VISIBLE);((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(destination.getWindowToken(),0);}
     private LinearLayout balance(double initial,double after,double arrival,double km,double cap,int fuel){
         LinearLayout card=Ui.card(this);TextView title=Ui.text(this,"Bilancio carburante",16,Ui.TEXT);title.setTypeface(Ui.medium());card.addView(title);
@@ -316,7 +336,7 @@ public class TripActivity extends Activity {
         card.addView(Ui.text(this,"Partenza "+Fuel.n1(initial)+unit+(Double.isFinite(after)?" · Dopo sosta "+Fuel.n1(after)+unit:""),13,Ui.MUTED),Ui.wide(this,6));
         card.addView(Ui.text(this,"All'arrivo ≈ "+Fuel.n1(arrival)+unit+" · "+Math.round(100*arrival/cap)+"%",18,Ui.TEXT),Ui.wide(this,6));
         android.widget.ProgressBar bar=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(100);bar.setProgress(Math.max(0,Math.min(100,(int)Math.round(100*arrival/cap))));card.addView(bar,new LinearLayout.LayoutParams(-1,Ui.dp(this,6)));
-        card.addView(Ui.text(this,"Autonomia residua stimata ≈ "+Math.round(km)+" km",12,Ui.MUTED),Ui.wide(this,6));return card;
+        card.addView(Ui.text(this,"Autonomia residua stimata ≈ "+Math.round(km)+" km · riserva "+plannedReserve+"%",12,Ui.MUTED),Ui.wide(this,6));return card;
     }
     private void showNoStop(final TripRouting.Place a,final TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,double cap,int level,int manualRange,double consumption){
         final boolean round=back!=null;double km=out.km+(round?back.km:0),minutes=out.minutes+(round?back.minutes:0);
@@ -324,9 +344,9 @@ public class TripActivity extends Activity {
         results.addView(Ui.text(this,a.label+" – "+b.label,13,Ui.MUTED),Ui.wide(this,4));
         LinearLayout card=Ui.card(this);card.addView(Ui.text(this,"Nessun rifornimento necessario",20,Ui.TEXT));card.addView(Ui.text(this,"Autonomia stimata sufficiente con riserva. Spesa alla pompa prevista: 0 €.",13,Ui.MUTED),Ui.wide(this,6));
         Button map=Ui.button(this,"Indicazioni",Ui.FILLED);map.setOnClickListener(new View.OnClickListener(){public void onClick(View w){openMap(a,b,null,round);}});card.addView(map,Ui.wide(this,8));results.addView(card,Ui.wide(this,6));
-        double initial=cap*level/100.0,arrival=Math.max(0,initial-km*consumption/100),remaining=arrival*100/consumption;
+        double initial=cap*level/100.0,burn=TripMulti.burn(consumption,initial,manualRange),arrival=Math.max(0,initial-km*burn),remaining=arrival/burn;
         if(manualRange>=0)remaining=Math.min(remaining,Math.max(0,manualRange-km));
-        results.addView(balance(initial,Double.NaN,arrival,remaining,cap,Prefs.fuel(this)),Ui.wide(this,8));
+        results.addView(balance(initial,Double.NaN,arrival,remaining,cap,Prefs.fuel(this)),Ui.wide(this,8));addAci(km);
     }
     private void openMap(TripRouting.Place a,TripRouting.Place b,TripLogic.Result r,boolean round){
         Fuel.Station s=r==null?null:r.candidate.station;

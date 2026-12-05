@@ -60,6 +60,11 @@ final class Prefs {
         if(name==null||name.trim().isEmpty()||fuel<0||fuel>3||!(consumption>0&&consumption<=50))return false;
         return sp(c).edit().putString("car",name.trim()).putString("carDetails",details).putInt("fuel",fuel).putFloat("cons",(float)consumption).putString("carSource",source).commit();
     }
+    static int tripReserve(Context c){return TripLogic.reservePercent(sp(c).getInt("trip_reserve",15));}
+    static void setTripReserve(Context c,int n){sp(c).edit().putInt("trip_reserve",TripLogic.reservePercent(n)).apply();}
+    static double aciRate(Context c){return sp(c).getFloat("aci_rate:"+tankKey(c),0);}
+    static int aciYear(Context c){return sp(c).getInt("aci_year:"+tankKey(c),0);}
+    static void setAciRate(Context c,double rate){sp(c).edit().putFloat("aci_rate:"+tankKey(c),(float)rate).putInt("aci_year:"+tankKey(c),java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)).apply();}
     private static String tankKey(Context c){return "tank:"+carModel(c)+":"+carDetails(c)+":"+fuel(c);}
     static double tankCapacity(Context c){return sp(c).getFloat(tankKey(c),0);}
     static void setTankCapacity(Context c,double n){sp(c).edit().putFloat(tankKey(c),(float)n).apply();}

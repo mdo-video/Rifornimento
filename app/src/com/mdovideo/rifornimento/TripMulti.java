@@ -18,17 +18,18 @@ final class TripMulti {
     static double burn(double consumption,double initial,int manual){
         return Math.max(consumption/100,manual>0?initial/manual:0);
     }
-    static double reserve(double cap,double initial,int manual){
-        return Math.max(TripLogic.reserve(cap),manual>=0?initial*.10:0);
-    }
-    static double needed(double km,double consumption,double cap,int level,int manual){
+    static double reserve(double cap,double initial,int manual){return reserve(cap,initial,manual,TripLogic.DEFAULT_RESERVE);}
+    static double reserve(double cap,double initial,int manual,int percent){return Math.max(TripLogic.reserve(cap,percent),manual>=0?initial*.10:0);}
+    static double needed(double km,double consumption,double cap,int level,int manual){return needed(km,consumption,cap,level,manual,TripLogic.DEFAULT_RESERVE);}
+    static double needed(double km,double consumption,double cap,int level,int manual,int percent){
         if(cap<=0||level<0||level>100||consumption<=0)return Double.NaN;
         double initial=cap*level/100.0;
-        return Math.max(0,km*burn(consumption,initial,manual)+reserve(cap,initial,manual)-initial);
+        return Math.max(0,km*burn(consumption,initial,manual)+reserve(cap,initial,manual,percent)-initial);
     }
-    static List<Stop> choose(Fuel.Dataset d,TripLogic.Corridor out,TripLogic.Corridor back,int fuel,int mode,double cap,int level,double consumption,int manual,double fraction,long now){
+    static List<Stop> choose(Fuel.Dataset d,TripLogic.Corridor out,TripLogic.Corridor back,int fuel,int mode,double cap,int level,double consumption,int manual,double fraction,long now){return choose(d,out,back,fuel,mode,cap,level,consumption,manual,fraction,now,TripLogic.DEFAULT_RESERVE);}
+    static List<Stop> choose(Fuel.Dataset d,TripLogic.Corridor out,TripLogic.Corridor back,int fuel,int mode,double cap,int level,double consumption,int manual,double fraction,long now,int percent){
         List<Stop> all=new ArrayList<Stop>(),selected=new ArrayList<Stop>();
-        double initial=cap*level/100.0,burn=burn(consumption,initial,manual),reserve=reserve(cap,initial,manual);
+        double initial=cap*level/100.0,burn=burn(consumption,initial,manual),reserve=reserve(cap,initial,manual,percent);
         if(!(cap>0)||level<0||level>100||!(burn>0)||manual==0||initial<reserve)return selected;
         double base=out.km+(back==null?0:back.km),reach=(initial-reserve)/burn,fullReach=(cap-reserve)/burn;
         for(Fuel.Station s:d.stations){
@@ -57,10 +58,11 @@ final class TripMulti {
         }
         return selected;
     }
-    static Plan evaluate(List<Stop> stops,double[] positions,double total,double minutes,double base,double baseMinutes,double cap,int level,double consumption,int manual,boolean full){
+    static Plan evaluate(List<Stop> stops,double[] positions,double total,double minutes,double base,double baseMinutes,double cap,int level,double consumption,int manual,boolean full){return evaluate(stops,positions,total,minutes,base,baseMinutes,cap,level,consumption,manual,full,TripLogic.DEFAULT_RESERVE);}
+    static Plan evaluate(List<Stop> stops,double[] positions,double total,double minutes,double base,double baseMinutes,double cap,int level,double consumption,int manual,boolean full,int percent){
         if(stops.isEmpty()||stops.size()>MAX_STOPS||positions.length!=stops.size()||cap<=0||level<0||level>100||consumption<=0||manual==0||!Double.isFinite(total)||!Double.isFinite(minutes)||total<base-.5)return null;
         Plan plan=new Plan();plan.km=total;plan.minutes=minutes;plan.extraKm=Math.max(0,total-base);plan.extraMinutes=Math.max(0,minutes-baseMinutes);
-        plan.initial=cap*level/100.0;plan.burn=burn(consumption,plan.initial,manual);plan.reserve=reserve(cap,plan.initial,manual);
+        plan.initial=cap*level/100.0;plan.burn=burn(consumption,plan.initial,manual);plan.reserve=reserve(cap,plan.initial,manual,percent);
         double fuel=plan.initial,cursor=0;
         for(int i=0;i<stops.size();i++){
             double at=positions[i],next=i+1<positions.length?positions[i+1]:total;

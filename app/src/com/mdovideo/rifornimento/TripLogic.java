@@ -6,11 +6,15 @@ final class TripLogic {
     static final double MINUTE_VALUE=.15;
     static final int MAX_CANDIDATES=6;
     static final long FRESH_MS=7L*24*60*60*1000;
-    static double reserve(double capacity){return Math.min(capacity*.1,Math.max(capacity*.05,1));}
-    static double required(double km,double consumption,double capacity,int level,int manualRange){
+    static final int DEFAULT_RESERVE=15;
+    static int reservePercent(int percent){return percent==20||percent==25||percent==30?percent:15;}
+    static double reserve(double capacity){return reserve(capacity,DEFAULT_RESERVE);}
+    static double reserve(double capacity,int percent){return capacity*reservePercent(percent)/100.0;}
+    static double required(double km,double consumption,double capacity,int level,int manualRange){return required(km,consumption,capacity,level,manualRange,DEFAULT_RESERVE);}
+    static double required(double km,double consumption,double capacity,int level,int manualRange,int percent){
         if(!(km>=0)||!(capacity>0)||level<0||level>100||!(consumption>0))return Double.NaN;
-        double initial=capacity*level/100.0,burn=consumption/100;
-        double q=Math.max(0,km*burn+reserve(capacity)-initial);
+        double initial=capacity*level/100.0,burn=TripMulti.burn(consumption,initial,manualRange);
+        double q=Math.max(0,km*burn+reserve(capacity,percent)-initial);
         if(manualRange>=0){double efficiency=100/consumption;if(initial>0&&manualRange>0)efficiency=Math.min(efficiency,manualRange/initial);q=Math.max(q,(km-manualRange*.9)/(efficiency*.9));}
         return Math.max(0,Math.ceil(q*10-1e-8)/10);
     }
@@ -65,7 +69,8 @@ final class TripLogic {
     static List<Candidate> shortlist(Fuel.Dataset d,Corridor out,Corridor back,int fuel,int mode,double quantity,double consumption,double reference){
         return shortlist(d,out,back,fuel,mode,quantity,consumption,reference,0,-1,-1,false,System.currentTimeMillis());
     }
-    static List<Candidate> shortlist(Fuel.Dataset d,Corridor out,Corridor back,int fuel,int mode,double quantity,double consumption,double reference,double capacity,int level,int manualRange,boolean full,long now){
+    static List<Candidate> shortlist(Fuel.Dataset d,Corridor out,Corridor back,int fuel,int mode,double quantity,double consumption,double reference,double capacity,int level,int manualRange,boolean full,long now){return shortlist(d,out,back,fuel,mode,quantity,consumption,reference,capacity,level,manualRange,full,now,DEFAULT_RESERVE);}
+    static List<Candidate> shortlist(Fuel.Dataset d,Corridor out,Corridor back,int fuel,int mode,double quantity,double consumption,double reference,double capacity,int level,int manualRange,boolean full,long now,int percent){
         List<List<Candidate>> groups=new ArrayList<List<Candidate>>();for(int i=0;i<4;i++)groups.add(new ArrayList<Candidate>());
         for(Fuel.Station s:d.stations){
             double p=s.priceFor(fuel,mode);if(!(p>0))continue;
@@ -74,10 +79,10 @@ final class TripLogic {
             if(a.distance<=CORRIDOR){
                 double edge=Math.min(3,Math.max(.3,out.km*.2));
                 int group=a.progress<=edge?0:a.progress>=out.km-edge?2:1;
-                add(groups.get(group),s,group,0,a,a.progress,quantity,p,consumption,reference,capacity,level,manualRange,full,recent);
+                add(groups.get(group),s,group,0,a,a.progress,quantity,p,consumption,reference,capacity,level,manualRange,full,recent,percent);
             }
             if(back!=null){Projection z=back.project(s.lat,s.lng);
-                if(z.distance<=CORRIDOR)add(groups.get(3),s,3,1,z,out.km+z.progress,quantity,p,consumption,reference,capacity,level,manualRange,full,recent);
+                if(z.distance<=CORRIDOR)add(groups.get(3),s,3,1,z,out.km+z.progress,quantity,p,consumption,reference,capacity,level,manualRange,full,recent,percent);
             }
         }
         Comparator<Candidate> order=new Comparator<Candidate>(){public int compare(Candidate a,Candidate b){if(a.fresh!=b.fresh)return a.fresh?-1:1;return Double.compare(a.rank,b.rank);}};
@@ -99,11 +104,11 @@ final class TripLogic {
         }
         Collections.sort(result,order);return result;
     }
-    private static void add(List<Candidate> list,Fuel.Station s,int g,int l,Projection projection,double before,double quantity,double price,double consumption,double reference,double capacity,int level,int manualRange,boolean full,boolean fresh){
+    private static void add(List<Candidate> list,Fuel.Station s,int g,int l,Projection projection,double before,double quantity,double price,double consumption,double reference,double capacity,int level,int manualRange,boolean full,boolean fresh,int percent){
         if(manualRange>=0&&before>Math.max(0,manualRange*.9)+3)return;
         if(capacity>0&&level>=0){
-            double remaining=capacity*level/100.0-before*consumption/100;
-            if(remaining<Math.min(capacity*.1,Math.max(capacity*.05,1))-.5)return;
+            double remaining=capacity*level/100.0-before*TripMulti.burn(consumption,capacity*level/100.0,manualRange);
+            if(remaining<reserve(capacity,percent)-.5)return;
             if(!full&&quantity>capacity-remaining+.5)return;
         }
         Candidate c=new Candidate();c.station=s;c.group=g;c.leg=l;c.progress=projection.progress;c.distance=projection.distance;c.fresh=fresh;
@@ -124,31 +129,33 @@ final class TripLogic {
     static Result evaluate(Candidate c,Route out,Route back,Route via,int fuel,int mode,double target,double reference,double consumption,double capacity,int level,boolean full){
         return evaluate(c,out,back,via,fuel,mode,target,reference,consumption,capacity,level,full,-1);
     }
-    static boolean canTravel(double km,double consumption,double capacity,int level,int manualRange){
+    static boolean canTravel(double km,double consumption,double capacity,int level,int manualRange){return canTravel(km,consumption,capacity,level,manualRange,DEFAULT_RESERVE);}
+    static boolean canTravel(double km,double consumption,double capacity,int level,int manualRange,int percent){
         if(!(km>=0))return false;
         if(manualRange>=0&&km>Math.max(0,manualRange*.9))return false;
         if(!(capacity>0)||level<0||level>100||!(consumption>0))return manualRange>=0;
-        double reserve=reserve(capacity);
-        return capacity*level/100.0-km*consumption/100>=reserve;
+        double reserve=reserve(capacity,percent);
+        return capacity*level/100.0-km*TripMulti.burn(consumption,capacity*level/100.0,manualRange)>=reserve;
     }
     static Result evaluate(Candidate c,Route out,Route back,Route via,int fuel,int mode,double target,double reference,double consumption,double capacity,int level,boolean full,int manualRange){
         return evaluate(c,out,back,via,fuel,mode,target,reference,consumption,capacity,level,full,manualRange,false);
     }
-    static Result evaluate(Candidate c,Route out,Route back,Route via,int fuel,int mode,double target,double reference,double consumption,double capacity,int level,boolean full,int manualRange,boolean automatic){
+    static Result evaluate(Candidate c,Route out,Route back,Route via,int fuel,int mode,double target,double reference,double consumption,double capacity,int level,boolean full,int manualRange,boolean automatic){return evaluate(c,out,back,via,fuel,mode,target,reference,consumption,capacity,level,full,manualRange,automatic,DEFAULT_RESERVE);}
+    static Result evaluate(Candidate c,Route out,Route back,Route via,int fuel,int mode,double target,double reference,double consumption,double capacity,int level,boolean full,int manualRange,boolean automatic,int percent){
         if(via.legKm.length!=2||consumption<=0||reference<=0)return null;
         double base=out.km+(back==null?0:back.km),baseMin=out.minutes+(back==null?0:back.minutes);
         double total=via.km+(c.leg==0?(back==null?0:back.km):out.km);
         double totalMin=via.minutes+(c.leg==0?(back==null?0:back.minutes):out.minutes);
         double before=via.legKm[0]+(c.leg==1?out.km:0),after=total-before;
         if(before<0||after<0||total<base-.5)return null;
-        double burn=consumption/100,extra=Math.max(0,total-base);
         boolean known=capacity>0&&level>=0&&level<=100;
+        double burn=known?TripMulti.burn(consumption,capacity*level/100.0,manualRange):consumption/100,extra=Math.max(0,total-base);
         double remaining=known?capacity*level/100.0-before*burn:Double.NaN;
-        double reserve=known?reserve(capacity):0;
+        double reserve=known?reserve(capacity,percent):0;
         if(known&&remaining<reserve)return null;
         if(manualRange>=0&&before>Math.max(0,manualRange*.9))return null;
         if((full||automatic)&&!known)return null;
-        double quantity=automatic?required(total,consumption,capacity,level,manualRange):full?capacity-remaining:target;
+        double quantity=automatic?required(total,consumption,capacity,level,manualRange,percent):full?capacity-remaining:target;
         if(known&&quantity>capacity-remaining+.001)return null;
         if(quantity<=.001||!Double.isFinite(quantity)||capacity>0&&quantity>capacity+.001)return null;
         if(known&&remaining+quantity-after*burn<reserve)return null;
