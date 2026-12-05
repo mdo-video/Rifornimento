@@ -98,29 +98,9 @@ final class CarPhoto {
   return null;
  }
  private static boolean isCurrentPair(File[] pair,String k){return pair[0].getName().equals(k+".jpg")||pair[0].getParentFile().getName().equals(k);}
- private static boolean validPair(File image,File credit){
-  return image.isFile()&&image.length()>0&&credit.isFile()&&credit.length()>0;
- }
- // Publish both files together, not a half-written image/credit combination.
- // The completed directory is never overwritten by an automatic refresh.
+ private static boolean validPair(File image,File credit){return PhotoStore.valid(image,credit);}
  private static File[] persist(android.content.Context ctx,String k,File image,File credit)throws IOException{
-  File root=new File(ctx.getFilesDir(),"vehicle-photos");
-  if(!root.isDirectory()&&!root.mkdirs()&&!root.isDirectory())throw new IOException("Archivio foto non disponibile");
-  File target=new File(root,k),dst=new File(target,"photo.jpg"),txt=new File(target,"credit.txt");
-  synchronized(CarPhoto.class){
-   if(validPair(dst,txt))return new File[]{dst,txt};
-   File temp=new File(root,k+"-"+UUID.randomUUID());if(!temp.mkdir())throw new IOException("Archivio foto temporaneo");
-   try{
-    copyFile(image,new File(temp,"photo.jpg"));copyFile(credit,new File(temp,"credit.txt"));
-    if(!temp.renameTo(target))throw new IOException("Salvataggio foto non riuscito");
-    return new File[]{dst,txt};
-   }finally{new File(temp,"photo.jpg").delete();new File(temp,"credit.txt").delete();temp.delete();}
-  }
- }
- private static void copyFile(File from,File to)throws IOException{
-  try(InputStream in=new FileInputStream(from);FileOutputStream out=new FileOutputStream(to)){
-   byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
-  }
+  return PhotoStore.persist(new File(ctx.getFilesDir(),"vehicle-photos"),k,image,credit);
  }
  private static void showPair(Activity a,ImageView view,String token,TextView status,String car,String details,int color,File[] pair)throws Exception{
     if(pair==null){photoStatus(a,view,token,status,era(car,details)>0?"Foto della serie non trovata":color==0?"Foto non disponibile":"Colore: "+colorName(color)+" · foto non trovata");return;}
@@ -149,7 +129,7 @@ final class CarPhoto {
   File oldImage=new File(ctx.getCacheDir(),previous+".jpg"),oldCredit=new File(ctx.getCacheDir(),previous+".txt");
   synchronized(locks[(key.hashCode()&0x7fffffff)%locks.length]){
    File[] existing=cached(ctx,id,car,details,color);if(existing!=null)return existing;
-   if(force||!image.isFile()||!credit.isFile()){
+   { // No valid pair exists (including empty or incomplete old cache files).
     Long miss=misses.get(key);
     long absent=ctx.getSharedPreferences("photo_misses_v13",0).getLong(key,0),age=System.currentTimeMillis()-absent;
     if(force||((miss==null||System.currentTimeMillis()-miss>=300000)&&(absent==0||age<0||age>=15*60*1000L))){
@@ -184,7 +164,7 @@ final class CarPhoto {
      }
      int era=PhotoEra.era(model,PhotoEra.firstYear(details));
      boolean saved=false;
-     if(referencePhoto(ctx,model,details,color,image,credit))return true;
+     if(!(era==2021&&color==2)&&referencePhoto(ctx,model,details,color,image,credit))return true;
      // For uncurated models use dated generation sections first. Never choose a
      // generic article lead image or generic model results for a dated vehicle.
      if(era==0&&generation.isEmpty()){
@@ -466,7 +446,7 @@ final class CarPhoto {
  private static boolean saveLicensed(JSONObject info,File image,File credit,String note,boolean recolor)throws Exception{
   JSONObject meta=info.getJSONObject("extmetadata");
   String license=val(meta,"LicenseShortName"),author=val(meta,"Artist"),licenseUrl=val(meta,"LicenseUrl");
-  if(!(license.matches("CC BY(?:-SA)? [1-4]\\.[05](?: .*)?")||license.equals("CC0")||license.equals("Public domain")))return false;
+  if(!(license.matches("CC BY(?:-SA)? [1-4]\\.[05](?: .*)?")||license.equals("CC0")||license.equals("CC0 1.0")||license.equals("Public domain")))return false;
   if(license.startsWith("CC BY")&&(author.isEmpty()||licenseUrl.isEmpty()))return false;
   byte[] bytes=get(info.getString("thumburl"),3000000);
   Bitmap bmp=BitmapFactory.decodeByteArray(bytes,0,bytes.length);if(bmp==null)return false;

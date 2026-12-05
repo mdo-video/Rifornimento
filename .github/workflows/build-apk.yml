@@ -94,6 +94,8 @@ jobs:
           java -cp /tmp/photo-test com.mdovideo.rifornimento.PhotoPreviewTest
           javac -encoding UTF-8 -cp /tmp/photo-test -d /tmp/photo-test "$PROJ/src/com/mdovideo/rifornimento/PhotoGeneration.java" "$PROJ/tests/PhotoGenerationTest.java"
           java -cp /tmp/photo-test com.mdovideo.rifornimento.PhotoGenerationTest
+          javac -encoding UTF-8 -d /tmp/photo-test "$PROJ/src/com/mdovideo/rifornimento/PhotoStore.java" "$PROJ/tests/PhotoStoreTest.java"
+          java -cp /tmp/photo-test com.mdovideo.rifornimento.PhotoStoreTest
       - name: Test archivio capacità serbatoi
         run: |
           mkdir -p /tmp/tank-test
