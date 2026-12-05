@@ -7,6 +7,11 @@ final class TripLogic {
     static boolean validRouteShape(int points,int legs,int geometry,double km,double minutes){return points>=2&&legs==points-1&&geometry>=2&&Double.isFinite(km)&&km>0&&Double.isFinite(minutes)&&minutes>=0;}
     static final double MINUTE_VALUE=.15;
     static final int BALANCED=0,ECONOMY=1,FAST=2,AVOID_TOLLS=3;
+    // Work-unit indicator, not elapsed-time prediction. 10000 = all planned work finished.
+    static int progressLevel(int start,int end,int done,int total){
+        if(total<=0)return start;
+        return start+(int)((long)(end-start)*Math.max(0,Math.min(done,total))/total);
+    }
     static int policy(int n){return n>=0&&n<=3?n:BALANCED;}
     static String profile(int n){return n==ECONOMY?"car-eco":n==AVOID_TOLLS?"car-fast-avoid-tolls":"car-fast";}
     static double minuteValue(int n){return n==ECONOMY?0:n==FAST?.35:MINUTE_VALUE;}

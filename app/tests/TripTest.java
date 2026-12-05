@@ -86,6 +86,11 @@ public class TripTest{
         }
         List<TripMulti.Stop> projected=TripMulti.candidates(corridorData,cor,null,0,0,now);
         check(projected.size()==9,"reuse projected corridor");
+        check(TripLogic.progressLevel(6000,9700,0,5)==6000,"start progress");
+        check(TripLogic.progressLevel(6000,9700,2,5)==7480,"two plans processed");
+        check(TripLogic.progressLevel(6000,9700,5,5)==9700,"five plans processed");
+        check(TripLogic.progressLevel(7480,8220,1,4)>7480&&TripLogic.progressLevel(7480,8220,1,4)<8220,"sub-leg progress");
+        check(TripLogic.progressLevel(6000,9700,9,5)==9700,"clamp work units");
         System.out.println("Trip logic tests OK");
     }
 }

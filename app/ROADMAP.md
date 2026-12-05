@@ -27,3 +27,6 @@ Pulsanti indicazioni andata/ritorno equivalenti, avanzamento nel pulsante di ann
 
 ### 1.67 — ottimizzazione e profili (implementazione iniziale)
 Confronto fino a cinque combinazioni offline (due online), priorità ai prezzi recenti e ai piani entro budget quando disponibili; profili Equilibrato, Economico, Veloce, Evita pedaggi. Il profilo pedaggi penalizza le strade a pagamento, non garantisce assenza di pedaggi né importi. Test JVM sintetici aggiunti; verificare confronto reale Milano/Torino, tempi di calcolo e profili su Android. Prossimo obiettivo 1.68: risparmio effettivo con riferimento esplicito, non una promessa di risparmio.
+
+### 1.67.1 — avanzamento dettagliato
+Nome dell'operazione direttamente nel pulsante di annullamento, progresso ponderato per fasi e unità effettivamente elaborate, incluse combinazioni di soste e singoli tratti stradali. Nessun timer fittizio; l'interno del calcolo di un singolo tratto non espone una percentuale verificabile. Nessun cambio all'algoritmo delle soste. Prossimo obiettivo 1.68 invariato.

@@ -123,7 +123,14 @@ final class TripRouting {
         }catch(Exception ignored){}
     }
     private static String coordinate(TripLogic.Point p){return String.format(Locale.US,"%.6f,%.6f",p.lng,p.lat);}
-    TripLogic.Route route(TripLogic.Point... points)throws Exception{
+    interface LegProgress{void completed(int done,int total);}
+    TripLogic.Route route(TripLogic.Point... points)throws Exception{return routeWithProgress(null,points);}
+    TripLogic.Route routeWithProgress(LegProgress callback,TripLogic.Point... points)throws Exception{
+        TripLogic.Route result=routeInternal(callback,points);
+        if(!offline&&callback!=null)callback.completed(points.length-1,points.length-1);
+        return result;
+    }
+    private TripLogic.Route routeInternal(LegProgress callback,TripLogic.Point... points)throws Exception{
         if(points.length<2||points.length>MAX_POINTS)throw new IOException("Percorso non valido");
         StringBuilder coords=new StringBuilder(),radii=new StringBuilder();
         for(int i=0;i<points.length;i++){
@@ -131,7 +138,7 @@ final class TripRouting {
             if(i>0){coords.append(';');radii.append(';');}
             coords.append(coordinate(points[i]));radii.append(i>0&&i<points.length-1?"80":"350");
         }
-        if(offline)return offlineRoute(points);
+        if(offline)return offlineRoute(callback,points);
         String suffix=coords+"?overview=full&geometries=geojson&steps=false&alternatives=false&generate_hints=false&radiuses="+radii+"&continue_straight=false";
         String key=BASE.equals(base)?suffix:base+"|"+suffix;
         synchronized(routes){Cached c=routes.get(key);if(c!=null&&System.currentTimeMillis()-c.time<CACHE_AGE)return c.route;}
@@ -145,7 +152,7 @@ final class TripRouting {
         synchronized(routes){routes.put(key,new Cached(result));while(routes.size()>24)routes.remove(routes.keySet().iterator().next());}
         return result;
     }
-    private TripLogic.Route offlineRoute(TripLogic.Point[] points)throws Exception{
+    private TripLogic.Route offlineRoute(LegProgress callback,TripLogic.Point[] points)throws Exception{
         List<TripLogic.Route> legs=new ArrayList<TripLogic.Route>();
         for(int i=0;i<points.length-1;i++){
             if(Thread.currentThread().isInterrupted())throw new InterruptedException();
@@ -155,7 +162,7 @@ final class TripRouting {
             if(leg==null){root=embedded?EmbeddedRouting.leg(context,points[i],points[i+1],profile):BRouterRouting.leg(context,points[i],points[i+1]);leg=parseRoute(root,2);saveCache(key,root);}
             double startLimit=i==0?.35:.08,endLimit=i==points.length-2?.35:.08;
             if(Fuel.haversine(points[i].lat,points[i].lng,leg.points.get(0).lat,leg.points.get(0).lng)>startLimit||Fuel.haversine(points[i+1].lat,points[i+1].lng,leg.points.get(leg.points.size()-1).lat,leg.points.get(leg.points.size()-1).lng)>endLimit)throw new IOException("BRouter: punto troppo distante dalla strada.");
-            legs.add(leg);
+            legs.add(leg);if(callback!=null)callback.completed(i+1,points.length-1);
         }
         return TripLogic.joinLegs(legs);
     }

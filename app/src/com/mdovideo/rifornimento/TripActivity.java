@@ -24,7 +24,7 @@ public class TripActivity extends Activity {
     private Button editTrip;
     private TextView reserveLabel,routingLabel,routingAttribution,routingDetails;
     private int plannedReserve=15;
-    private int completedPhases;
+    private int workProgress;
     private android.graphics.drawable.Drawable idleButtonBackground;
     private android.graphics.drawable.ClipDrawable progressFill;
     private int generation;
@@ -142,24 +142,25 @@ public class TripActivity extends Activity {
     private static int blend(int a,int b,float f){
         return android.graphics.Color.rgb(Math.round(android.graphics.Color.red(a)*(1-f)+android.graphics.Color.red(b)*f),Math.round(android.graphics.Color.green(a)*(1-f)+android.graphics.Color.green(b)*f),Math.round(android.graphics.Color.blue(a)*(1-f)+android.graphics.Color.blue(b)*f));
     }
-    private int totalPhases(){return round?5:4;}
-    private void phase(int completed,String message){
+    private void phase(int level,String title,String message){
         if(!busy)return;
-        completedPhases=Math.max(completedPhases,Math.min(totalPhases()-1,Math.max(0,completed)));
-        if(progressFill!=null)progressFill.setLevel(10000*completedPhases/totalPhases());
-        calculate.setText("Annulla · fase "+(completedPhases+1)+"/"+totalPhases());
-        calculate.setContentDescription("Annulla calcolo. Fase "+(completedPhases+1)+" di "+totalPhases()+". "+message);
+        workProgress=Math.max(workProgress,Math.min(10000,Math.max(0,level)));
+        if(progressFill!=null)progressFill.setLevel(workProgress);
+        android.text.SpannableString caption=new android.text.SpannableString(title+"\nTocca per annullare");
+        caption.setSpan(new android.text.style.RelativeSizeSpan(.78f),title.length()+1,caption.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        calculate.setText(caption);
+        calculate.setContentDescription(title+". "+message+". Tocca per annullare il calcolo.");
         status.setText(message);
     }
     private void setBusy(boolean b){
         busy=b;
         if(b){
-            completedPhases=0;
+            workProgress=0;
             android.graphics.drawable.GradientDrawable track=Ui.shape(this,blend(Ui.ACCENT,Ui.ON_ACCENT,.27f),24);
             progressFill=new android.graphics.drawable.ClipDrawable(Ui.shape(this,Ui.ACCENT,24),Gravity.LEFT,android.graphics.drawable.ClipDrawable.HORIZONTAL);
             android.graphics.drawable.LayerDrawable layered=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{track,progressFill});
             calculate.setBackground(Ui.ripple(layered,Ui.shape(this,android.graphics.Color.WHITE,24)));
-            phase(0,"Cerco partenza e destinazione…");
+            phase(0,"Ricerca indirizzi","Cerco partenza e destinazione…");
         }else{
             calculate.setBackground(idleButtonBackground);progressFill=null;
             calculate.setText("Pianifica viaggio");calculate.setContentDescription(null);
@@ -187,7 +188,7 @@ public class TripActivity extends Activity {
     }
     private interface PlaceCallback{void picked(TripRouting.Place p);}
     private void resolve(final int token,final String query,final String title,final PlaceCallback callback){
-        status.setText("Cerco "+query+"…");final TripRouting api=new TripRouting(this);
+        phase(title.equals("Scegli destinazione")?500:0,"Ricerca indirizzi","Cerco "+query+"…");final TripRouting api=new TripRouting(this);
         worker=new Thread(new Runnable(){public void run(){
             try{final List<TripRouting.Place> places=api.search(query);ui.post(new Runnable(){public void run(){
                 if(token!=generation||isDestroyed())return;if(places.isEmpty()){fail(token,"Indirizzo non trovato. Specifica comune e provincia oppure inserisci le coordinate.");return;}
@@ -206,7 +207,7 @@ public class TripActivity extends Activity {
         if(lm!=null)for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER})try{Location l=lm.getLastKnownLocation(provider);if(l!=null&&(best==null||l.getTime()>best.getTime()))best=l;}catch(Exception ignored){}
         if(best!=null&&System.currentTimeMillis()-best.getTime()<120000){located(token,best.getLatitude(),best.getLongitude(),target,euros);return;}
         Intent in=getIntent();if(in.hasExtra("tripLat")&&System.currentTimeMillis()-in.getLongExtra("tripFixTime",0)<120000){located(token,in.getDoubleExtra("tripLat",0),in.getDoubleExtra("tripLng",0),target,euros);return;}
-        status.setText("Cerco la posizione…");
+        phase(0,"Ricerca posizione","Cerco la posizione…");
         listener=new LocationListener(){public void onLocationChanged(Location l){if(token==generation&&listener!=null){stopLocation();located(token,l.getLatitude(),l.getLongitude(),target,euros);}}public void onStatusChanged(String p,int s,Bundle b){}public void onProviderEnabled(String p){}public void onProviderDisabled(String p){}};
         boolean started=false;if(lm!=null)for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER})try{if(lm.isProviderEnabled(provider)){lm.requestLocationUpdates(provider,0,0,listener,Looper.getMainLooper());started=true;}}catch(Exception ignored){}
         if(!started){fail(token,"Posizione non disponibile. Inserisci un indirizzo di partenza.");return;}
@@ -215,27 +216,29 @@ public class TripActivity extends Activity {
     private void stopLocation(){if(listener!=null&&lm!=null)try{lm.removeUpdates(listener);}catch(Exception ignored){}listener=null;}
     private void located(int token,double lat,double lng,String target,double euros){if(chosenOrigin!=null&&"Posizione attuale".equals(chosenOrigin.label)&&Fuel.haversine(lat,lng,chosenOrigin.point.lat,chosenOrigin.point.lng)<.025)start=chosenOrigin;else{start=new TripRouting.Place("Posizione attuale",lat,lng);chosenOrigin=start;}previousOrigin="";resolveDestination(token,target,euros);}
     private static String safe(Exception e){String msg=e.getMessage();return e instanceof IOException&&msg!=null&&(msg.startsWith("BRouter:")||msg.startsWith("Limite richieste")||msg.startsWith("Servizio percorso")||msg.startsWith("Percorso non")||msg.startsWith("Ricerca indirizzi Android"))?msg:"Verifica la connessione. Il servizio di percorso potrebbe essere temporaneamente non disponibile.";}
-    private void progress(final int token,final int completed,final String text){ui.post(new Runnable(){public void run(){if(token==generation&&!isDestroyed()&&busy)phase(completed,text);}});}
+    private void progress(final int token,final int level,final String title,final String text){ui.post(new Runnable(){public void run(){if(token==generation&&!isDestroyed()&&busy)phase(level,title,text);}});}
+    private void finishProgress(){phase(10000,"Calcolo completato","Risultati pronti.");}
     private void plan(final int token,final double euros){
         final TripRouting.Place a=start,b=end;final boolean rtn=round,fill=full,auto=automatic;final int fuel=Prefs.fuel(this),mode=Prefs.mode(this),level=Prefs.fillLevel(this),policy=tripPolicy();
         final double consumption=Prefs.consumption(this),capacity=Prefs.tankCapacity(this);final int manualRange=Prefs.manualRange(this),percent=Prefs.tripReserve(this);plannedReserve=percent;
-        final TripRouting api=new TripRouting(this);final File dir=getFilesDir();phase(1,rtn?"Calcolo percorso di andata…":"Calcolo percorso…");
+        final TripRouting api=new TripRouting(this);final File dir=getFilesDir();phase(1000,rtn?"Calcolo andata":"Calcolo percorso","Creo il percorso stradale…");
         worker=new Thread(new Runnable(){public void run(){
             try{
                 final TripLogic.Route out=api.route(a.point,b.point);
-                if(rtn)progress(token,2,"Calcolo percorso di ritorno…");
+                if(rtn)progress(token,2500,"Calcolo ritorno","Creo il percorso di ritorno…");
                 final TripLogic.Route back=rtn?api.route(b.point,a.point):null;
                 final double baseKm=out.km+(back==null?0:back.km);
                 if(capacity>0&&level>=0&&level<percent){ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;setBusy(false);status.setText("Livello iniziale sotto la riserva del "+percent+"%: fai rifornimento prima di pianificare il viaggio.");addAci(baseKm);}});return;}
                 if(auto&&TripLogic.canTravel(baseKm,consumption,capacity,level,manualRange,percent)){
-                    ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;setBusy(false);showNoStop(a,b,out,back,capacity,level,manualRange,consumption);}});return;
+                    ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;finishProgress();setBusy(false);showNoStop(a,b,out,back,capacity,level,manualRange,consumption);}});return;
                 }
-                progress(token,rtn?3:2,"Aggiorno i prezzi e cerco distributori…");
+                progress(token,4000,"Aggiornamento prezzi","Controllo i prezzi disponibili…");
                 if(!Fuel.hasCache(dir)||Fuel.cacheDue(dir,System.currentTimeMillis()))Fuel.refreshCache(dir,false);
                 final TripLogic.Corridor co=new TripLogic.Corridor(out),cb=back==null?null:new TripLogic.Corridor(back);
-                progress(token,rtn?3:2,"Cerco distributori lungo il percorso…");
+                progress(token,4800,"Ricerca distributori","Cerco i distributori lungo il percorso…");
                 Fuel.Dataset d=Fuel.parseFiltered(new File(dir,"anagrafica.csv"),new File(dir,"prezzi.csv"),a.point.lat,a.point.lng,new Fuel.StationFilter(){public boolean accept(double lat,double lng){return co.project(lat,lng).distance<=TripLogic.CORRIDOR||(cb!=null&&cb.project(lat,lng).distance<=TripLogic.CORRIDOR);}});
                 if(Prefs.livePrices(TripActivity.this))LivePrices.overlay(d,dir,a.point.lat,a.point.lng);
+                progress(token,5500,"Analisi distributori","Confronto prezzi e autonomia…");
                 double sum=0;int n=0;for(Fuel.Station s:d.stations){double p=s.priceFor(fuel,mode);if(p>0){sum+=p;n++;}}
                 if(n==0){ui.post(new Runnable(){public void run(){fail(token,"Nessun prezzo disponibile lungo il percorso.");}});return;}
                 final double reference=sum/n,target=auto?TripLogic.required(baseKm,consumption,capacity,level,manualRange,percent):fill?Fuel.spaceRemaining(capacity,level):euros/reference;
@@ -244,21 +247,30 @@ public class TripActivity extends Activity {
                 boolean singlePossible=TripLogic.singleStopPossible(need,capacity,percent);
                 List<TripLogic.Candidate> candidates=!singlePossible?Collections.<TripLogic.Candidate>emptyList():TripLogic.shortlist(d,co,cb,fuel,mode,fill?Math.max(target,5):target,consumption,reference,capacity,level,manualRange,fill||auto,System.currentTimeMillis(),percent);
                 final List<TripLogic.Result> found=new ArrayList<TripLogic.Result>();int checked=0,failed=0;
-                progress(token,rtn?4:3,"Verifico le soste e i costi…");
+                progress(token,6000,"Ricerca soste","Seleziono le soste compatibili…");
+                final int singleEnd=7800;
                 if(!budgetShort)for(TripLogic.Candidate c:candidates){
                     if(Thread.currentThread().isInterrupted())return;
-                    progress(token,rtn?4:3,"Verifico deviazioni "+(++checked)+"/"+candidates.size()+"…");
+                    final int candidateIndex=checked++,candidateCount=candidates.size();
+                    final String label="Verifica soste · "+(candidateIndex+1)+"/"+candidateCount;
+                    progress(token,TripLogic.progressLevel(6000,singleEnd,candidateIndex,candidateCount),label,"Controllo la deviazione stradale…");
                     TripLogic.Point station=new TripLogic.Point(c.station.lat,c.station.lng);
                     try{
-                        TripLogic.Route via=c.leg==0?api.route(a.point,station,b.point):api.route(b.point,station,a.point);
+                        TripRouting.LegProgress callback=new TripRouting.LegProgress(){public void completed(int done,int total){
+                            int lo=TripLogic.progressLevel(6000,singleEnd,candidateIndex,candidateCount),hi=TripLogic.progressLevel(6000,singleEnd,candidateIndex+1,candidateCount);
+                            progress(token,TripLogic.progressLevel(lo,hi,done,total+1),label,"Tratti verificati: "+done+"/"+total);
+                        }};
+                        TripLogic.Route via=c.leg==0?api.routeWithProgress(callback,a.point,station,b.point):api.routeWithProgress(callback,b.point,station,a.point);
                         TripLogic.Result result=TripLogic.evaluate(c,out,back,via,fuel,mode,target,reference,consumption,capacity,level,fill,manualRange,auto,percent);
                         if(result!=null)found.add(result);
                     }catch(IOException e){failed++;String msg=e.getMessage();if(msg!=null&&msg.startsWith("Limite richieste"))break;}
                     catch(Exception ignored){failed++;}
+                    finally{progress(token,TripLogic.progressLevel(6000,singleEnd,candidateIndex+1,candidateCount),label,"Verifica terminata: "+(candidateIndex+1)+"/"+candidateCount);}
                     try{Thread.sleep(350);}catch(InterruptedException e){return;}
                 }
                 if((found.isEmpty()||budgetShort)&&capacity>0&&level>=0&&Double.isFinite(need)&&need>.001&&!Thread.currentThread().isInterrupted()){
-                    progress(token,rtn?4:3,"Pianifico le soste necessarie…");
+                    final int multiStart=checked>0?singleEnd:6000;
+                    progress(token,multiStart,"Pianificazione soste","Preparo le combinazioni di rifornimento…");
                     final List<TripMulti.Plan> plans=new ArrayList<TripMulti.Plan>();String issue="";
                     final List<TripMulti.Stop> projected=TripMulti.candidates(d,co,cb,fuel,mode,System.currentTimeMillis());
                     final boolean local=TripRouting.embedded(TripActivity.this);
@@ -266,28 +278,37 @@ public class TripActivity extends Activity {
                     Set<String> seen=new HashSet<String>();int attempt=0;
                     for(double[] variant:attempts){
                         if(Thread.currentThread().isInterrupted())return;
+                        final int index=attempt++,count=attempts.length;
+                        final int lo=TripLogic.progressLevel(multiStart,9700,index,count),hi=TripLogic.progressLevel(multiStart,9700,index+1,count);
+                        final String label="Verifica piani · "+(index+1)+"/"+count;
+                        progress(token,lo,label,"Preparo la combinazione "+(index+1)+" di "+count+"…");
                         List<TripMulti.Stop> stops=TripMulti.chooseFrom(projected,baseKm,capacity,level,consumption,manualRange,variant[0],percent,(int)variant[2],variant[1]);
-                        attempt++;if(stops.isEmpty()||!seen.add(TripMulti.signature(stops)))continue;
-                        progress(token,rtn?4:3,"Verifico piano soste "+attempt+"/"+attempts.length+"…");
+                        if(stops.isEmpty()||!seen.add(TripMulti.signature(stops))){progress(token,hi,label,"Combinazione non necessaria.");continue;}
+                        progress(token,lo,label,"Verifico le distanze stradali…");
                         try{
-                            TripMulti.Plan proposed=verifyMulti(api,a,b,out,back,stops,capacity,level,consumption,manualRange,fill,percent);
+                            TripMulti.Plan proposed=verifyMulti(api,a,b,out,back,stops,capacity,level,consumption,manualRange,fill,percent,token,lo,hi,label);
                             if(proposed!=null)plans.add(proposed);
                         }catch(Exception e){issue=safe(e);if(issue.startsWith("Limite richieste"))break;}
+                        finally{progress(token,hi,label,"Combinazione esaminata: "+(index+1)+"/"+count);}
                     }
+                    progress(token,9800,"Confronto finale","Seleziono il piano più conveniente…");
                     final double minimum=Prefs.dynamicSaving(TripActivity.this)?Math.max(.05,Fuel.dynamicThreshold(need*reference)):Prefs.manualSaving(TripActivity.this);
                     final TripMulti.Plan planned=TripMulti.select(plans,reference,policy,minimum,fill||auto?Double.POSITIVE_INFINITY:euros);final String issueText=issue;
                     final int verifiedPlans=plans.size();
-                    if(planned!=null){ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;setBusy(false);showMulti(a,b,out,back,planned,euros,fill,auto,fuel,capacity,reference,verifiedPlans);}});return;}
+                    if(planned!=null){ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;finishProgress();setBusy(false);showMulti(a,b,out,back,planned,euros,fill,auto,fuel,capacity,reference,verifiedPlans);}});return;}
                     final double estimate=need*reference;
                     ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;setBusy(false);showInsufficient(a,b,out,back,estimate,euros,fill,auto,issueText);}});return;
                 }
+                progress(token,9800,"Confronto finale","Ordino le alternative verificate…");
                 final int tested=checked-failed,errors=failed,shortlisted=candidates.size();final String date=d.date;
                 Collections.sort(found,new Comparator<TripLogic.Result>(){public int compare(TripLogic.Result a,TripLogic.Result b){return Double.compare(a.score,b.score);}});
-                ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;setBusy(false);showResults(a,b,out,back,found,tested,shortlisted,errors,date,reference,fill,capacity>0&&level>=0,fuel,mode,euros,capacity,level,manualRange,consumption,auto);}});
+                ui.post(new Runnable(){public void run(){if(token!=generation||isDestroyed())return;finishProgress();setBusy(false);showResults(a,b,out,back,found,tested,shortlisted,errors,date,reference,fill,capacity>0&&level>=0,fuel,mode,euros,capacity,level,manualRange,consumption,auto);}});
             }catch(final Exception e){ui.post(new Runnable(){public void run(){fail(token,"Calcolo non riuscito. "+safe(e));}});}
         }});worker.start();
     }
-    private TripMulti.Plan verifyMulti(TripRouting api,TripRouting.Place a,TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,List<TripMulti.Stop> stops,double capacity,int level,double consumption,int manual,boolean full,int percent)throws Exception{
+    private TripMulti.Plan verifyMulti(TripRouting api,TripRouting.Place a,TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,List<TripMulti.Stop> stops,double capacity,int level,double consumption,int manual,boolean full,int percent,final int token,final int lo,final int hi,final String label)throws Exception{
+        int legs=0;for(int side=0;side<(back==null?1:2);side++){int n=0;for(TripMulti.Stop s:stops)if(s.leg==side)n++;if(n>0)legs+=n+1;}
+        final int legCount=legs;int legDone=0;
         double[] positions=new double[stops.size()];double total=0,minutes=0;int index=0;
         for(int leg=0;leg<(back==null?1:2);leg++){
             List<TripLogic.Point> points=new ArrayList<TripLogic.Point>();points.add(leg==0?a.point:b.point);
@@ -298,7 +319,12 @@ public class TripActivity extends Activity {
             for(int from=0;from<points.size()-1;){
                 if(Thread.currentThread().isInterrupted())throw new InterruptedException();
                 int to=Math.min(from+TripRouting.MAX_POINTS-1,points.size()-1);
-                TripLogic.Route route=api.route(points.subList(from,to+1).toArray(new TripLogic.Point[to-from+1]));
+                final int before=legDone;
+                TripLogic.Route route=api.routeWithProgress(new TripRouting.LegProgress(){public void completed(int done,int total){
+                    int finished=before+done;
+                    progress(token,TripLogic.progressLevel(lo,hi,finished,legCount+1),label,"Tratti verificati: "+finished+"/"+legCount);
+                }},points.subList(from,to+1).toArray(new TripLogic.Point[to-from+1]));
+                legDone+=to-from;
                 for(int i=0;i<route.legKm.length;i++){total+=route.legKm[i];if(from+i+1<=n)positions[index++]=total;}
                 minutes+=route.minutes;from=to;
             }
