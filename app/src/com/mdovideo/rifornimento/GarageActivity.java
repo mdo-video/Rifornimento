@@ -144,12 +144,8 @@ public class GarageActivity extends ThemedActivity {
             TextView arrow=Ui.text(this,"›",22,Ui.MUTED);arrow.setPadding(Ui.dp(this,10),0,0,0);head.addView(arrow);
             tank.addView(head);
             if(level>=0){
-                ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
-                progress.setMax(100);progress.setProgress(level);
-                progress.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.fuelColor(fuel)));
-                progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ui.OUTLINE_VARIANT));
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.dp(this,6));lp.topMargin=Ui.dp(this,8);tank.addView(progress,lp);
-                progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                View progress=Ui.meter(this,level,level<=15?Ui.WARNING:Ui.ACCENT);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.dp(this,8));lp.topMargin=Ui.dp(this,8);tank.addView(progress,lp);
             }
             tank.addView(Ui.text(this,(cap>0?"Capacità "+Fuel.n1(cap)+unit:"Capacità da verificare")+" · "+(cons>0?Fuel.n1(cons)+unit+"/100 km":"Consumo da configurare"),12,Ui.MUTED),Ui.wide(this,7));
             if(cons>0)tank.addView(Ui.text(this,ConsumptionPlan.catalog(Prefs.consumptionSourceFor(this,fuel))?Prefs.consumptionDescription(this,fuel):VehicleParameters.consumptionLabel(Prefs.consumptionSourceFor(this,fuel)),12,Ui.MUTED),Ui.wide(this,4));

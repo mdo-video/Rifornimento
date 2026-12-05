@@ -87,6 +87,11 @@ public class SettingsActivity extends ThemedActivity {
                 if(Appearance.mode(this)!=n){Appearance.set(this,n);recreate();}
             });
         }),Ui.wide(this,4));
+        appearance.addView(Ui.settingRow(this,R.drawable.i_settings,"Colore di accento",Appearance.accentLabel(this),0,null,v->{
+            Ui.choiceSheet(this,"Colore di accento","Le superfici rimangono neutre in tutti i temi.",new String[]{"Verde menta","Blu","Lavanda"},null,null,Appearance.accent(this),(d,n)->{
+                if(Appearance.accent(this)!=n){Appearance.setAccent(this,n);recreate();}
+            });
+        }),Ui.wide(this,4));
         // ---- Rifornimento ----
         LinearLayout col=group(left,"Rifornimento","Budget, spesa media e registro",R.drawable.i_fuel);
         col.addView(Ui.settingRow(this, R.drawable.i_euro, "Spesa media per il pieno",

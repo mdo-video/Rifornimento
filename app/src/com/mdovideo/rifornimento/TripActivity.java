@@ -584,7 +584,7 @@ public class TripActivity extends ThemedActivity {
     private LinearLayout fuelTile(int fuel,double arrival,double cap,boolean safe){
         LinearLayout c=Ui.card(this);String unit=fuel==3?" kg":" L";c.addView(Ui.text(this,Fuel.NAMES[fuel],13,Ui.MUTED));
         int percent=cap>0?(int)Math.round(100*arrival/cap):0;c.addView(heading(percent+"%",28),Ui.wide(this,8));
-        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(100);bar.setProgress(Math.max(0,Math.min(100,percent)));bar.setProgressTintList(android.content.res.ColorStateList.valueOf(fuelColor(fuel)));bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ui.OUTLINE_VARIANT));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.dp(this,7));lp.topMargin=Ui.dp(this,10);c.addView(bar,lp);
+        View bar=Ui.meter(this,percent,safe?Ui.ACCENT:Ui.WARNING);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.dp(this,8));lp.topMargin=Ui.dp(this,10);c.addView(bar,lp);
         c.addView(Ui.text(this,Fuel.n1(arrival)+unit+" residui",13,Ui.TEXT),Ui.wide(this,8));if(!safe)c.addView(Ui.text(this,"Sotto riserva",12,Ui.DANGER),Ui.wide(this,4));return c;
     }
     private void showDual(TripRouting.Place a,TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,TripDual.Tank[] t,TripDual.Plan p,int verified,double budget){
@@ -805,7 +805,7 @@ public class TripActivity extends ThemedActivity {
         String unit=fuel==3?" kg":" L";
         card.addView(Ui.text(this,"Partenza "+Fuel.n1(initial)+unit+(Double.isFinite(after)?" · Dopo sosta "+Fuel.n1(after)+unit:""),13,Ui.MUTED),Ui.wide(this,6));
         card.addView(Ui.text(this,"All'arrivo ≈ "+Fuel.n1(arrival)+unit+" · "+Math.round(100*arrival/cap)+"%",18,Ui.TEXT),Ui.wide(this,6));
-        android.widget.ProgressBar bar=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(100);bar.setProgress(Math.max(0,Math.min(100,(int)Math.round(100*arrival/cap))));card.addView(bar,new LinearLayout.LayoutParams(-1,Ui.dp(this,6)));
+        View bar=Ui.meter(this,(int)Math.round(100*arrival/cap),100*arrival/cap<plannedReserve?Ui.WARNING:Ui.ACCENT);LinearLayout.LayoutParams meterLp=new LinearLayout.LayoutParams(-1,Ui.dp(this,8));meterLp.topMargin=Ui.dp(this,8);card.addView(bar,meterLp);
         card.addView(Ui.text(this,"Autonomia residua stimata ≈ "+Math.round(km)+" km · riserva "+plannedReserve+"%",12,Ui.MUTED),Ui.wide(this,6));return card;
     }
     private void showNoStop(final TripRouting.Place a,final TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,double cap,int level,int manualRange,double consumption){

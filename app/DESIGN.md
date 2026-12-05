@@ -91,3 +91,6 @@ Schermata dedicata dal Garage; hero spese, azione primaria registrazione, scaden
 
 ## Bifuel 1.76
 Distanza specifica facoltativa solo per pieno bifuel; nessuna stima automatica della ripartizione. Storico presenta consumi separati, applicabili senza switch. Catalogo raggruppa varianti identiche e segnala conflitto come valore mancante. Motore foto invariato.
+
+## Material 3 minimal 1.76.1
+Palette neutra globale, accento selezionabile indipendente dal tema chiaro/scuro, indicatori arrotondati condivisi Home/Garage/Viaggio, pillola navigazione e focus campi coerenti. Motori invariati. I widget restano nativi personalizzati, non Material Components ufficiali. Verifica dispositivo aperta.

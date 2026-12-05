@@ -65,19 +65,28 @@ final class Ui {
 
     static void init(Context c) {
         light=Appearance.isLight(c);
+        // Neutral surfaces: changing the accent never recolors the whole screen.
         if(light){
-            SURFACE=Color.parseColor("#FAF9FC");CONTAINER=Color.parseColor("#F0EFF3");CONTAINER_HIGH=Color.parseColor("#E9E7ED");CONTAINER_HIGHEST=Color.parseColor("#E0DEE5");
-            TEXT=Color.parseColor("#201E24");MUTED=Color.parseColor("#595660");OUTLINE=Color.parseColor("#77737D");OUTLINE_VARIANT=Color.parseColor("#D1CDD7");
-            ACCENT=Color.parseColor("#6545A4");ON_ACCENT=Color.WHITE;PRIMARY_CONTAINER=Color.parseColor("#EADDFF");ON_PRIMARY_CONTAINER=Color.parseColor("#291447");
-            SECONDARY_CONTAINER=Color.parseColor("#E9E1F2");ON_SECONDARY_CONTAINER=Color.parseColor("#38294B");
-            HERO=Color.parseColor("#F0EAF8");NAV_ACTIVE=Color.parseColor("#EADDFF");SUCCESS=Color.parseColor("#236B40");SUCCESS_BORDER=Color.parseColor("#528C65");SUCCESS_BG=Color.parseColor("#E1F1E5");WARNING=Color.parseColor("#865000");WARNING_BG=Color.parseColor("#F7E7CE");DANGER=Color.parseColor("#B3261E");DANGER_BG=Color.parseColor("#F9DEDC");return;
+            SURFACE=Color.parseColor("#F8F9F8");CONTAINER=Color.parseColor("#EEF0EF");CONTAINER_HIGH=Color.parseColor("#E5E8E6");CONTAINER_HIGHEST=Color.parseColor("#DDE1DE");
+            TEXT=Color.parseColor("#1B1E1C");MUTED=Color.parseColor("#525954");OUTLINE=Color.parseColor("#68716B");OUTLINE_VARIANT=Color.parseColor("#D1D7D3");
+            SUCCESS=Color.parseColor("#236B40");SUCCESS_BORDER=Color.parseColor("#528C65");SUCCESS_BG=Color.parseColor("#E1F1E5");WARNING=Color.parseColor("#865000");WARNING_BG=Color.parseColor("#F7E7CE");DANGER=Color.parseColor("#B3261E");DANGER_BG=Color.parseColor("#F9DEDC");
+        }else{
+            SURFACE=Color.parseColor("#151716");CONTAINER=Color.parseColor("#202321");CONTAINER_HIGH=Color.parseColor("#292D2A");CONTAINER_HIGHEST=Color.parseColor("#353936");
+            TEXT=Color.parseColor("#F0F3F0");MUTED=Color.parseColor("#B7BEB9");OUTLINE=Color.parseColor("#89918B");OUTLINE_VARIANT=Color.parseColor("#3A413C");
+            SUCCESS=Color.parseColor("#81C995");SUCCESS_BORDER=Color.parseColor("#477B58");SUCCESS_BG=Color.parseColor("#1F4A33");WARNING=Color.parseColor("#F5B971");WARNING_BG=Color.parseColor("#4A3A22");DANGER=Color.parseColor("#FFB4AB");DANGER_BG=Color.parseColor("#5C2B27");
         }
-        HERO=Color.parseColor("#29262F");NAV_ACTIVE=Color.parseColor("#40384E");SUCCESS=Color.parseColor("#81C995");SUCCESS_BORDER=Color.parseColor("#477B58");SUCCESS_BG=Color.parseColor("#1F4A33");WARNING=Color.parseColor("#F5B971");WARNING_BG=Color.parseColor("#4A3A22");DANGER=Color.parseColor("#FFB4AB");DANGER_BG=Color.parseColor("#5C2B27");
-        SURFACE=Color.parseColor("#1B1B1B");CONTAINER=Color.parseColor("#222222");
-        CONTAINER_HIGH=Color.parseColor("#292929");CONTAINER_HIGHEST=Color.parseColor("#343434");
-        TEXT=Color.parseColor("#F2F2F2");MUTED=Color.parseColor("#B4B4B4");OUTLINE=Color.parseColor("#858585");OUTLINE_VARIANT=Color.parseColor("#383838");
-        ACCENT=Color.parseColor("#D0BCFF");ON_ACCENT=Color.parseColor("#381E72");PRIMARY_CONTAINER=Color.parseColor("#4F378B");ON_PRIMARY_CONTAINER=Color.parseColor("#EADDFF");
-        SECONDARY_CONTAINER=Color.parseColor("#343039");ON_SECONDARY_CONTAINER=Color.parseColor("#EADDFF");
+        int accent=Appearance.accent(c);
+        String[] day={"#24683F","#305DA8","#6545A4"};
+        String[] night={"#9BE7AC","#A8C7FA","#D0BCFF"};
+        String[] onNight={"#103D22","#062E6F","#381E72"};
+        ACCENT=Color.parseColor((light?day:night)[accent]);
+        ON_ACCENT=light?Color.WHITE:Color.parseColor(onNight[accent]);
+        PRIMARY_CONTAINER=blend(CONTAINER,ACCENT,light?.15f:.21f);
+        ON_PRIMARY_CONTAINER=light?TEXT:ACCENT;
+        SECONDARY_CONTAINER=blend(CONTAINER_HIGH,ACCENT,light?.09f:.10f);
+        ON_SECONDARY_CONTAINER=TEXT;
+        HERO=CONTAINER;
+        NAV_ACTIVE=blend(CONTAINER,ACCENT,light?.16f:.23f);
     }
 
     private static int blend(int a,int b,float f){
@@ -229,7 +238,7 @@ final class Ui {
     static void navigation(final Activity a, LinearLayout parent, int selected) {navigation(a,parent,selected,false);}
     private static void navigation(final Activity a, LinearLayout parent, int selected,boolean rail) {
         LinearLayout panel=column(a);
-        GradientDrawable shell=shape(a,SURFACE,20);shell.setStroke(dp(a,1),OUTLINE_VARIANT);panel.setBackground(shell);
+        panel.setBackground(shape(a,CONTAINER,rail?24:20));
         panel.setPadding(dp(a,rail?4:10),dp(a,rail?12:6),dp(a,rail?4:10),dp(a,rail?12:8));
         LinearLayout nav=rail?column(a):row(a);nav.setGravity(Gravity.CENTER);
         panel.addView(nav,new LinearLayout.LayoutParams(-1,-2));
@@ -241,15 +250,15 @@ final class Ui {
             final int dest=i;
             LinearLayout item=column(a);
             item.setGravity(Gravity.CENTER);
-            item.setMinimumHeight(dp(a,rail?76:68));
+            item.setMinimumHeight(dp(a,rail?76:60));
             item.setPadding(0,dp(a,3),0,dp(a,3));
             ImageView image=new ImageView(a);
             image.setImageResource(icons[i]);
             image.setColorFilter(i==tab?ACCENT:MUTED);
             image.setScaleType(ImageView.ScaleType.CENTER);
-            if(i==tab)image.setBackground(shape(a,NAV_ACTIVE,22));
-            item.addView(image,new LinearLayout.LayoutParams(dp(a,44),dp(a,44)));
-            TextView label=text(a,names[i],13,rail&&i==tab?ACCENT:MUTED);label.setPadding(0,dp(a,4),0,0);
+            if(i==tab)image.setBackground(shape(a,NAV_ACTIVE,18));
+            item.addView(image,new LinearLayout.LayoutParams(dp(a,64),dp(a,32)));
+            TextView label=text(a,names[i],12,i==tab?TEXT:MUTED);if(i==tab)label.setTypeface(medium());label.setPadding(0,dp(a,4),0,0);
             label.setMaxLines(2);label.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
             label.setGravity(Gravity.CENTER);
             item.addView(label,new LinearLayout.LayoutParams(-1,-2));
@@ -323,8 +332,33 @@ final class Ui {
     static int fuelColor(int f){return Color.parseColor(light?(f==0?"#8A5700":f==1?"#285B9B":f==2?"#6545A4":"#236B54"):(f==0?"#D6A557":f==1?"#A8C7FA":f==2?"#B9A5E8":"#81B9A1"));}
     static LinearLayout recommended(Context c){LinearLayout l=card(c);GradientDrawable bg=shape(c,CONTAINER,24);bg.setStroke(dp(c,1),SUCCESS_BORDER);l.setBackground(bg);return l;}
     static TextView heading(Context c,String title,int sp){TextView v=text(c,title,sp,TEXT);v.setTypeface(medium());return v;}
-    static TextView value(Context c,String value,boolean primary){TextView v=text(c,value,primary?38:24,primary?ACCENT:TEXT);v.setTypeface(medium());return v;}
-    static LinearLayout hero(Context c){LinearLayout l=card(c);l.setPadding(dp(c,18),dp(c,18),dp(c,18),dp(c,18));l.setBackground(shape(c,HERO,24));return l;}
+    static TextView value(Context c,String value,boolean primary){TextView v=text(c,value,primary?38:24,TEXT);v.setTypeface(medium());return v;}
+    static LinearLayout hero(Context c){LinearLayout l=card(c);l.setPadding(dp(c,16),dp(c,16),dp(c,16),dp(c,16));l.setBackground(shape(c,HERO,24));return l;}
+    // Shared determinate fuel indicator: round track with exact symmetric insets.
+    static View meter(Context c,int percent,int color){
+        final int value=Math.max(0,Math.min(100,percent)),track=OUTLINE_VARIANT;
+        View meter=new View(c){
+            final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            final android.graphics.RectF bounds=new android.graphics.RectF();
+            @Override protected void onDraw(android.graphics.Canvas canvas){
+                super.onDraw(canvas);
+                float left=getPaddingLeft(),right=getWidth()-getPaddingRight();
+                float top=getPaddingTop(),bottom=getHeight()-getPaddingBottom();
+                if(right<=left||bottom<=top)return;
+                float radius=(bottom-top)/2f;
+                bounds.set(left,top,right,bottom);paint.setColor(track);canvas.drawRoundRect(bounds,radius,radius,paint);
+                if(value>0){
+                    float amount=(right-left)*value/100f;
+                    if(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL)bounds.set(right-amount,top,right,bottom);
+                    else bounds.set(left,top,left+amount,bottom);
+                    float r=Math.min(radius,amount/2f);
+                    paint.setColor(color);canvas.drawRoundRect(bounds,r,r,paint);
+                }
+            }
+        };
+        meter.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        meter.setMinimumHeight(dp(c,8));return meter;
+    }
     static void rule(LinearLayout parent,int top){Context c=parent.getContext();View v=new View(c);v.setBackgroundColor(OUTLINE_VARIANT);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(c,1));lp.topMargin=dp(c,top);parent.addView(v,lp);}
     static void plainRow(LinearLayout r){Context c=r.getContext();r.setBackground(ripple(null,shape(c,Color.WHITE,12)));r.setMinimumHeight(dp(c,52));r.setPadding(dp(c,4),dp(c,8),dp(c,4),dp(c,8));}
     static LinearLayout disclosure(LinearLayout parent,String title,String subtitle,boolean open){
@@ -468,12 +502,12 @@ final class Ui {
     }
 
     static TextView chip(Context c, String s, boolean selected) {
-        TextView t = text(c, s, 14, selected ? ON_SECONDARY_CONTAINER : MUTED);
+        TextView t = text(c, s, 14, selected ? ON_PRIMARY_CONTAINER : MUTED);
         t.setTypeface(medium());
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(dp(c, 44));
         t.setPadding(dp(c, 16), dp(c, 4), dp(c, 16), dp(c, 4));
-        GradientDrawable bg = shape(c, selected ? SECONDARY_CONTAINER : Color.TRANSPARENT, 14);
+        GradientDrawable bg = shape(c, selected ? PRIMARY_CONTAINER : Color.TRANSPARENT, 14);
         if (!selected) bg.setStroke(dp(c, 1), OUTLINE_VARIANT);
         t.setBackground(ripple(bg, shape(c, Color.WHITE, 14)));
         t.setClickable(true);
@@ -513,7 +547,7 @@ final class Ui {
     /** Campo "filled" con etichetta; trailing (facoltativo) sta a destra. */
     static LinearLayout field(Context c, String label, EditText input, View trailing) {
         LinearLayout box = row(c);
-        box.setBackground(shape(c, CONTAINER_HIGHEST, 12));
+        GradientDrawable unfocused=shape(c,CONTAINER_HIGH,12);unfocused.setStroke(dp(c,1),OUTLINE_VARIANT);box.setBackground(unfocused);
         box.setPadding(dp(c, 16), dp(c, 8), dp(c, 8), dp(c, 4));
         LinearLayout inner = column(c);
         final TextView name = text(c, label, 12, MUTED);
@@ -526,6 +560,7 @@ final class Ui {
         input.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             public void onFocusChange(View v, boolean focus) {
                 name.setTextColor(focus ? ACCENT : MUTED);
+                GradientDrawable bg=shape(c,CONTAINER_HIGH,12);bg.setStroke(dp(c,focus?2:1),focus?ACCENT:OUTLINE_VARIANT);box.setBackground(bg);
             }
         });
         inner.addView(input, new LinearLayout.LayoutParams(-1, -2));

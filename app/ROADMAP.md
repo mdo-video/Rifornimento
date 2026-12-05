@@ -133,3 +133,6 @@ Registro per veicolo, riepilogo spese annuali, scadenze configurabili per data/k
 
 ### 1.76 — bifuel e qualità catalogo
 Consumi reali per singola alimentazione con km espliciti tra pieni, registrazione facoltativa, CSV; raggruppamento duplicati discordanti. Copertura esterna invariata. Prossimo: 1.77 statistiche e costo di possesso.
+
+### 1.76.1 — revisione visuale minimal
+Tema comune neutro, accenti selezionabili e indicatori condivisi. La migrazione architetturale ufficiale Material 3 resta nel percorso 1.90. Prossima tappa funzionale 1.77.
