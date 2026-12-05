@@ -19,7 +19,11 @@ for p in draw.glob("i_*.xml"):
 aliases=ET.parse(root/"res/values/icon_aliases.xml").getroot()
 assert {x.get("name"):x.text for x in aliases}=={"nav_"+n:"@drawable/i_"+n for n in ("home","route","history","settings")}
 ui=(root/"src/com/mdovideo/rifornimento/Ui.java").read_text()
-assert "int[] icons={R.drawable.i_home,R.drawable.i_route,R.drawable.i_history,R.drawable.i_settings};" in ui
+# v1.77: order and destination must match the approved navigation layout.
+assert "String[] names={\"Home\",\"Rifornimenti\",\"Viaggi\",\"Altro\"};" in ui
+assert "int[] icons={R.drawable.i_home,R.drawable.i_fuel,R.drawable.i_route,R.drawable.i_settings};" in ui
+assert "final int tab=selected==0?0:selected==1?1:selected==3?2:3;" in ui
+assert "Class<?> target=dest==0?MainActivity.class:dest==1?HistoryActivity.class:dest==2?TripActivity.class:SettingsActivity.class;" in ui
 for p in (root/"src").rglob("*.java"):
     assert not re.search(r"R\.drawable\.nav_(home|route|history|settings)\b",p.read_text()),p
 print("Icon system: 19 canonical vectors, shared navigation OK")
