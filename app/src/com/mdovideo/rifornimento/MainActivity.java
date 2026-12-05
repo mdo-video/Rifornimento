@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
     private boolean pricesRefreshing;
     private String priceStatus="";
     private Location latestFix;
-    private final Runnable priceTick=new Runnable(){public void run(){if(!foreground||isDestroyed())return;checkPriceCache();ui.postDelayed(this,60000L);}};
+    private final Runnable priceTick=new Runnable(){public void run(){if(!foreground||isDestroyed())return;checkPriceCache();if(System.currentTimeMillis()-UpdateJob.prefs(MainActivity.this).getLong("last_attempt",0)>5L*60*1000)checkUpdate(false);ui.postDelayed(this,60000L);}};
     private static final long LIVE_INTERVAL = 15000L;
     private static final float MOVE_METRES = 200f;
     private static final float AREA_METRES = 5000f;
@@ -798,6 +798,8 @@ public class MainActivity extends Activity {
 
         addRefreshStatus(col);
 
+        Updater.Info available=UpdateJob.available(this);if(available!=null)update=available;
+        if(update!=null&&!Updater.newer(update.version,Updater.installed(this)))update=null;
         if (update != null) {
             LinearLayout.LayoutParams ulp = Ui.wide(this, 0);
             ulp.bottomMargin = Ui.dp(this, 12);
@@ -888,8 +890,9 @@ public class MainActivity extends Activity {
     private View updateCard(){
         LinearLayout c=Ui.column(this);c.setPadding(Ui.dp(this,12),Ui.dp(this,10),Ui.dp(this,12),Ui.dp(this,10));
         c.setBackground(Ui.shape(this,Ui.PRIMARY_CONTAINER,16));
-        TextView title=Ui.text(this,"Aggiornamento pronto · "+update.version.replaceFirst("^v",""),15,Ui.ON_PRIMARY_CONTAINER);title.setTypeface(Ui.medium());c.addView(title);
-        c.addView(Ui.text(this,"Già scaricato. Android ti chiederà conferma.",12,Ui.ON_PRIMARY_CONTAINER),Ui.wide(this,3));
+        boolean ready=UpdateJob.readyRecorded(this,update);
+        TextView title=Ui.text(this,(ready?"Aggiornamento pronto · ":"Nuova versione · ")+update.version.replaceFirst("^v",""),15,Ui.ON_PRIMARY_CONTAINER);title.setTypeface(Ui.medium());c.addView(title);
+        c.addView(Ui.text(this,ready?"Già scaricato. Android ti chiederà conferma.":"Disponibile su GitHub. Il download può essere completato dalla schermata aggiornamenti.",12,Ui.ON_PRIMARY_CONTAINER),Ui.wide(this,3));
         Button b=Ui.button(this,"Visualizza aggiornamento",Ui.TONAL);
         b.setEnabled(!updating);
         b.setOnClickListener(new View.OnClickListener(){public void onClick(View v){startActivity(new Intent(MainActivity.this,UpdatesActivity.class));}});

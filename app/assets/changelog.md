@@ -1,7 +1,7 @@
-# Rifornimento 1.49
+# Rifornimento 1.50
 
-- Viaggio: eliminato il blocco dopo 10 tentativi. Limite prudenziale sulle sole richieste effettive OSRM (60 al giorno), cache locale privata dei percorsi per 6 ore e riuso degli indirizzi durante la sessione.
-- Modalità Solo il necessario: nessuna sosta se l'autonomia stimata basta; altrimenti calcolo del minimo per una sosta con riserva.
-- Bilancio carburante e autonomia stimata all'arrivo, confronto sintetico delle categorie e form comprimibile dopo il calcolo.
-- Indicazione Sul percorso per deviazioni trascurabili, avvisi quando non tutti i percorsi sono verificabili.
-- Rimangono i limiti del servizio pubblico, una sola sosta e fino a 6 candidati. Nessun calcolo stradale inventato.
+- Notifica della nuova versione appena rilevata, prima del download APK, anche in background.
+- Un solo avviso per versione; testo aggiornato silenziosamente quando il file è pronto, se la notifica è ancora visibile.
+- Tocco sulla notifica apre Aggiornamenti con note e stato download.
+- Controlli periodici ogni 15 minuti in background (soggetti alla pianificazione Android), ogni 5 minuti circa nella Home attiva; ripristino pianificazione dopo aggiornamento e riavvio.
+- Stato permessi e ultimo controllo riuscito nella schermata Aggiornamenti. Nessun servizio permanente o push esterno.

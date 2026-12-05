@@ -208,6 +208,7 @@ final class Updater {
         c.setConnectTimeout(15000);
         c.setReadTimeout(60000);
         c.setRequestProperty("User-Agent", "Rifornimento-Android");
+        c.setUseCaches(false);
         return c;
     }
 

@@ -57,53 +57,81 @@ public class UpdateJob extends JobService {
             if(nm==null)return;
             Class<?> type=Class.forName("android.app.NotificationChannel");
             Object channel=type.getConstructor(String.class,CharSequence.class,int.class).newInstance(CHANNEL,"Aggiornamenti app",4);
-            type.getMethod("setDescription",String.class).invoke(channel,"Nuove versioni di Rifornimento pronte da installare");
+            type.getMethod("setDescription",String.class).invoke(channel,"Avvisi sulle nuove versioni, anche prima del download");
             NotificationManager.class.getMethod("createNotificationChannel",type).invoke(nm,channel);
         }catch(Exception e){android.util.Log.w("Rifornimento","Canale notifiche",e);}
     }
 
-    static synchronized void notifyReady(Context c,Updater.Info info){
-        ensureChannel(c);
-        if(!allowed(c)||!Updater.ready(c,info))return;
+    static Updater.Info available(Context c){
+        SharedPreferences p=prefs(c);
+        String version=p.getString("available_version","");
+        if(version.isEmpty()||!Updater.newer(version,Updater.installed(c)))return null;
+        Updater.Info info=new Updater.Info();info.version=version;info.notes=p.getString("available_notes","");
+        info.url=p.getString("available_url","");info.size=p.getLong("available_size",0);return info;
+    }
+    static boolean readyRecorded(Context c,Updater.Info info){
+        return info!=null&&info.version.equals(prefs(c).getString("ready_version",""));
+    }
+    private static void remember(Context c,Updater.Info info){
+        prefs(c).edit().putString("available_version",info.version).putString("available_notes",info.notes)
+            .putString("available_url",info.url).putLong("available_size",info.size).apply();
+    }
+    static synchronized void notifyVersion(Context c,Updater.Info info,boolean ready){
+        if(info==null||!Updater.newer(info.version,Updater.installed(c)))return;
+        ensureChannel(c);if(!allowed(c))return;
         try{
             NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
             if(nm==null)return;
             String version=info.version.replaceFirst("^v","");
-            if(version.equals(prefs(c).getString("notified_verified","")))return;
+            SharedPreferences p=prefs(c);
+            boolean same=version.equals(p.getString("notified_available_v150",""));
+            // One alert per version. If still visible, update its text silently when ready.
+            if(same){
+                if(!ready||version.equals(p.getString("notified_ready_v150","")))return;
+                boolean active=false;
+                Object[] items=(Object[])NotificationManager.class.getMethod("getActiveNotifications").invoke(nm);
+                for(Object item:items)if(((Integer)item.getClass().getMethod("getId").invoke(item))==NOTICE)active=true;
+                if(!active)return;
+            }
             Notification.Builder builder=new Notification.Builder(c);
             Notification.Builder.class.getMethod("setChannelId",String.class).invoke(builder,CHANNEL);
-            Intent intent=new Intent(c,MainActivity.class).putExtra(OPEN_READY,true)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            Intent intent=new Intent(c,UpdatesActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
             PendingIntent tap=PendingIntent.getActivity(c,NOTICE,intent,0x08000000|0x04000000);
             nm.notify(NOTICE,builder.setSmallIcon(R.drawable.i_update)
-                    .setContentTitle("Aggiornamento Rifornimento "+version)
-                    .setContentText("Già scaricato. Tocca per installare.")
-                    .setCategory(Notification.CATEGORY_STATUS)
+                    .setContentTitle("Rifornimento "+version+" disponibile")
+                    .setContentText(ready?"Aggiornamento scaricato. Tocca per installare.":"Nuova versione pubblicata. Tocca per visualizzare.")
+                    .setCategory(Notification.CATEGORY_STATUS).setOnlyAlertOnce(same)
                     .setContentIntent(tap).setAutoCancel(true).build());
-            // Segna come consegnata solo se il sistema conferma che è presente.
-            Object[] active=(Object[])NotificationManager.class.getMethod("getActiveNotifications").invoke(nm);
-            for(Object item:active)if(((Integer)item.getClass().getMethod("getId").invoke(item))==NOTICE){
-                prefs(c).edit().putString("notified_verified",version).apply();break;
-            }
+            SharedPreferences.Editor edit=p.edit().putString("notified_available_v150",version);
+            if(ready)edit.putString("notified_ready_v150",version);
+            edit.apply();
         }catch(Exception e){android.util.Log.w("Rifornimento","Notifica aggiornamento",e);}
     }
 
     static void notifyCached(Context c){
+        Updater.Info info=available(c);
+        if(info!=null){notifyVersion(c,info,Updater.ready(c,info));return;}
         String version=Updater.cachedVersion(c);
         if(version.isEmpty())return;
-        Updater.Info info=new Updater.Info();info.version=version;
-        notifyReady(c,info);
+        info=new Updater.Info();info.version=version;notifyVersion(c,info,true);
     }
 
     static synchronized Updater.Info check(Context c) throws java.io.IOException {
+        if(Thread.currentThread().isInterrupted())throw new java.io.IOException("Controllo sospeso");
         prefs(c).edit().putLong("last_attempt",System.currentTimeMillis()).apply();
+        // Retry delivery if notification permissions were previously unavailable.
         notifyCached(c);
         Updater.Info info=Updater.latest();
         Prefs.setLastCheck(c,System.currentTimeMillis());
+        prefs(c).edit().putLong("last_success",System.currentTimeMillis()).apply();
         if(info==null || !Updater.newer(info.version,Updater.installed(c)))return null;
+        remember(c,info);
+        boolean ready=Updater.ready(c,info);
+        notifyVersion(c,info,ready);
+        if(Thread.currentThread().isInterrupted())throw new java.io.IOException("Download sospeso");
         Updater.prepare(c,info);
         prefs(c).edit().putString("ready_version",info.version).putString("ready_notes",info.notes).apply();
-        if(!Thread.currentThread().isInterrupted())notifyReady(c,info);
+        if(!Thread.currentThread().isInterrupted())notifyVersion(c,info,true);
         return info;
     }
 
