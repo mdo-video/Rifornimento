@@ -20,10 +20,9 @@ public class GarageActivity extends ThemedActivity {
             CarPhoto.refreshGarage(this,false,()->{});
         }
     }
-    private String completedId="";
     private void completeActive(){
-        final String id=Garage.active(this);if(Prefs.carModel(this).isEmpty()||id.equals(completedId))return;
-        completedId=id;VehicleParameters.completeAutomatically(this,id,()->{if(id.equals(Garage.active(this)))build();});
+        final String id=Garage.active(this);if(Prefs.carModel(this).isEmpty())return;
+        VehicleParameters.completeAutomatically(this,id,()->{if(id.equals(Garage.active(this)))build();});
     }
     private void addVehicle(){
         Intent i=new Intent(this,SettingsActivity.class);i.putExtra(SettingsActivity.EXTRA_VEHICLE,true);i.putExtra(SettingsActivity.EXTRA_ADD,true);startActivity(i);

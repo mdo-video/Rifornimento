@@ -10,8 +10,8 @@ final class TripOptions {
     static String format(double rate){return String.format(Locale.ITALY,"%.4f",rate);}
     static double suggestion(Activity a){
         if(year()!=2026)return 0;
-        double cached=cachedSuggestion(a);if(cached>0)return cached;
-        AciCatalog.Entry exact=AciCatalog.exact(AciCatalog.match(a));return exact==null?0:exact.rate;
+        if(Prefs.aciReference(a)>0)return Prefs.aciReference(a);
+        AciCatalog.Entry exact=AciCatalog.exact(AciCatalog.match(a));return exact==null?cachedSuggestion(a):exact.rate;
     }
     static double cachedRate(Activity a){double saved=Prefs.aciRate(a);return saved>0&&Prefs.aciYear(a)==year()?saved:cachedSuggestion(a);}
     private static double cachedSuggestion(Activity a){

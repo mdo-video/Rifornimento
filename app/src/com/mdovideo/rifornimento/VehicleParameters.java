@@ -128,6 +128,7 @@ final class VehicleParameters{
     }
     private static final java.util.concurrent.ExecutorService autoWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private static final Map<String,Long> autoAttempts=new HashMap<>();
+    private static final Map<String,List<Runnable>> autoWaiting=new HashMap<>();
     private static String profileState(Context c,String id){
         SharedPreferences p=Garage.profile(c,id);
         String model=p.getString("car",""),details=p.getString("carDetails","");
@@ -138,12 +139,15 @@ final class VehicleParameters{
     static void completeAutomatically(Activity a,String id,Runnable done){
         final Context c=a.getApplicationContext();
         if(!pendingData(c,id))return;
-        SharedPreferences p=Garage.profile(c,id);
         String signature=id+"|"+profileState(c,id)+"|"+CatalogFiles.installed(c).lastModified();
+        Runnable notify=()->{if(!a.isFinishing()&&!a.isDestroyed())done.run();};
         synchronized(autoAttempts){
+            List<Runnable> waiting=autoWaiting.get(signature);
+            if(waiting!=null){waiting.add(notify);return;}
             long now=System.currentTimeMillis();Long last=autoAttempts.get(signature);
             if(last!=null&&now-last>=0&&now-last<10*60*1000L)return;
             if(autoAttempts.size()>100)autoAttempts.clear();autoAttempts.put(signature,now);
+            waiting=new ArrayList<>();waiting.add(notify);autoWaiting.put(signature,waiting);
         }
         final String before=profileState(c,id);
         autoWorker.execute(()->{
@@ -153,7 +157,11 @@ final class VehicleParameters{
                 if(pendingData(c,id)&&!CatalogSync.recent(c)){CatalogSync.refreshQuiet(c);fillSavedProfile(c,id);recoverAci(c,id);}
                 FuelWidgets.redraw(c);
             }catch(Exception e){android.util.Log.w("Rifornimento","Completamento profilo",e);}
-            finally{if(!before.equals(profileState(c,id)))a.runOnUiThread(()->{if(!a.isFinishing()&&!a.isDestroyed())done.run();});}
+            finally{
+                List<Runnable> callbacks;
+                synchronized(autoAttempts){callbacks=autoWaiting.remove(signature);}
+                if(callbacks!=null&&!before.equals(profileState(c,id)))a.runOnUiThread(()->{for(Runnable callback:callbacks)callback.run();});
+            }
         });
     }
     static void refreshGarage(final Activity a,final Runnable done){
