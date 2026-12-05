@@ -87,6 +87,9 @@ def main():
  verified=(2,'LANCIA YPSILON 1.2 69CV 5P BENZ+GPL',.4133)
  if not any(f==2 and norm(name)==norm(verified[1]) for f,name,rate in rows):
   rows.add(verified);report.append('G.U. 297/2025 S.O. 40, p. 66: 1 riferimento verificato (ID 23566)')
+ verified_qubo=(3,'FIAT QUBO 1.4 70CV BENZ+MET',.4032)
+ if not any(f==3 and norm(name)==norm(verified_qubo[1]) for f,name,rate in rows):
+  rows.add(verified_qubo);report.append('G.U. 297/2025 S.O. 40, p. 67: 1 riferimento verificato (ID 23513)')
  if rows:
   write_rows(target,rows)
   counts={f:sum(1 for row in rows if row[0]==f) for f in range(4)}

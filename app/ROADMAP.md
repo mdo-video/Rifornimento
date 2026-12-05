@@ -59,3 +59,5 @@ Alimentazione costruttiva distinta da carburante selezionato. Riconoscimento da 
 
 ### 1.70.4.1 — correzione import ACI e copertura
 Riconoscimento generale sigle MET/BENZ+MET, GPL e intestazioni di sezione nell'import ACI; test sintetici e reimportazione alla build. Qubo Natural Power: corrispondenza documentata con discrepanza cilindrata 1360/1368 e potenze 70/77, capacità e consumi di riferimento distinti. Feedback download più preciso. Copertura universale ancora bloccata dalla disponibilità di una fonte dati completa e licenziata; la modalità mista 1.70.5 resta separata. Non dichiarare tariffe ACI assenti dal file ufficiale importato.
+
+1.70.4.2: isolamento vecchio pacchetto dati e riferimento Qubo verificato su GU; nuova release dati v2. Il vecchio ZIP rimane sul dispositivo ma non prevale più sul nuovo archivio. Audit quantitativo di copertura e selezione fornitore tecnico restano bloccanti prima di 1.70.5.

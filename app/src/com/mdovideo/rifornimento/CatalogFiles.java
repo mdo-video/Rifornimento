@@ -7,7 +7,7 @@ import java.util.zip.*;
 final class CatalogFiles {
     static final String TANKS="tanks.tsv",ACI="aci2026.tsv";
     static final long MAX_BYTES=24L*1024*1024;
-    static File installed(Context c){return new File(c.getFilesDir(),"vehicle-catalogs.zip");}
+    static File installed(Context c){return new File(c.getFilesDir(),"vehicle-catalogs-v2.zip");}
     static InputStream open(Context c,String name)throws IOException{
         if(!TANKS.equals(name)&&!ACI.equals(name))throw new IOException("Archivio sconosciuto");
         File file=installed(c);

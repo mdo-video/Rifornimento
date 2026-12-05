@@ -139,9 +139,9 @@ jobs:
           trap 'rm -rf "$TMP"' EXIT
           cp "$PROJ/assets/"{tanks.tsv,tanks-license.txt,aci2026.tsv,aci2026-coverage.txt} "$TMP/"
           # Do not publish a data-only update with lower per-fuel counts.
-          if gh release view catalog-2026 >/dev/null 2>&1; then
+          if gh release view catalog-2026-v2 >/dev/null 2>&1; then
             mkdir "$TMP/previous"
-            if gh release download catalog-2026 --pattern catalogs.zip --dir "$TMP/previous"; then
+            if gh release download catalog-2026-v2 --pattern catalogs.zip --dir "$TMP/previous"; then
               if ! python3 app/tools/check_catalog_update.py "$TMP" "$TMP/previous/catalogs.zip"; then
                 echo "Cataloghi precedenti conservati: verifica copertura non superata"
                 exit 0
@@ -152,10 +152,10 @@ jobs:
             fi
           else
             python3 app/tools/check_catalog_update.py "$TMP"
-            gh release create catalog-2026 --target "$GITHUB_SHA" --prerelease --latest=false --title "Cataloghi Rifornimento 2026 (beta)" --notes "Dati tecnici ODbL con attribuzione inclusa; ACI tabelle annuali convenzionali 2026. Copertura parziale. Non è il servizio ACI dei rimborsi settimanali."
+            gh release create catalog-2026-v2 --target "$GITHUB_SHA" --prerelease --latest=false --title "Cataloghi Rifornimento 2026 v2 (beta)" --notes "Dati tecnici ODbL con attribuzione inclusa; ACI tabelle annuali convenzionali 2026. Copertura parziale. Non è il servizio ACI dei rimborsi settimanali."
           fi
           (cd "$TMP" && zip -q catalogs.zip tanks.tsv tanks-license.txt aci2026.tsv aci2026-coverage.txt)
-          gh release upload catalog-2026 "$TMP/catalogs.zip" --clobber
+          gh release upload catalog-2026-v2 "$TMP/catalogs.zip" --clobber
       - name: Legge la versione dal manifest
         id: ver
         run: |

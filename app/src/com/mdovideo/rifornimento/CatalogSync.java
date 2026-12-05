@@ -7,7 +7,7 @@ import java.net.*;
 import java.util.*;
 
 final class CatalogSync {
-    private static final String URL="https://github.com/mdo-video/Rifornimento/releases/download/catalog-2026/catalogs.zip";
+    private static final String URL="https://github.com/mdo-video/Rifornimento/releases/download/catalog-2026-v2/catalogs.zip";
     private static final long RETRY=24L*60*60*1000;
     private static boolean running;
     static boolean recent(Context c){
@@ -26,7 +26,7 @@ final class CatalogSync {
             for(int i=0;i<5;i++){
                 if(!allowed(url))throw new IOException("Origine download non autorizzata");
                 conn=(HttpURLConnection)url.openConnection();conn.setConnectTimeout(12000);conn.setReadTimeout(15000);conn.setInstanceFollowRedirects(false);
-                conn.setRequestProperty("User-Agent","Rifornimento/1.70.1");conn.setRequestProperty("Accept-Encoding","identity");
+                conn.setRequestProperty("User-Agent","Rifornimento/1.70.4.2");conn.setRequestProperty("Accept-Encoding","identity");
                 int code=conn.getResponseCode();
                 if(code==301||code==302||code==303||code==307||code==308){String redirect=conn.getHeaderField("Location");conn.disconnect();conn=null;if(redirect==null)throw new IOException("Reindirizzamento non valido");url=new java.net.URL(url,redirect);continue;}
                 if(code!=200)throw new IOException("Catalogo online non disponibile (HTTP "+code+")");
