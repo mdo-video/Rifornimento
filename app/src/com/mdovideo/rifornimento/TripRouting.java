@@ -25,7 +25,10 @@ final class TripRouting {
     }
     private final Context context;
     private final String base;
-    TripRouting(Context c){context=c.getApplicationContext();base=endpoint(c);}
+    private final boolean offline;
+    TripRouting(Context c){context=c.getApplicationContext();base=endpoint(c);offline=offline(c);}
+    static boolean offline(Context c){return c.getSharedPreferences("trip_private",Context.MODE_PRIVATE).getBoolean("routing_brouter",false);}
+    static String attribution(Context c){return offline(c)?"Percorsi: BRouter offline · © OpenStreetMap contributors":BASE.equals(endpoint(c))?"Percorsi: "+CREDIT:"Percorsi: OSRM dedicato · © OpenStreetMap contributors";}
     static String endpoint(Context c){String saved=c.getSharedPreferences("trip_private",Context.MODE_PRIVATE).getString("routing_endpoint","");try{return saved.isEmpty()?BASE:validateEndpoint(saved);}catch(Exception e){return BASE;}}
     static String validateEndpoint(String value)throws Exception{
         String s=value.trim();if(s.isEmpty())return BASE;
@@ -55,7 +58,7 @@ final class TripRouting {
         try{
             c.setConnectTimeout(12000);c.setReadTimeout(18000);c.setInstanceFollowRedirects(false);c.setUseCaches(false);
             c.setRequestProperty("Accept","application/json");
-            c.setRequestProperty("User-Agent","Rifornimento/1.62 (+https://github.com/mdo-video/Rifornimento)");
+            c.setRequestProperty("User-Agent","Rifornimento/1.63 (+https://github.com/mdo-video/Rifornimento)");
             int code=c.getResponseCode();
             if(code==429||code==403){backoff();throw new IOException("Limite richieste del servizio raggiunto. Riprova più tardi.");}
             if(code!=200&&code!=400)throw new IOException("Servizio percorso non disponibile (HTTP "+code+").");
@@ -126,6 +129,7 @@ final class TripRouting {
             if(i>0){coords.append(';');radii.append(';');}
             coords.append(coordinate(points[i]));radii.append(i>0&&i<points.length-1?"80":"350");
         }
+        if(offline)return offlineRoute(points);
         String suffix=coords+"?overview=full&geometries=geojson&steps=false&alternatives=false&generate_hints=false&radiuses="+radii+"&continue_straight=false";
         String key=BASE.equals(base)?suffix:base+"|"+suffix;
         synchronized(routes){Cached c=routes.get(key);if(c!=null&&System.currentTimeMillis()-c.time<CACHE_AGE)return c.route;}
@@ -138,6 +142,20 @@ final class TripRouting {
         saveCache(key,root);
         synchronized(routes){routes.put(key,new Cached(result));while(routes.size()>24)routes.remove(routes.keySet().iterator().next());}
         return result;
+    }
+    private TripLogic.Route offlineRoute(TripLogic.Point[] points)throws Exception{
+        List<TripLogic.Route> legs=new ArrayList<TripLogic.Route>();
+        for(int i=0;i<points.length-1;i++){
+            if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+            String key="brouter-car-fast-v1|"+coordinate(points[i])+";"+coordinate(points[i+1]);
+            JSONObject root=readCache(key);TripLogic.Route leg=null;
+            if(root!=null)try{leg=parseRoute(root,2);}catch(Exception e){try{cacheFile(key).delete();}catch(Exception ignored){}}
+            if(leg==null){root=BRouterRouting.leg(context,points[i],points[i+1]);leg=parseRoute(root,2);saveCache(key,root);}
+            double startLimit=i==0?.35:.08,endLimit=i==points.length-2?.35:.08;
+            if(Fuel.haversine(points[i].lat,points[i].lng,leg.points.get(0).lat,leg.points.get(0).lng)>startLimit||Fuel.haversine(points[i+1].lat,points[i+1].lng,leg.points.get(leg.points.size()-1).lat,leg.points.get(leg.points.size()-1).lng)>endLimit)throw new IOException("BRouter: punto troppo distante dalla strada.");
+            legs.add(leg);
+        }
+        return TripLogic.joinLegs(legs);
     }
     private static TripLogic.Route parseRoute(JSONObject root,int count)throws Exception{
         if(!"Ok".equals(root.optString("code")))throw new IOException("Percorso non disponibile.");

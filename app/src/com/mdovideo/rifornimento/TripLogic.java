@@ -29,6 +29,20 @@ final class TripLogic {
         final double[] legKm,legMin;
         Route(List<Point> p,double k,double m,double[] l,double[] t){points=p;km=k;minutes=m;legKm=l;legMin=t;}
     }
+    static Route joinLegs(List<Route> legs)throws java.io.IOException{
+        if(legs.isEmpty())throw new java.io.IOException("BRouter: percorso vuoto.");
+        List<Point> geometry=new ArrayList<Point>();double[] km=new double[legs.size()],minutes=new double[km.length];double total=0,time=0;
+        for(int i=0;i<legs.size();i++){
+            Route leg=legs.get(i);
+            if(!validRouteShape(2,leg.legKm.length,leg.points.size(),leg.km,leg.minutes))throw new java.io.IOException("BRouter: tappa non valida.");
+            if(!geometry.isEmpty()){
+                Point a=geometry.get(geometry.size()-1),b=leg.points.get(0);
+                if(Fuel.haversine(a.lat,a.lng,b.lat,b.lng)>.02)throw new java.io.IOException("BRouter: raccordo tra tappe non verificato.");
+            }
+            geometry.addAll(leg.points);km[i]=leg.km;minutes[i]=leg.minutes;total+=km[i];time+=minutes[i];
+        }
+        return new Route(geometry,total,time,km,minutes);
+    }
     static final class Projection{
         double distance=Double.POSITIVE_INFINITY,progress;
     }

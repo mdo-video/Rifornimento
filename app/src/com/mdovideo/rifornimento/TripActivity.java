@@ -21,7 +21,7 @@ public class TripActivity extends Activity {
     private boolean round=true,full,automatic=true,busy;
     private LinearLayout tripForm;
     private Button editTrip;
-    private TextView reserveLabel;
+    private TextView reserveLabel,routingLabel,routingAttribution,routingDetails;
     private int plannedReserve=15;
     private int generation;
     private Thread worker;
@@ -31,10 +31,26 @@ public class TripActivity extends Activity {
     private static final String ATTRIBUTION="Percorsi: "+TripRouting.CREDIT;
     @Override public void onCreate(Bundle state){super.onCreate(state);build();}
     private android.content.SharedPreferences config(){return getSharedPreferences("trip_private",MODE_PRIVATE);}
+    private void refreshRoutingLabels(){
+        boolean local=TripRouting.offline(this);
+        if(routingLabel!=null)routingLabel.setText("Motore percorsi: "+(local?"BRouter offline (beta)":TripRouting.BASE.equals(TripRouting.endpoint(this))?"OSRM online (beta)":"OSRM dedicato")+" ▾");
+        if(routingAttribution!=null)routingAttribution.setText(TripRouting.attribution(this));
+        if(routingDetails!=null)routingDetails.setText(local?"BRouter locale · nessuna quota di routing online · mappe e profilo car-fast necessari":TripRouting.BASE.equals(TripRouting.endpoint(this))?"Beta pubblica: "+TripRouting.remaining(this)+"/60 richieste disponibili oggi":"Server OSRM dedicato configurato");
+    }
+    private void pickRouting(){
+        Ui.choiceSheet(this,"Motore percorsi","BRouter calcola sul telefono; serve l'app BRouter e i dati stradali. Nessun passaggio automatico al server online.",new String[]{"BRouter offline (sperimentale)","OSRM online","Apri o installa BRouter"},new String[]{"Profilo auto car-fast; nessuna quota giornaliera di routing","Server pubblico beta oppure dedicato","Scarica prima le zone stradali per andata e ritorno"},null,TripRouting.offline(this)?0:1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
+            if(n==2){openBRouter();return;}
+            config().edit().putBoolean("routing_brouter",n==0).apply();refreshRoutingLabels();results.removeAllViews();status.setText(n==0?"BRouter selezionato. Apri BRouter e scarica le mappe, poi calcola.":"OSRM selezionato. Ricalcola il viaggio.");
+        }});
+    }
+    private void openBRouter(){
+        try{startActivity(new Intent().setClassName(BRouterRouting.PACKAGE,BRouterRouting.PACKAGE+".BRouterActivity"));}
+        catch(Exception e){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://f-droid.org/packages/btools.routingapp/")));}catch(Exception ignored){status.setText("Installa BRouter da F-Droid.");}}
+    }
     private void configureRouting(){
         final EditText field=new EditText(this);field.setSingleLine(true);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);field.setHint("https://server.example/route/v1/driving/");String current=TripRouting.endpoint(this);if(!TripRouting.BASE.equals(current))field.setText(current);
         final AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Server percorsi").setMessage("La beta usa il servizio pubblico con 60 richieste al giorno. Per uso commerciale serve un endpoint OSRM dedicato e autorizzato. Le coordinate del viaggio saranno inviate al server che configuri. Lascia vuoto per tornare alla beta. Non inserire credenziali o token.").setView(field).setPositiveButton("Salva",null).setNegativeButton("Annulla",null).create();
-        dialog.setOnShowListener(new DialogInterface.OnShowListener(){public void onShow(DialogInterface d){dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener(){public void onClick(View v){try{String value=TripRouting.validateEndpoint(field.getText().toString());config().edit().putString("routing_endpoint",TripRouting.BASE.equals(value)?"":value).apply();dialog.dismiss();results.removeAllViews();status.setText("Server aggiornato. Ricalcola il viaggio.");}catch(Exception e){field.setError(e.getMessage()==null?"Endpoint non valido":e.getMessage());}}});}});dialog.show();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener(){public void onShow(DialogInterface d){dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener(){public void onClick(View v){try{String value=TripRouting.validateEndpoint(field.getText().toString());config().edit().putString("routing_endpoint",TripRouting.BASE.equals(value)?"":value).apply();dialog.dismiss();refreshRoutingLabels();results.removeAllViews();status.setText("Server aggiornato. Seleziona OSRM per utilizzarlo.");}catch(Exception e){field.setError(e.getMessage()==null?"Endpoint non valido":e.getMessage());}}});}});dialog.show();
     }
     private String previousOrigin="",previousDestination="";
     private TripRouting.Place chosenOrigin,chosenDestination;
@@ -60,6 +76,7 @@ public class TripActivity extends Activity {
         String vehicle=Prefs.carModel(this).isEmpty()?"Veicolo non configurato":Prefs.carModel(this).replaceFirst("(?i)\\s+\\d+(?:MT|AT|DCT).*","");
         tripForm.addView(Ui.text(this,vehicle+" · "+Fuel.NAMES[fuel]+(level>=0?" · "+level+"%":"")+(rangeKm>=0?" · "+(Prefs.manualRange(this)>=0?"":"≈ ")+rangeKm+" km":""),13,Ui.MUTED),Ui.wide(this,14));
         reserveLabel=Ui.text(this,"Riserva minima "+Prefs.tripReserve(this)+"% ▾",13,Ui.ACCENT);reserveLabel.setMinHeight(Ui.dp(this,44));reserveLabel.setGravity(Gravity.CENTER_VERTICAL);reserveLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)TripOptions.reserve(TripActivity.this,new Runnable(){public void run(){reserveLabel.setText("Riserva minima "+Prefs.tripReserve(TripActivity.this)+"% ▾");results.removeAllViews();status.setText("");}});}});tripForm.addView(reserveLabel);
+        routingLabel=Ui.text(this,"",13,Ui.ACCENT);routingLabel.setMinHeight(Ui.dp(this,44));routingLabel.setGravity(Gravity.CENTER_VERTICAL);routingLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)pickRouting();}});tripForm.addView(routingLabel);
         calculate=Ui.button(this,"Calcola convenienza",Ui.FILLED);calculate.setTextSize(16);calculate.setMinimumHeight(Ui.dp(this,52));calculate.setMinHeight(Ui.dp(this,52));tripForm.addView(calculate,Ui.wide(this,16));
         editTrip=Ui.button(this,"Modifica viaggio",Ui.TEXT_ONLY);editTrip.setVisibility(View.GONE);c.addView(editTrip);
         editTrip.setOnClickListener(new View.OnClickListener(){public void onClick(View w){tripForm.setVisibility(View.VISIBLE);editTrip.setVisibility(View.GONE);}});
@@ -67,11 +84,12 @@ public class TripActivity extends Activity {
         results=Ui.column(this);c.addView(results,Ui.wide(this,4));
         final LinearLayout about=Ui.column(this);about.setVisibility(View.GONE);
         TextView info=Ui.text(this,"Informazioni e fonti ▾",12,Ui.MUTED);info.setGravity(Gravity.CENTER_VERTICAL);info.setMinHeight(Ui.dp(this,48));info.setOnClickListener(new View.OnClickListener(){public void onClick(View w){about.setVisibility(about.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}});c.addView(info,Ui.wide(this,8));
-        about.addView(Ui.text(this,TripRouting.BASE.equals(TripRouting.endpoint(this))?ATTRIBUTION+" · Beta pubblica: "+TripRouting.remaining(this)+"/60 richieste disponibili oggi":"Percorsi: server OSRM dedicato configurato · © OpenStreetMap contributors",11,Ui.MUTED));
+        routingDetails=Ui.text(this,"",11,Ui.MUTED);about.addView(routingDetails);
+        TextView localSetup=Ui.text(this,"Apri BRouter / scarica mappe",13,Ui.ACCENT);localSetup.setMinHeight(Ui.dp(this,44));localSetup.setGravity(Gravity.CENTER_VERTICAL);localSetup.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)openBRouter();}});about.addView(localSetup);
         TextView provider=Ui.text(this,"Configura server percorsi",13,Ui.ACCENT);provider.setMinHeight(Ui.dp(this,44));provider.setGravity(Gravity.CENTER_VERTICAL);provider.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)configureRouting();}});about.addView(provider);
         TextView fix=Ui.text(this,"Correggi la mappa",12,Ui.ACCENT);fix.setMinHeight(Ui.dp(this,44));fix.setGravity(Gravity.CENTER_VERTICAL);fix.setOnClickListener(new View.OnClickListener(){public void onClick(View w){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.openstreetmap.org/")));}catch(Exception ignored){}}});about.addView(fix);c.addView(about);
         // Attribution stays visible even when technical details are collapsed.
-        c.addView(Ui.text(this,TripRouting.BASE.equals(TripRouting.endpoint(this))?ATTRIBUTION:"Percorsi: OSRM dedicato · © OpenStreetMap contributors",10,Ui.MUTED),Ui.wide(this,2));
+        routingAttribution=Ui.text(this,"",10,Ui.MUTED);c.addView(routingAttribution,Ui.wide(this,2));refreshRoutingLabels();
         calculate.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(busy){cancel();return;}begin();}});
         LinearLayout nav=Ui.column(this);Ui.navigation(this,nav,3);page.bottom.setVisibility(View.VISIBLE);page.bottom.addView(nav,new LinearLayout.LayoutParams(-1,-2));
         android.text.TextWatcher invalidate=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){if(!busy){results.removeAllViews();status.setText("");}}public void afterTextChanged(android.text.Editable e){}};origin.addTextChangedListener(invalidate);destination.addTextChangedListener(invalidate);
@@ -106,7 +124,7 @@ public class TripActivity extends Activity {
         double budget=0;try{budget=Double.parseDouble(amount.getText().toString().trim().replace(',','.'));}catch(Exception ignored){}
         if(!full&&!automatic&&!(budget>0&&budget<=500)){amount.setError("Importo non valido");return;}
         if((full||automatic)&&(Prefs.tankCapacity(this)<=0||Prefs.fillLevel(this)<0)){status.setText("Imposta capacità e livello del serbatoio dalla Home.");return;}
-        if(!config().getBoolean("routing_beta_consent",false)){
+        if(!TripRouting.offline(this)&&!config().getBoolean("routing_beta_consent",false)){
             Ui.choiceSheet(this,"Calcolo del viaggio","Per calcolare il percorso, gli indirizzi vengono cercati tramite il servizio Android e le coordinate vengono inviate a OSRM / FOSSGIS. Il servizio pubblico può registrare le richieste. Nessun account o chiave.",
                 new String[]{"Continua","Non ora"},null,new int[]{R.drawable.i_route,0},-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(n==0){config().edit().putBoolean("routing_beta_consent",true).apply();begin();}}});return;
         }
@@ -143,12 +161,12 @@ public class TripActivity extends Activity {
     }
     private void stopLocation(){if(listener!=null&&lm!=null)try{lm.removeUpdates(listener);}catch(Exception ignored){}listener=null;}
     private void located(int token,double lat,double lng,String target,double euros){if(chosenOrigin!=null&&"Posizione attuale".equals(chosenOrigin.label)&&Fuel.haversine(lat,lng,chosenOrigin.point.lat,chosenOrigin.point.lng)<.025)start=chosenOrigin;else{start=new TripRouting.Place("Posizione attuale",lat,lng);chosenOrigin=start;}previousOrigin="";resolveDestination(token,target,euros);}
-    private static String safe(Exception e){String msg=e.getMessage();return e instanceof IOException&&msg!=null&&(msg.startsWith("Limite richieste")||msg.startsWith("Servizio percorso")||msg.startsWith("Percorso non")||msg.startsWith("Ricerca indirizzi Android"))?msg:"Verifica la connessione. Il servizio di percorso potrebbe essere temporaneamente non disponibile.";}
+    private static String safe(Exception e){String msg=e.getMessage();return e instanceof IOException&&msg!=null&&(msg.startsWith("BRouter:")||msg.startsWith("Limite richieste")||msg.startsWith("Servizio percorso")||msg.startsWith("Percorso non")||msg.startsWith("Ricerca indirizzi Android"))?msg:"Verifica la connessione. Il servizio di percorso potrebbe essere temporaneamente non disponibile.";}
     private void progress(final int token,final String text){ui.post(new Runnable(){public void run(){if(token==generation&&!isDestroyed())status.setText(text);}});}
     private void plan(final int token,final double euros){
         final TripRouting.Place a=start,b=end;final boolean rtn=round,fill=full,auto=automatic;final int fuel=Prefs.fuel(this),mode=Prefs.mode(this),level=Prefs.fillLevel(this);
         final double consumption=Prefs.consumption(this),capacity=Prefs.tankCapacity(this);final int manualRange=Prefs.manualRange(this),percent=Prefs.tripReserve(this);plannedReserve=percent;
-        final TripRouting api=new TripRouting(this);final File dir=getFilesDir();status.setText("Calcolo il percorso stradale…");
+        final TripRouting api=new TripRouting(this);final File dir=getFilesDir();status.setText(TripRouting.offline(this)?"Calcolo locale BRouter…":"Calcolo il percorso stradale…");
         worker=new Thread(new Runnable(){public void run(){
             try{
                 final TripLogic.Route out=api.route(a.point,b.point),back=rtn?api.route(b.point,a.point):null;

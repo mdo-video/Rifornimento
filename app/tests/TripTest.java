@@ -62,6 +62,14 @@ public class TripTest{
         for(TripMulti.Purchase purchase:safe.purchases)check(purchase.before>=11.13-1e-6,"30 percent before each stop");
         check(TripMulti.evaluate(Arrays.asList(s1),new double[]{490.8},600,360,600,360,37.1,70,4.2,-1,false,15)==null,"reject screenshot first stop below reserve");
         if(TripLogic.singleStopPossible(70,30,25)||!TripLogic.singleStopPossible(20,30,25)||!TripLogic.singleStopPossible(Double.NaN,30,25))throw new AssertionError("single stop capacity");
+        try{
+            TripLogic.Point x1=new TripLogic.Point(42,14),x2=new TripLogic.Point(42.1,14),x3=new TripLogic.Point(42.2,14);
+            TripLogic.Route a1=new TripLogic.Route(java.util.Arrays.asList(x1,x2),12,10,new double[]{12},new double[]{10});
+            TripLogic.Route a2=new TripLogic.Route(java.util.Arrays.asList(x2,x3),13,11,new double[]{13},new double[]{11});
+            TripLogic.Route joined=TripLogic.joinLegs(java.util.Arrays.asList(a1,a2));
+            if(joined.km!=25||joined.minutes!=21||joined.legKm.length!=2||joined.legKm[1]!=13)throw new AssertionError("offline legs");
+            try{TripLogic.joinLegs(java.util.Arrays.asList(a1,a1));throw new AssertionError("disconnected legs");}catch(java.io.IOException expected){}
+        }catch(java.io.IOException e){throw new AssertionError(e);}
         System.out.println("Trip logic tests OK");
     }
 }
