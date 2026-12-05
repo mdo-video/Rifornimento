@@ -4,7 +4,7 @@ import java.net.*;
 import java.security.*;
 import java.util.Locale;
 final class ReleaseIntegrity {
-    static boolean tag(String s){return s!=null&&s.matches("v[0-9]+\\.[0-9]+(?:\\.[0-9]+)?");}
+    static boolean tag(String s){return s!=null&&s.matches("v[0-9]{1,9}(?:\\.[0-9]{1,9}){1,5}");}
     static boolean digest(String s){return s!=null&&s.matches("sha256:[0-9a-f]{64}");}
     static boolean asset(String url,String version){
         return tag(version)&&("https://github.com/mdo-video/Rifornimento/releases/download/"+version+"/Rifornimento.apk").equals(url);

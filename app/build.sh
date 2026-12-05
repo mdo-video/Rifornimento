@@ -22,6 +22,11 @@ modules=(brouter-util brouter-codec brouter-expressions brouter-mapaccess broute
 : > build/brouter-sources.txt
 for module in "${modules[@]}"; do find "$BROUTER_SOURCE/$module/src/main/java" -name '*.java' >> build/brouter-sources.txt; done
 javac -nowarn -encoding UTF-8 --release 11 -d build/classes @build/brouter-sources.txt
+# Always embed the changelog belonging to the version actually being packaged.
+VERSION=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml | head -n 1)
+test -n "$VERSION"
+test -s "changelog/v$VERSION.md"
+cp "changelog/v$VERSION.md" assets/changelog.md
 aapt package -f -m -J build/gen -M AndroidManifest.xml -S res -A assets -I "$JAR" \
   --min-sdk-version 26 --target-sdk-version 34 -F build/unsigned.apk
 # Java 8 lambdas are supported by D8 desugaring (min API 26).

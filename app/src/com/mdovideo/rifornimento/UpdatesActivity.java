@@ -106,7 +106,7 @@ public class UpdatesActivity extends Activity {
         new Thread(new Runnable(){public void run(){
             String result;
             try{Updater.Info info=UpdateJob.check(getApplicationContext());Prefs.setLastCheck(UpdatesActivity.this,System.currentTimeMillis());result=info==null?"Hai già la versione più recente":"Aggiornamento scaricato e verificato";}
-            catch(Exception e){result=UpdateJob.available(UpdatesActivity.this)!=null?"Download non completato. Riprova.":"Controllo non riuscito. Riprova con una connessione attiva.";}
+            catch(Exception e){android.util.Log.w("Rifornimento","Controllo aggiornamenti",e);String detail=e.getMessage();if(detail==null||detail.trim().isEmpty())detail=e.getClass().getSimpleName();if(detail.length()>180)detail=detail.substring(0,180);result=(UpdateJob.available(UpdatesActivity.this)!=null?"Aggiornamento non completato: ":"Controllo non riuscito: ")+detail;}
             final String text=result;ui.post(new Runnable(){public void run(){checking=false;message=text;if(!isDestroyed()&&active)build();}});
         }}).start();
     }

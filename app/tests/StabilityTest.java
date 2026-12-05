@@ -46,6 +46,10 @@ public final class StabilityTest{
   check(ranked.size()==1&&ranked.get(0).name.contains("150CV")&&AciCatalog.exact(ranked)==null,"rank engine suggestions without false exact match");
   check(AciCatalog.exact(AciCatalog.match(new ByteArrayInputStream("2\tLANCIA YPSILON 1.2 69CV 5P BENZ+GPL\t0.4133\n".getBytes("UTF-8")),"Lancia Ypsilon 1.2L 5MT LPG FWD (69 HP)","1242 / 2019 · 69 CV",2))!=null,"verified Ypsilon LPG alias");
   check(ReleaseIntegrity.asset("https://github.com/mdo-video/Rifornimento/releases/download/v1.58/Rifornimento.apk","v1.58"),"official asset");
+  check(ReleaseIntegrity.tag("v1.70.4.2")&&ReleaseIntegrity.tag("v1.70.4.3"),"four-part hotfix tags");
+  check(ReleaseIntegrity.asset("https://github.com/mdo-video/Rifornimento/releases/download/v1.70.4.2/Rifornimento.apk","v1.70.4.2"),"four-part hotfix asset");
+  check(!ReleaseIntegrity.tag("catalog-2026-v2")&&!ReleaseIntegrity.tag("v1.70.4.2-beta")&&!ReleaseIntegrity.tag("v1..70")&&!ReleaseIntegrity.tag("v1.9999999999"),"reject non-app or malformed tags");
+  check(!ReleaseIntegrity.asset("https://github.com/mdo-video/Rifornimento/releases/download/v1.70.4.2/Rifornimento.apk","v1.70.4.3"),"reject mismatched hotfix version");
   check(!ReleaseIntegrity.asset("https://evil.example/Rifornimento.apk","v1.58"),"wrong asset");
   check(!ReleaseIntegrity.downloadHost(new URL("http://github.com/x"))&&!ReleaseIntegrity.downloadHost(new URL("https://github.com.evil.example/x")),"reject unsafe redirect");
   check(ReleaseIntegrity.downloadHost(new URL("https://release-assets.githubusercontent.com/x")),"GitHub asset CDN");

@@ -59,8 +59,12 @@ final class Updater {
         try {
             c.setRequestProperty("Accept", "application/vnd.github+json");
             int code = c.getResponseCode();
-            if (code == 404) return null;
-            if (code != 200) throw new IOException("GitHub: errore " + code);
+            if(code==403||code==429){
+                if("0".equals(c.getHeaderField("X-RateLimit-Remaining"))||code==429)throw new IOException("Limite temporaneo delle richieste GitHub. Riprova più tardi.");
+                throw new IOException("GitHub: accesso temporaneamente non disponibile (HTTP "+code+").");
+            }
+            if(code==404)throw new IOException("Nessuna release pubblica trovata su GitHub.");
+            if (code != 200) throw new IOException("GitHub: errore HTTP " + code);
             String body = readAll(c.getInputStream());
             JSONObject j = new JSONObject(body);
             Info info = new Info();
@@ -80,7 +84,8 @@ final class Updater {
                     }
                 }
             }
-            return info.url.length() == 0 || info.version.length() == 0 ? null : info;
+            if(info.url.isEmpty())throw new IOException("Release pubblicata, ma APK non ancora disponibile.");
+            return info;
         } catch (JSONException e) {
             throw new IOException("Risposta GitHub non valida");
         } finally {
