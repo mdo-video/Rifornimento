@@ -61,3 +61,6 @@ Categoria Commons del modello e categorie del file incluse nella ricerca; priori
 
 ## Serie foto 1.73.6
 PhotoEra separa regole per carrozzeria e restyling dal colore. Per le serie riconosciute non usare cache non verificata; data scatto può escludere una serie successiva, non provare un restyling. Regole iniziali Ypsilon, da ampliare; fonte Commons MY21 con crediti. Nessuna garanzia di copertura universale.
+
+## Anteprima colore 1.73.7
+Solo per fonte verificata MY21, dopo ricerca di foto reali nere: trasformazione del blu entro maschera specifica; attribuzione Andrea Ciolli CC BY-SA 4.0 e indicazione modifica. Non applicare una trasformazione generica a immagini arbitrarie. Cache v10 per MY21 nero; se fallisce non ripristinare foto della serie errata.

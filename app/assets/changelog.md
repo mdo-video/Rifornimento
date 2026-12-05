@@ -1,5 +1,4 @@
-# Rifornimento 1.73.6 — serie e restyling delle fotografie
+# Rifornimento 1.73.7 — anteprima colore Ypsilon MY21
 
-- Priorità carrozzeria corretta prima del colore per le serie riconosciute. Primo archivio regole: Lancia Ypsilon 2003, 2011, restyling 2015 e 2021. Il 2024 è ambiguo per anno e non viene assegnato automaticamente.
-- Foto MY21 verificata su Commons (Andrea Ciolli, CC BY-SA 4.0), colore blu: fallback della serie esplicitamente indicato se manca il colore scelto. Rifiuto foto precedenti al restyling e cache vecchia non verificata per le serie riconosciute.
-- Test automatici sulle regole. Non copre ancora tutte le generazioni di tutti i modelli; nessun cambiamento a dati tecnici o foto personali.
+- Cerca prima una foto reale nera della serie MY21. Se non disponibile, usa la foto MY21 di Andrea Ciolli (CC BY-SA 4.0) come base per una miniatura con la carrozzeria blu trasformata in nero, conservando la licenza e l'attribuzione. Etichetta esplicita «colore simulato». Se non si può produrre l'anteprima, non mostra una foto blu o della serie sbagliata.
+- Maschera specifica della composizione verificata; nuova cache per questa variante, aggiornamento profili esistenti, test della trasformazione. Non modifica foto personali, dati auto o altri modelli. La trasformazione è locale, non una fotografia reale dell'auto nera; non garantisce il colore di fabbrica preciso.
