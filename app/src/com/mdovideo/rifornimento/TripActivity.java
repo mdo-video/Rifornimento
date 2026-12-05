@@ -18,7 +18,7 @@ public class TripActivity extends Activity {
     private Button roundButton,fullButton,calculate;
     private TextView status;
     private LinearLayout results;
-    private boolean round=true,full,automatic,busy;
+    private boolean round=true,full,automatic=true,busy;
     private LinearLayout tripForm;
     private Button editTrip;
     private TextView reserveLabel;
@@ -84,7 +84,7 @@ public class TripActivity extends Activity {
         android.graphics.drawable.GradientDrawable bg=Ui.shape(this,filled?Ui.CONTAINER_HIGH:android.graphics.Color.TRANSPARENT,14);
         if(!filled)bg.setStroke(Ui.dp(this,1),Ui.OUTLINE_VARIANT);b.setBackground(Ui.ripple(bg,Ui.shape(this,android.graphics.Color.WHITE,14)));return b;
     }
-    private String budgetLabel(){return automatic?"Necessario ▾":full?"Pieno ▾":"Budget "+amount.getText().toString().replaceFirst(",00$","")+" € ▾";}
+    private String budgetLabel(){return automatic?"Solo il necessario ▾":full?"Pieno ▾":"Budget "+amount.getText().toString().replaceFirst(",00$","")+" € ▾";}
     private void editBudget(){
         Ui.choiceSheet(this,"Rifornimento",null,new String[]{"Importo in euro","Fai il pieno","Solo il necessario"},new String[]{"Importo complessivo del viaggio","Riempie il serbatoio alle soste necessarie","Acquista solo se serve per il viaggio"},null,automatic?2:full?1:0,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
             if(n==1||n==2){full=n==1;automatic=n==2;fullButton.setText(budgetLabel());results.removeAllViews();status.setText("");return;}
