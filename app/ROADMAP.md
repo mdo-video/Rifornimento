@@ -42,3 +42,6 @@ Filtro conservativo delle direzioni esplicite dei distributori su geometria loca
 - 1.71–1.72: registrazione dettagliata rifornimenti, consumi reali pieno-pieno e costo carburante/km con intervalli attendibili.
 - 1.73–1.74: manutenzione, tagliandi, pneumatici, costi e scadenze; notifiche opt-in da validare.
 - 1.75–1.79: cataloghi e bifuel, statistiche e consolidamento, test Android, prestazioni e accessibilità. La numerazione intermedia è indicativa, non un impegno di rilascio; 1.80, 1.90 e 2.00 restano le milestone originali.
+
+### 1.70.1 — cataloghi online (beta)
+Pacchetto dati separato dall'APK, download HTTPS su richiesta e tentativo automatico limitato a una volta al giorno quando mancano dati, validazione prima della sostituzione e fallback locale. Pubblicazione su release dati separata; aggiornamento manuale ACI tramite workflow. Resta necessario ampliare le fonti e misurare la copertura; non è una ricerca Internet generica né un'API commerciale. 1.70.2: associazione fra cataloghi e verifica coverage; 1.70.3–1.70.5: ampliamento serbatoi/ACI/bifuel. Roadmap principale invariata.

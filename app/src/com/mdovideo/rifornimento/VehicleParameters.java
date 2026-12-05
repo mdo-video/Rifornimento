@@ -24,9 +24,13 @@ final class VehicleParameters{
     static boolean same(Context a,String id,String name,String details,int fuel){return id.equals(Garage.active(a))&&name.equals(Prefs.carModel(a))&&details.equals(Prefs.carDetails(a))&&fuel==Prefs.fuel(a);}
     static void review(final Activity a,final Runnable done){
         fillMissing(a);double capacity=Prefs.tankCapacity(a),rate=TripOptions.rate(a);
-        Ui.choiceSheet(a,Prefs.carModel(a),"Completa i dati del veicolo. Le corrispondenze non certe richiedono conferma.",new String[]{"Capacità serbatoio","Tariffa ACI","Continua"},new String[]{capacity>0?Fuel.n1(capacity)+(Prefs.fuel(a)==3?" kg":" L")+" · salva o verifica":"Dato mancante · cerca variante",rate>0?TripOptions.format(rate)+" €/km · "+TripOptions.source(a):"Dato mancante · cerca corrispondenza","Usa i dati disponibili"},null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
+        if(!Prefs.carModel(a).isEmpty()&&(capacity<=0||rate<=0&&TripOptions.year()==2026)&&!CatalogSync.recent(a)){
+            final String id=Garage.active(a),model=Prefs.carModel(a),details=Prefs.carDetails(a);final int fuel=Prefs.fuel(a);
+            CatalogSync.refresh(a,()->{if(same(a,id,model,details,fuel))review(a,done);else done.run();});return;
+        }
+        Ui.choiceSheet(a,Prefs.carModel(a),"Completa i dati del veicolo. Le corrispondenze non certe richiedono conferma.",new String[]{"Capacità serbatoio","Tariffa ACI","Aggiorna dati online","Continua"},new String[]{capacity>0?Fuel.n1(capacity)+(Prefs.fuel(a)==3?" kg":" L")+" · salva o verifica":"Dato mancante · cerca variante",rate>0?TripOptions.format(rate)+" €/km · "+TripOptions.source(a):"Dato mancante · cerca corrispondenza","Scarica gli archivi aggiornati, se disponibili","Usa i dati disponibili"},null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){
             Runnable back=new Runnable(){public void run(){review(a,done);}};
-            if(n==0)tank(a,back);else if(n==1)TripOptions.aci(a,back);else done.run();
+            if(n==0)tank(a,back);else if(n==1)TripOptions.aci(a,back);else if(n==2)CatalogSync.refresh(a,back);else done.run();
         }});
     }
 }

@@ -27,7 +27,7 @@ final class TankCatalog {
         Candidate m=manufacturerCandidate(name,details,fuel);Spec ms=Spec.parse(details);if(m!=null&&ms.end<=m.end&&!details.matches(".*[-–]\\s*·.*"))return m.capacity;
         if(fuel<0||fuel>1||name==null)return 0;
         Spec s=Spec.parse(details);if(s==null||s.hp<=0||details.matches(".*[-–]\\s*·.*"))return 0;
-        try{return lookup(c.getAssets().open("tanks.tsv"),name,s.start,s.end,s.cc,s.hp,fuel);}catch(Exception e){return 0;}
+        try{return lookup(CatalogFiles.open(c,CatalogFiles.TANKS),name,s.start,s.end,s.cc,s.hp,fuel);}catch(Exception e){return 0;}
     }
     static double lookup(InputStream in,String name,int start,int end,int cc,int hp,int fuel)throws IOException{
         double result=0;
@@ -51,19 +51,20 @@ final class TankCatalog {
     static List<Candidate> candidates(Context c,String name,String details,int fuel){
         Candidate m=manufacturerCandidate(name,details,fuel);if(m!=null)return Collections.singletonList(m);
         if(fuel<0||fuel>1)return Collections.emptyList();
-        try{return candidates(c.getAssets().open("tanks.tsv"),name,details,fuel);}catch(Exception e){return Collections.emptyList();}
+        try{return candidates(CatalogFiles.open(c,CatalogFiles.TANKS),name,details,fuel);}catch(Exception e){return Collections.emptyList();}
     }
     static List<Candidate> candidates(InputStream in,String name,String details,int fuel)throws IOException{
         List<Candidate> result=new ArrayList<Candidate>();Set<String> seen=new HashSet<String>();
         Spec spec=Spec.parse(details);String query=VehicleCatalog.norm(name==null?"":name);String[] q=query.split(" +");
         try(BufferedReader reader=new BufferedReader(new InputStreamReader(in,"UTF-8"))){
-            if(q.length<2||spec==null||fuel<0||fuel>1)return result;
+            if(q.length<2||fuel<0||fuel>1)return result;
             String line;while((line=reader.readLine())!=null){
                 String[] a=line.split("\t",-1);if(a.length!=7)continue;
                 String key=VehicleCatalog.norm(a[0]);if(!(key.equals(query)||key.startsWith(query+" ")||query.startsWith(key+" ")||key.startsWith(q[0]+" "+q[1]+" ")))continue;
                 try{
                     Candidate c=new Candidate();c.name=a[0];c.start=Integer.parseInt(a[1]);c.end=Integer.parseInt(a[2]);c.cc=Integer.parseInt(a[3]);c.hp=Integer.parseInt(a[4]);c.capacity=Double.parseDouble(a[6]);
-                    if(Integer.parseInt(a[5])!=fuel||c.start>spec.end||c.end<spec.start||c.cc!=spec.cc||(spec.hp>0&&Math.abs(c.hp-spec.hp)>2)||!(c.capacity>=10&&c.capacity<=250))continue;
+                    if(Integer.parseInt(a[5])!=fuel||!(c.capacity>=10&&c.capacity<=250))continue;
+                    if(spec!=null&&(c.start>spec.end||c.end<spec.start||spec.cc>0&&c.cc!=spec.cc||(spec.hp>0&&Math.abs(c.hp-spec.hp)>2)))continue;
                     if(seen.add(c.name+"|"+c.description()))result.add(c);
                 }catch(NumberFormatException ignored){}
             }

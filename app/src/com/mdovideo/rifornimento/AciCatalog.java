@@ -10,7 +10,7 @@ final class AciCatalog {
     private static String compact(String s){return norm(s).replace(" ","");}
     private static String brand(String s){return s.equals("mercedes")?"mercedesbenz":s.equals("vw")?"volkswagen":s;}
     static List<Entry> match(Context c){
-        try{return match(c.getAssets().open("aci2026.tsv"),Prefs.carModel(c),Prefs.carDetails(c),Prefs.fuel(c));}catch(Exception e){return new ArrayList<Entry>();}
+        try{return match(CatalogFiles.open(c,CatalogFiles.ACI),Prefs.carModel(c),Prefs.carDetails(c),Prefs.fuel(c));}catch(Exception e){return new ArrayList<Entry>();}
     }
     static List<Entry> match(InputStream input,String model,String details,int fuel)throws IOException{
         List<Entry> found=new ArrayList<Entry>();Set<String> seen=new HashSet<String>();

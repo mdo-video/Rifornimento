@@ -23,13 +23,13 @@ final class TripOptions {
         final int[] levels={15,20,25,30};
         Ui.choiceSheet(a,"Riserva minima","Da conservare prima di ogni sosta e a destinazione.",new String[]{"15%","20%","25%","30%"},new String[]{"Minimo consigliato","Margine aggiuntivo","Margine ampio","Massimo margine"},null,(Prefs.tripReserve(a)-15)/5,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){Prefs.setTripReserve(a,levels[n]);changed.run();}});
     }
-    static void chooseReference(final Activity a,final Runnable changed){chooseReference(a,Prefs.carModel(a),changed);}
+    static void chooseReference(final Activity a,final Runnable changed){if(year()==2026&&!CatalogSync.recent(a)&&AciCatalog.match(a).isEmpty()){final String id=Garage.active(a),model=Prefs.carModel(a),details=Prefs.carDetails(a);final int fuel=Prefs.fuel(a);CatalogSync.refresh(a,()->{if(VehicleParameters.same(a,id,model,details,fuel))chooseReference(a,model,changed);});return;}chooseReference(a,Prefs.carModel(a),changed); }
     private static void searchReference(final Activity a,final Runnable changed){
         final android.widget.EditText query=new android.widget.EditText(a);query.setSingleLine(true);query.setText(Prefs.carModel(a));
         new android.app.AlertDialog.Builder(a).setTitle("Cerca modello ACI").setView(query).setNegativeButton("Annulla",null).setPositiveButton("Cerca",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){chooseReference(a,query.getText().toString().trim(),changed);}}).show();
     }
     private static void chooseReference(final Activity a,String query,final Runnable changed){
-        List<AciCatalog.Entry> result=new ArrayList<AciCatalog.Entry>();try{if(year()==2026)result=AciCatalog.match(a.getAssets().open("aci2026.tsv"),query,Prefs.carDetails(a),Prefs.fuel(a));}catch(Exception ignored){}
+        List<AciCatalog.Entry> result=new ArrayList<AciCatalog.Entry>();try{if(year()==2026)result=AciCatalog.match(CatalogFiles.open(a,CatalogFiles.ACI),query,Prefs.carDetails(a),Prefs.fuel(a));}catch(Exception ignored){}
         final List<AciCatalog.Entry> matches=result;
         if(matches.isEmpty()){
             Ui.choiceSheet(a,"Nessuna corrispondenza","Modello non trovato nell’archivio convenzionale disponibile, che può avere una copertura parziale. Non viene stimata una tariffa per un’auto diversa.",new String[]{"Cerca con un altro nome","Consulta tabelle ACI","Annulla"},null,null,-1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){if(n==0)searchReference(a,changed);else if(n==1)try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(TABLE)));}catch(Exception ignored){}}});return;

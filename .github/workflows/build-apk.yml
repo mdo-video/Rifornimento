@@ -77,7 +77,7 @@ jobs:
       - name: Test archivio capacità serbatoi
         run: |
           mkdir -p /tmp/tank-test
-          javac -encoding UTF-8 -classpath /usr/lib/android-sdk/platforms/android-23/android.jar -d /tmp/tank-test "$PROJ/src/com/mdovideo/rifornimento/VehicleCatalog.java" "$PROJ/src/com/mdovideo/rifornimento/TankCatalog.java" "$PROJ/tests/TankTest.java"
+          javac -encoding UTF-8 -classpath /usr/lib/android-sdk/platforms/android-23/android.jar -d /tmp/tank-test "$PROJ/src/com/mdovideo/rifornimento/VehicleCatalog.java" "$PROJ/src/com/mdovideo/rifornimento/TankCatalog.java" "$PROJ/src/com/mdovideo/rifornimento/CatalogFiles.java" "$PROJ/tests/TankTest.java"
           java -cp /tmp/tank-test:/usr/lib/android-sdk/platforms/android-23/android.jar com.mdovideo.rifornimento.TankTest "$PROJ/assets/tanks.tsv"
       - name: Test lettura indicatore
         run: |
@@ -97,7 +97,7 @@ jobs:
       - name: Archivio ACI convenzionale
         run: |
           mkdir -p .aci-cache "$PROJ/assets"
-          if [ ! -s .aci-cache/aci2026.tsv ]; then
+          if [ ! -s .aci-cache/aci2026.tsv ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             if sudo apt-get install -y python3-openpyxl; then
               /usr/bin/python3 app/tests/test_aci.py
               /usr/bin/python3 app/tools/build_aci.py .aci-cache || true
@@ -114,7 +114,7 @@ jobs:
         run: |
           mkdir -p /tmp/stability-test
           SRC="$PROJ/src/com/mdovideo/rifornimento"
-          javac -encoding UTF-8 -d /tmp/stability-test "$PROJ/tests/fakes/android/content/Context.java" "$PROJ/tests/fakes/android/content/SharedPreferences.java" "$PROJ/tests/fakes/com/mdovideo/rifornimento/PlatformFakes.java" "$SRC/Fuel.java" "$SRC/History.java" "$SRC/TripLogic.java" "$SRC/TripMulti.java" "$SRC/Prefs.java" "$SRC/Garage.java" "$SRC/AciCatalog.java" "$SRC/ReleaseIntegrity.java" "$SRC/VehicleCare.java" "$SRC/BackupFormat.java" "$SRC/BackupStore.java" "$PROJ/tests/StabilityTest.java" "$PROJ/tests/BackupTest.java"
+          javac -encoding UTF-8 -d /tmp/stability-test "$PROJ/tests/fakes/android/content/Context.java" "$PROJ/tests/fakes/android/content/SharedPreferences.java" "$PROJ/tests/fakes/com/mdovideo/rifornimento/PlatformFakes.java" "$SRC/Fuel.java" "$SRC/History.java" "$SRC/TripLogic.java" "$SRC/TripMulti.java" "$SRC/Prefs.java" "$SRC/Garage.java" "$SRC/AciCatalog.java" "$SRC/CatalogFiles.java" "$SRC/ReleaseIntegrity.java" "$SRC/VehicleCare.java" "$SRC/BackupFormat.java" "$SRC/BackupStore.java" "$PROJ/tests/StabilityTest.java" "$PROJ/tests/BackupTest.java"
           java -cp /tmp/stability-test com.mdovideo.rifornimento.StabilityTest
           java -cp /tmp/stability-test com.mdovideo.rifornimento.BackupTest
       - name: Checkout BRouter 1.7.10 (pinned)
@@ -126,6 +126,29 @@ jobs:
           persist-credentials: false
       - name: Compila
         run: BROUTER_SOURCE="$GITHUB_WORKSPACE/_brouter" bash "$PROJ/build.sh"
+      - name: Pubblica cataloghi aggiornabili (beta)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ ! -s "$PROJ/assets/aci2026.tsv" ] || [ ! -s "$PROJ/assets/aci2026-coverage.txt" ]; then
+            echo "Archivio ACI non disponibile: mantengo il pacchetto online precedente"
+            exit 0
+          fi
+          TMP=$(mktemp -d)
+          trap 'rm -rf "$TMP"' EXIT
+          cp "$PROJ/assets/"{tanks.tsv,tanks-license.txt,aci2026.tsv,aci2026-coverage.txt} "$TMP/"
+          # Do not publish a data-only update with lower per-fuel counts.
+          if gh release view catalog-2026 >/dev/null 2>&1; then
+            mkdir "$TMP/previous"
+            gh release download catalog-2026 --pattern catalogs.zip --dir "$TMP/previous"
+            python3 app/tools/check_catalog_update.py "$TMP" "$TMP/previous/catalogs.zip"
+          else
+            python3 app/tools/check_catalog_update.py "$TMP"
+            gh release create catalog-2026 --target "$GITHUB_SHA" --prerelease --latest=false --title "Cataloghi Rifornimento 2026 (beta)" --notes "Dati tecnici ODbL con attribuzione inclusa; ACI tabelle annuali convenzionali 2026. Copertura parziale. Non è il servizio ACI dei rimborsi settimanali."
+          fi
+          (cd "$TMP" && zip -q catalogs.zip tanks.tsv tanks-license.txt aci2026.tsv aci2026-coverage.txt)
+          gh release upload catalog-2026 "$TMP/catalogs.zip" --clobber
       - name: Legge la versione dal manifest
         id: ver
         run: |

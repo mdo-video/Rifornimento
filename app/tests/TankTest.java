@@ -14,6 +14,10 @@ public class TankTest{
         if(TankCatalog.Spec.parse("1242 / 2014– · 69 CV")==null)throw new AssertionError("open production range");
         TankCatalog.Candidate m=TankCatalog.manufacturerCandidate("Lancia Ypsilon 1.2L 5MT LPG FWD (69 HP)","1242 / 2019 · 69 CV",2);
         if(m==null||m.capacity!=30.5||TankCatalog.manufacturerCandidate("Lancia Ypsilon 1.2L 5MT LPG FWD (69 HP)","1242 / 2019 · 69 CV",0)!=null)throw new AssertionError("verified LPG capacity");
+        if(TankCatalog.candidates(new ByteArrayInputStream(sample.getBytes("UTF-8")),"Fiat Panda","",0).size()!=2)throw new AssertionError("manual profile without year");
+        int[] counts=CatalogFiles.counts(new ByteArrayInputStream(sample.getBytes("UTF-8")),CatalogFiles.TANKS);
+        if(counts[0]!=2||counts[1]!=0)throw new AssertionError("tank coverage counts");
+        try{CatalogFiles.counts(new ByteArrayInputStream("bad".getBytes("UTF-8")),CatalogFiles.ACI);throw new AssertionError("malformed catalog accepted");}catch(IOException expected){}
         System.out.println("Tank catalog tests OK");
     }
 }

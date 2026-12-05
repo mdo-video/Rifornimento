@@ -5,3 +5,5 @@ Release builds reuse the tested index from the immutable, SHA-256-verified v1.39
 
 ## 1.61
 Separate manufacturer reference for factory Lancia Ypsilon 1.2 69 CV LPG, 30.5 L usable: https://www.media.stellantis.com/it-it/lancia/press/un-nuovo-spot-per-la-gamma-ecochic-di-lancia-ypsilon-e-lancia-musa ; Lancia technical sheet 2020 and 2017 owner's manual. Exact variant only; preserve existing saved capacity and do not infer capacity for other LPG/CNG vehicles.
+
+1.70.1: aggiornamento online del pacchetto derivato ODbL con licenza inclusa. La fonte e la versione del dataset serbatoi restano quelle precedenti; non viene dichiarato alcun ampliamento GPL/CNG. Ricerca manuale dei candidati anche quando anno/cilindrata non sono disponibili, senza riempimento automatico ambiguo.
