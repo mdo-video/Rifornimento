@@ -1,6 +1,5 @@
-# Rifornimento 1.72.4 — gestione garage
+# Rifornimento 1.72.5 — stato veicolo bifuel
 
-- Corretto il flusso del comando Gestisci: apre una pagina dedicata alla gestione del garage, non un menu sovrapposto alle impostazioni generali.
-- Rimosso il doppione del comando e la lista auto ripetuta nel menu di gestione. Aggiunta, modifica, rimozione e ampliamento in sezioni dedicate.
-- Annullamento dei selettori resta nella pagina di gestione; Indietro torna al Garage. Ampliamento e rimozione aggiornano la pagina senza riaprire menu.
-- Nessuna modifica ai dati esistenti, ai temi o alle logiche di rifornimento.
+- Autonomia totale in una scheda dedicata, serbatoi in righe compatte toccabili con livello, autonomia individuale, capacità e consumo. Stato vuoto esplicito.
+- Un solo selettore carburante per la ricerca distributori, separato dai livelli reali; è possibile cercare rifornimento anche per un serbatoio vuoto. Eliminati i pulsanti Usa carburante e le etichette In uso ambigue.
+- Stessi testi nel Garage, nelle Impostazioni e nel selettore condiviso. Nessuna modifica alle stime o ai dati salvati.

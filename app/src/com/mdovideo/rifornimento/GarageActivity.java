@@ -99,38 +99,58 @@ public class GarageActivity extends ThemedActivity {
         Ui.section(left,"Stato del veicolo");
         LinearLayout state=Ui.hero(this);
         int combined=dual?Prefs.combinedRange(this):Prefs.rangeKm(this);
-        state.addView(Ui.text(this,dual?"Autonomia complessiva stimata":"Autonomia stimata",14,Ui.MUTED));
+        state.addView(Ui.text(this,dual?"Autonomia totale stimata":"Autonomia stimata",14,Ui.MUTED));
         state.addView(Ui.value(this,combined<0?"— km":(dual&&!Prefs.completeRange(this)?"≥ ":"")+combined+" km",true),Ui.wide(this,4));
-        if(dual&&!Prefs.completeRange(this))state.addView(Ui.text(this,"Autonomia parziale: completa i dati dei serbatoi.",12,Ui.MUTED),Ui.wide(this,4));
-        for(final int fuel:fuels){
-            double cap=Prefs.tankCapacityFor(this,fuel),cons=Prefs.consumptionFor(this,fuel);int level=Prefs.fillLevelFor(this,fuel),range=Prefs.rangeFor(this,fuel);
-            boolean selected=fuel==Prefs.fuel(this);
+        if(dual&&!Prefs.completeRange(this))state.addView(Ui.text(this,"Stima parziale: alcuni dati non sono disponibili.",12,Ui.MUTED),Ui.wide(this,4));
+        if(combined==0)state.addView(Ui.text(this,"Autonomia esaurita secondo i dati inseriti.",13,Ui.DANGER),Ui.wide(this,4));
+        left.addView(state);
+        Ui.section(left,dual?"Serbatoi":"Serbatoio");
+        LinearLayout tanks=Ui.card(this);
+        tanks.addView(Ui.text(this,"Tocca un serbatoio per aggiornare il livello.",13,Ui.MUTED));
+        for(int i=0;i<fuels.length;i++){
+            final int fuel=fuels[i];
+            double cap=Prefs.tankCapacityFor(this,fuel),cons=Prefs.consumptionFor(this,fuel);
+            int level=Prefs.fillLevelFor(this,fuel),range=Prefs.rangeFor(this,fuel);
             String unit=fuel==3?" kg":" L";
-            Ui.rule(state,12);
+            if(i>0)Ui.rule(tanks,4);
             LinearLayout tank=Ui.column(this);
-            LinearLayout label=Ui.row(this);
-            label.addView(Ui.heading(this,Fuel.NAMES[fuel]+(dual&&selected?" · In uso":""),16),new LinearLayout.LayoutParams(0,-2,1));
-            label.addView(Ui.heading(this,level<0?"—":level+"%",16));
-            tank.addView(label,Ui.wide(this,10));
+            tank.setPadding(0,Ui.dp(this,10),0,Ui.dp(this,10));
+            tank.setBackground(Ui.ripple(null,Ui.shape(this,android.graphics.Color.WHITE,12)));
+            LinearLayout head=Ui.row(this);
+            ImageView glyph=new ImageView(this);glyph.setImageResource(R.drawable.i_fuel);glyph.setColorFilter(Ui.fuelColor(fuel));
+            head.addView(glyph,new LinearLayout.LayoutParams(Ui.dp(this,24),Ui.dp(this,24)));
+            LinearLayout labels=Ui.column(this);labels.setPadding(Ui.dp(this,10),0,Ui.dp(this,8),0);
+            labels.addView(Ui.heading(this,Fuel.NAMES[fuel],16));
+            if(dual)labels.addView(Ui.text(this,range>=0?range+" km stimati":"Autonomia non disponibile",13,Ui.MUTED),Ui.wide(this,3));
+            head.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+            LinearLayout rightValue=Ui.column(this);rightValue.setGravity(android.view.Gravity.END);
+            rightValue.addView(Ui.heading(this,level<0?"—":level+"%",20));
+            if(level==0)rightValue.addView(Ui.text(this,"Vuoto",12,Ui.WARNING),Ui.wide(this,3));
+            else if(level<0)rightValue.addView(Ui.text(this,"Da impostare",12,Ui.MUTED),Ui.wide(this,3));
+            head.addView(rightValue);
+            TextView arrow=Ui.text(this,"›",22,Ui.MUTED);arrow.setPadding(Ui.dp(this,10),0,0,0);head.addView(arrow);
+            tank.addView(head);
             if(level>=0){
                 ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
                 progress.setMax(100);progress.setProgress(level);
                 progress.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.fuelColor(fuel)));
                 progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ui.OUTLINE_VARIANT));
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.dp(this,6));lp.topMargin=Ui.dp(this,6);tank.addView(progress,lp);
-                progress.setContentDescription("Livello "+Fuel.NAMES[fuel]+" "+level+" percento");
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.dp(this,6));lp.topMargin=Ui.dp(this,8);tank.addView(progress,lp);
+                progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             }
-            if(dual)tank.addView(Ui.text(this,range>=0?range+" km stimati":"Autonomia da configurare",15,Ui.TEXT),Ui.wide(this,6));
-            tank.addView(Ui.text(this,(cap>0?"Serbatoio "+Fuel.n1(cap)+unit:"Capacità da verificare")+" · "+(cons>0?Fuel.n1(cons)+unit+"/100 km":"Consumo da configurare"),13,Ui.MUTED),Ui.wide(this,4));
+            tank.addView(Ui.text(this,(cap>0?"Capacità "+Fuel.n1(cap)+unit:"Capacità da verificare")+" · "+(cons>0?Fuel.n1(cons)+unit+"/100 km":"Consumo da configurare"),12,Ui.MUTED),Ui.wide(this,7));
             if(VehicleParameters.tankConflictFor(this,fuel)||VehicleParameters.consumptionConflictFor(this,fuel))tank.addView(Ui.text(this,"Dati da verificare",13,Ui.WARNING),Ui.wide(this,4));
-            Button levelButton=action("Livello "+Fuel.NAMES[fuel],R.drawable.i_fuel,Ui.OUTLINED,()->VehicleParameters.pickLevel(this,fuel,()->build()));
-            if(!selected){
-                Button use=action("Usa "+Fuel.NAMES[fuel],R.drawable.i_check,Ui.TONAL,()->VehicleParameters.changeFuel(this,fuel,()->build()));
-                tank.addView(Ui.actionPair(this,levelButton,use),Ui.wide(this,8));
-            }else tank.addView(levelButton,Ui.wide(this,8));
-            state.addView(tank);
+            tank.setFocusable(true);tank.setContentDescription(Fuel.NAMES[fuel]+", "+(level<0?"livello non registrato":level+" percento")+", "+(range<0?"autonomia non disponibile":range+" km stimati")+", aggiorna livello");
+            tank.setOnClickListener(v->VehicleParameters.pickLevel(this,fuel,()->build()));
+            tanks.addView(tank,Ui.wide(this,4));
         }
-        left.addView(state);
+        left.addView(tanks);
+        if(dual){
+            LinearLayout selection=Ui.card(this);
+            row(selection,R.drawable.i_locate,"Carburante da cercare",Fuel.NAMES[Prefs.fuel(this)],()->VehicleParameters.chooseFuel(this,()->build()));
+            selection.addView(Ui.text(this,"Per confrontare i distributori. Non cambia l'alimentazione reale dell'auto.",12,Ui.MUTED),Ui.wide(this,2));
+            left.addView(selection,Ui.wide(this,10));
+        }
         double aci=TripOptions.rate(this);
         LinearLayout technical=Ui.card(this);
         row(technical,R.drawable.i_euro,"Tariffa ACI",aci>0?TripOptions.format(aci)+" €/km · "+TripOptions.source(this):"Da configurare",()->TripOptions.aci(this,()->build()));

@@ -37,3 +37,6 @@ Selettore in cima, selezione immediata con bordo accent e check. Oltre tre auto:
 
 ## Gestione garage 1.72.4
 Il comando Gestisci apre una pagina dedicata. Non mostrare Impostazioni come sfondo di un dialog, non duplicare la selezione auto né riaprire automaticamente il menu dopo azioni. Annulla resta nella gestione; Indietro torna al Garage.
+
+## Serbatoi 1.72.5
+Autonomia totale separata da livelli per singolo carburante. Riga interamente toccabile con icona semantica, livello, barra e dati secondari. Vuoto e livello sconosciuto distinguibili. Un solo selettore per il carburante da cercare; non suggerire che l'app comandi la commutazione reale. Consentire la ricerca di un carburante esaurito.

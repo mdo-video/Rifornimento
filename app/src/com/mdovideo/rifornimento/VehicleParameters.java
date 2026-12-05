@@ -34,9 +34,9 @@ final class VehicleParameters{
         return !Prefs.consumptionChecked(c)&&official>0&&Prefs.consumption(c)>0&&Math.abs(official-Prefs.consumption(c))>.5;
     }
     static void chooseFuel(final Activity a,final Runnable done){
-        final int[] fuels=Prefs.supportedFuels(a);String[] names=new String[fuels.length];int selected=-1;
-        for(int i=0;i<fuels.length;i++){names[i]=Fuel.NAMES[fuels[i]];if(fuels[i]==Prefs.fuel(a))selected=i;}
-        Ui.choiceSheet(a,"Carburante da utilizzare",Prefs.factoryFuelLabel(a)+" · la motorizzazione e la tariffa ACI non cambiano.",names,null,null,selected,(d,n)->{if(n>=0&&n<fuels.length)changeFuel(a,fuels[n],done);});
+        final int[] fuels=Prefs.supportedFuels(a);String[] names=new String[fuels.length],details=new String[fuels.length];int selected=-1;
+        for(int i=0;i<fuels.length;i++){int fuel=fuels[i],level=Prefs.fillLevelFor(a,fuel);names[i]=Fuel.NAMES[fuel];details[i]=level<0?"Livello non registrato":level==0?"Serbatoio vuoto · puoi cercare dove rifornirti":"Livello "+level+"%";if(fuel==Prefs.fuel(a))selected=i;}
+        Ui.choiceSheet(a,"Carburante da cercare","Selezione per il confronto dei distributori e i calcoli a singolo carburante. Non comanda l'alimentazione dell'auto.",names,details,null,selected,(d,n)->{if(n>=0&&n<fuels.length)changeFuel(a,fuels[n],done);});
     }
     private static String unit(int fuel){return fuel==3?"kg":"L";}
     static void consumption(final Activity a,final Runnable done){

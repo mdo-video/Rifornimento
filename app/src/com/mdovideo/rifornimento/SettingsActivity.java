@@ -204,7 +204,7 @@ public class SettingsActivity extends ThemedActivity {
         final String unit=fuel==3?"kg":"L";
         Ui.rule(body,12);
         if(Prefs.supportedFuels(this).length>1){
-            vehicleRow(body,R.drawable.i_fuel,"Alimentazione in uso",Fuel.NAMES[fuel],()->VehicleParameters.chooseFuel(this,()->build()));
+            vehicleRow(body,R.drawable.i_fuel,"Carburante da cercare",Fuel.NAMES[fuel],()->VehicleParameters.chooseFuel(this,()->build()));
             Ui.rule(body,0);
         }
         String consumption=Prefs.consumption(this)>0?Fuel.n1(Prefs.consumption(this))+" "+unit+"/100 km":"Da configurare";
