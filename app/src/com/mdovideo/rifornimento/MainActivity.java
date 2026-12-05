@@ -461,7 +461,8 @@ public class MainActivity extends Activity {
 
     private void askCapacity(final boolean full){
         double capacity=Prefs.tankCapacity(this);
-        Ui.askNumber(this,"Capacità serbatoio","Inserisci la capacità utile indicata nel manuale del tuo veicolo. Non è presente nel catalogo.",fuelUnit(),capacity>0?Fuel.n1(capacity):"",250,new Ui.NumberCallback(){public void onNumber(double n){
+        double suggested=capacity>0?capacity:TankCatalog.lookup(this,Prefs.carModel(this),Prefs.carDetails(this),Prefs.fuel(this));
+        Ui.askNumber(this,"Capacità serbatoio",capacity>0?"Verifica il valore salvato.":suggested>0?"Suggerimento da "+TankCatalog.CREDIT+". Conferma o correggi secondo il manuale.":"Capacità non trovata: inserisci il valore dal manuale.",fuelUnit(),suggested>0?Fuel.n1(suggested):"",250,new Ui.NumberCallback(){public void onNumber(double n){
             if(n<=0){Toast.makeText(MainActivity.this,"Capacità non valida",Toast.LENGTH_SHORT).show();return;}
             Prefs.setTankCapacity(MainActivity.this,n);askLevel(full);
         }});

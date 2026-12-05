@@ -1,8 +1,6 @@
-# Rifornimento 1.38
+# Rifornimento 1.39
 
-- Modalità Fai il pieno con capacità del serbatoio e livello residuo indicati dall'utente.
-- Quantità del budget limitata allo spazio disponibile quando noto.
-- Capacità associata al profilo veicolo e al carburante; nessuna capacità inventata dal catalogo.
-- Soglia dinamica calcolata sul valore della quantità confrontata, anche per il pieno.
-- Gesto verso il basso dalla cima della Home: apre lo stesso menu di aggiornamento dell'icona.
-- Nuovi test sulle quantità di rifornimento.
+- Suggerimento capacità serbatoio dal catalogo tecnico offline per varianti benzina e diesel con corrispondenza esatta.
+- Conferma o correzione manuale durante la selezione del veicolo e al primo pieno.
+- Nessuna stima automatica per GPL, metano o dati ambigui.
+- Fonte: vehicle-makes-models / autoevolution.com, ODbL 1.0.
