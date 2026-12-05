@@ -239,23 +239,46 @@ public class TripActivity extends Activity {
                     if(alternative==null){chosenDestination=null;previousDestination="";status.setText("Nessun arrivo alternativo verificato entro "+(target.locality?"1,5 km dal centro":"400 m dall'indirizzo")+". Scegli una via o un parcheggio accessibile.");destination.requestFocus();return;}
                     if(policy!=tripPolicy()||rtn!=round||!TripRouting.embedded(this)){status.setText("Opzioni cambiate. Pianifica nuovamente.");return;}
                     status.setText("Trovato un arrivo alternativo.");
-                    new AlertDialog.Builder(this).setTitle("Arrivo alternativo trovato")
-                         .setMessage(alternative.label+"\n\nPercorso stradale verificato"+(rtn?" in entrambe le direzioni":"")+". Il punto non coincide con la destinazione originale. Verifica accesso e parcheggio.\n"+String.format(Locale.US,"%.6f, %.6f",alternative.point.lat,alternative.point.lng))
-                        .setNegativeButton("Annulla",(d,w)->{status.setText("Destinazione originale mantenuta.");})
-                        .setPositiveButton("Usa questo arrivo",(d,w)->{
-                            if(token!=generation||busy||isDestroyed()||isFinishing())return;
-                            // Keep the accepted coordinate explicit in the input and in navigation; don't silently replace the city.
-                            String coords=String.format(Locale.US,"%.6f, %.6f",alternative.point.lat,alternative.point.lng);
-                            destination.setText(coords);previousDestination=coords;chosenDestination=alternative;
-                            status.setText("Arrivo alternativo selezionato. Pianifica il viaggio.");begin();
-                        }).show();
+                    showAlternateArrival(token,alternative,rtn);
+
                 });
             }catch(Exception e){if(!Thread.currentThread().isInterrupted())ui.post(()->routingFailed(token,e,euros,false));}
         },"trip-arrival-recovery");worker.start();
     }
+    private void showAlternateArrival(int token,TripRouting.Place alternative,boolean rtn){
+        final Dialog sheet=new Dialog(this);
+        sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout content=Ui.column(this);
+        android.graphics.drawable.GradientDrawable surface=Ui.shape(this,Ui.CONTAINER_HIGH,0);float r=Ui.dp(this,28);surface.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});content.setBackground(surface);
+        content.setPadding(Ui.dp(this,20),Ui.dp(this,12),Ui.dp(this,20),Ui.dp(this,16));
+        View handle=new View(this);handle.setBackground(Ui.shape(this,Ui.OUTLINE,4));LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(Ui.dp(this,32),Ui.dp(this,4));hp.gravity=Gravity.CENTER_HORIZONTAL;content.addView(handle,hp);
+        content.addView(heading("Arrivo alternativo",24),Ui.wide(this,18));
+        content.addView(heading(alternative.displayName,20),Ui.wide(this,12));
+        content.addView(Ui.text(this,"A circa "+alternative.alternativeMeters+" m dal punto originale",14,Ui.ACCENT),Ui.wide(this,4));
+        content.addView(Ui.text(this,"Il punto originale non è raggiungibile con il percorso calcolato. Abbiamo trovato un arrivo nelle vicinanze.",15,Ui.TEXT),Ui.wide(this,14));
+        content.addView(Ui.text(this,"Percorso stradale verificato"+(rtn?" in entrambe le direzioni":"")+". Controlla accesso, eventuale ZTL e parcheggio.",13,Ui.MUTED),Ui.wide(this,8));
+        Button use=Ui.button(this,"Continua verso questo punto",Ui.FILLED);content.addView(use,Ui.wide(this,16));
+        use.setOnClickListener(v->{
+            if(token!=generation||busy||isDestroyed()||isFinishing()){sheet.dismiss();return;}
+            // Keep the accepted coordinate as the actual destination; the readable label is independent.
+            String coords=String.format(Locale.US,"%.6f, %.6f",alternative.point.lat,alternative.point.lng);
+            destination.setText(coords);previousDestination=coords;chosenDestination=alternative;
+            sheet.dismiss();status.setText("Arrivo alternativo selezionato.");begin();
+        });
+        Button map=Ui.button(this,"Visualizza sulla mappa",Ui.OUTLINED);content.addView(map,Ui.wide(this,8));map.setOnClickListener(v->{
+            String coords=String.format(Locale.US,"%.6f,%.6f",alternative.point.lat,alternative.point.lng);
+            try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("geo:"+coords+"?q="+Uri.encode(coords))));}
+            catch(ActivityNotFoundException e){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.google.com/maps/search/?api=1&query="+Uri.encode(coords))));}catch(Exception ignored){Toast.makeText(this,"Mappe non disponibili",Toast.LENGTH_SHORT).show();}}
+        });
+        Button cancel=Ui.button(this,"Annulla",Ui.TEXT_ONLY);content.addView(cancel,Ui.wide(this,6));cancel.setOnClickListener(v->sheet.dismiss());
+        sheet.setOnDismissListener(d->{if(token==generation&&!busy&&chosenDestination!=alternative)status.setText("Destinazione originale mantenuta.");});
+        ScrollView scroll=new ScrollView(this);scroll.addView(content);sheet.setContentView(scroll);
+        Window win=sheet.getWindow();if(win!=null){win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));win.setGravity(Gravity.BOTTOM);win.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams wp=win.getAttributes();wp.dimAmount=.45f;win.setAttributes(wp);win.setWindowAnimations(R.style.SheetMotion);}
+        sheet.show();if(win!=null)win.setLayout(-1,-2);
+    }
     private void refreshVehicleLabel(){if(vehicleLabel==null)return;if(tripFuelLabel!=null)tripFuelLabel.setText("Carburante: "+dualLabel()+" ▾");
         int fuel=Prefs.fuel(this),level=Prefs.fillLevel(this),rangeKm=Prefs.rangeKm(this);
-        String vehicle=Prefs.carModel(this).isEmpty()?"Veicolo non configurato":Prefs.carModel(this).replaceFirst("(?i)\\s+\\d+(?:MT|AT|DCT).*","");
+        String vehicle=Prefs.carModel(this).isEmpty()?"Veicolo non configurato":Ui.shortVehicle(Prefs.carModel(this));
         if(mixed()){StringBuilder info=new StringBuilder(vehicle+" · Automatica");for(int f:Prefs.supportedFuels(this)){int l=Prefs.fillLevelFor(this,f);info.append("\n").append(Fuel.NAMES[f]).append(" ").append(l>=0?l+"%":"da impostare");}vehicleLabel.setText(info.toString());return;}
         vehicleLabel.setText(vehicle+" · "+Fuel.NAMES[fuel]+(level>=0?" · "+level+"%":"")+(rangeKm>=0?" · "+(Prefs.manualRange(this)>=0?"":"≈ ")+rangeKm+" km":""));
     }
@@ -517,9 +540,10 @@ public class TripActivity extends Activity {
     }
     private LinearLayout tripHero(TripRouting.Place a,TripRouting.Place b,boolean round,double cost,double km,double minutes,int stops,String reserveText,boolean safe,boolean fresh){
         status.setText("");
-        String dest=b.label==null||b.label.isEmpty()?destination.getText().toString():b.label;
+        String dest=b.displayName==null||b.displayName.isEmpty()?destination.getText().toString():b.displayName;
         results.addView(heading(dest,24),Ui.wide(this,2));
-        results.addView(Ui.text(this,(round?"Andata e ritorno":"Solo andata")+" · "+Prefs.carModel(this),13,Ui.MUTED),Ui.wide(this,5));
+        results.addView(Ui.text(this,(round?"Andata e ritorno":"Solo andata")+" · "+Ui.shortVehicle(Prefs.carModel(this)),14,Ui.MUTED),Ui.wide(this,5));
+        if(b.alternativeMeters>=0)results.addView(Ui.text(this,"Arrivo alternativo · "+b.alternativeMeters+" m circa",13,Ui.ACCENT),Ui.wide(this,5));
         LinearLayout hero=Ui.card(this);hero.setBackground(Ui.shape(this,android.graphics.Color.parseColor("#29262F"),24));
         hero.addView(Ui.text(this,"Spesa prevista per i rifornimenti",14,Ui.MUTED));
         TextView money=Ui.text(this,Fuel.e2(cost)+" €",40,Ui.ACCENT);money.setTypeface(Ui.medium());hero.addView(money,Ui.wide(this,8));
@@ -528,24 +552,31 @@ public class TripActivity extends Activity {
         if(!fresh)hero.addView(Ui.text(this,"Alcuni prezzi sono da verificare.",13,Ui.DANGER),Ui.wide(this,7));
         results.addView(hero,Ui.wide(this,16));return hero;
     }
-    private void tripLeg(String label){TextView h=heading(label,17);results.addView(h,Ui.wide(this,15));}
+    private boolean firstTimelineRow=true;
+    private void tripLeg(String label){firstTimelineRow=true;TextView h=heading(label,17);results.addView(h,Ui.wide(this,15));}
+    private final class TimelineRow extends LinearLayout{
+        private final boolean fromTop,toBottom;
+        private final android.graphics.Paint pen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        TimelineRow(boolean top,boolean bottom){super(TripActivity.this);fromTop=top;toBottom=bottom;setOrientation(HORIZONTAL);setGravity(Gravity.TOP);setWillNotDraw(false);setPadding(0,Ui.dp(TripActivity.this,8),0,Ui.dp(TripActivity.this,8));}
+        @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);float x=Ui.dp(TripActivity.this,18),y=getPaddingTop()+Ui.dp(TripActivity.this,14);pen.setColor(Ui.OUTLINE);pen.setStrokeWidth(Ui.dp(TripActivity.this,1));canvas.drawLine(x,fromTop?0:y,x,toBottom?getHeight():y,pen);}
+    }
     private void endpoint(String title,String subtitle){
-        LinearLayout row=Ui.row(this);TextView marker=Ui.text(this,"●",16,Ui.ACCENT);marker.setGravity(Gravity.CENTER);row.addView(marker,new LinearLayout.LayoutParams(Ui.dp(this,30),-2));
-        LinearLayout labels=Ui.column(this);labels.addView(heading(title,16));if(!subtitle.isEmpty())labels.addView(Ui.text(this,subtitle,13,Ui.MUTED),Ui.wide(this,3));
-        row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));row.setPadding(0,Ui.dp(this,8),0,Ui.dp(this,8));results.addView(row,Ui.wide(this,8));
+        LinearLayout row=new TimelineRow(!firstTimelineRow,false);TextView marker=Ui.text(this,"●",16,Ui.ACCENT);marker.setGravity(Gravity.CENTER);marker.setBackground(Ui.shape(this,Ui.SURFACE,14));LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(Ui.dp(this,28),Ui.dp(this,28));mp.leftMargin=Ui.dp(this,4);mp.rightMargin=Ui.dp(this,4);row.addView(marker,mp);
+        LinearLayout labels=Ui.column(this);labels.setPadding(Ui.dp(this,6),0,0,0);labels.addView(heading(title,16));if(!subtitle.isEmpty())labels.addView(Ui.text(this,subtitle,14,Ui.MUTED),Ui.wide(this,3));
+        row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));results.addView(row,Ui.wide(this,0));
     }
     private void itineraryStop(int n,TripMulti.Stop s,double km,double quantity,double cost,double before,double after,int fuel){
         String unit=fuel==3?" kg":" L";
-        LinearLayout row=Ui.row(this);row.setGravity(Gravity.TOP);LinearLayout rail=Ui.column(this);rail.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout row=new TimelineRow(!firstTimelineRow,true);firstTimelineRow=false;LinearLayout rail=Ui.column(this);rail.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView number=Ui.text(this,String.valueOf(n),13,Ui.TEXT);number.setGravity(Gravity.CENTER);number.setBackground(Ui.shape(this,Ui.CONTAINER_HIGHEST,14));rail.addView(number,new LinearLayout.LayoutParams(Ui.dp(this,28),Ui.dp(this,28)));
-        View connector=new View(this);connector.setBackgroundColor(Ui.OUTLINE_VARIANT);LinearLayout.LayoutParams lineLp=new LinearLayout.LayoutParams(Ui.dp(this,1),Ui.dp(this,50));lineLp.topMargin=Ui.dp(this,5);rail.addView(connector,lineLp);row.addView(rail,new LinearLayout.LayoutParams(Ui.dp(this,36),-2));
+        row.addView(rail,new LinearLayout.LayoutParams(Ui.dp(this,36),-2));
         LinearLayout content=Ui.column(this);content.setPadding(Ui.dp(this,6),0,0,0);row.addView(content,new LinearLayout.LayoutParams(0,-2,1));
-        content.addView(Ui.text(this,"Dopo "+Fuel.n1(km)+" km",12,Ui.MUTED));
+        content.addView(Ui.text(this,"Dopo "+Fuel.n1(km)+" km",13,Ui.MUTED));
         LinearLayout head=Ui.row(this);head.setGravity(Gravity.TOP);TextView name=heading(s.station.title,17);head.addView(name,new LinearLayout.LayoutParams(0,-2,1));TextView price=heading(Fuel.e2(cost)+" €",18);price.setPadding(Ui.dp(this,8),0,0,0);head.addView(price);content.addView(head,Ui.wide(this,5));
         content.addView(Ui.text(this,Fuel.n1(quantity)+unit+" · "+Fuel.NAMES[fuel],14,fuelColor(fuel)),Ui.wide(this,4));
         if(!s.fresh)content.addView(Ui.text(this,"Prezzo da verificare",12,Ui.DANGER),Ui.wide(this,4));
         LinearLayout detail=details(content,"Dettagli sosta");detail.addView(Ui.text(this,s.station.address,13,Ui.MUTED));detail.addView(Ui.text(this,Fuel.p3(s.price)+" "+Fuel.UNITS[fuel],13,Ui.MUTED),Ui.wide(this,4));detail.addView(Ui.text(this,"Prima "+Fuel.n1(before)+unit+" · dopo "+Fuel.n1(after)+unit,13,Ui.MUTED),Ui.wide(this,4));
-        results.addView(row,Ui.wide(this,12));
+        results.addView(row,Ui.wide(this,0));
     }
     private LinearLayout fuelTile(int fuel,double arrival,double cap,boolean safe){
         LinearLayout c=Ui.card(this);String unit=fuel==3?" kg":" L";c.addView(Ui.text(this,Fuel.NAMES[fuel],13,Ui.MUTED));
@@ -575,7 +606,7 @@ public class TripActivity extends Activity {
         for(int leg=0;leg<(back==null?1:2);leg++){
             tripLeg(leg==0?"↗  Andata":"↙  Ritorno");
             for(TripDual.Purchase purchase:p.purchases){TripMulti.Stop s=purchase.stop.stop;if(s.leg!=leg)continue;itineraryStop(++n,s,purchase.km,purchase.quantity,purchase.cost,purchase.before,purchase.after,t[purchase.stop.tank].fuel);}
-            endpoint(leg==0?"Arrivo a destinazione":"Rientro alla partenza",leg==0?b.label:a.label);
+            endpoint(leg==0?"Arrivo a destinazione":"Rientro alla partenza",leg==0?b.displayLabel():a.displayLabel());
             addMultiDirections(leg==0?a:b,leg==0?b:a,nav,leg,leg==0?(back==null?"Viaggio":"Andata"):"Ritorno");
         }
         section("Carburante all'arrivo");LinearLayout tiles=Ui.row(this);tiles.setGravity(Gravity.TOP);
@@ -607,7 +638,7 @@ public class TripActivity extends Activity {
         for(int leg=0;leg<(round?2:1);leg++){
             tripLeg(leg==0?"↗  Andata":"↙  Ritorno");
             for(TripMulti.Purchase q:plan.purchases)if(q.stop.leg==leg)itineraryStop(++n,q.stop,q.km,q.quantity,q.cost,q.before,q.after,fuel);
-            endpoint(leg==0?"Arrivo a destinazione":"Rientro alla partenza",leg==0?b.label:a.label);
+            endpoint(leg==0?"Arrivo a destinazione":"Rientro alla partenza",leg==0?b.displayLabel():a.displayLabel());
             addMultiDirections(leg==0?a:b,leg==0?b:a,plan,leg,leg==0?(round?"Andata":"Viaggio"):"Ritorno");
         }
         section("Carburante all'arrivo");results.addView(fuelTile(fuel,plan.arrival,cap,safe),Ui.wide(this,12));

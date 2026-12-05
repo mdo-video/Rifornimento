@@ -29,7 +29,7 @@ public class HistoryActivity extends Activity {
     private void build(){
         Ui.Page page=Ui.page(this,"Storico",true);
         LinearLayout c=page.content;
-        c.addView(Ui.text(this,Prefs.carModel(this),13,Ui.MUTED),Ui.wide(this,6));
+        c.addView(Ui.text(this,Ui.shortVehicle(Prefs.carModel(this)),13,Ui.MUTED),Ui.wide(this,6));
         List<History.Entry> entries=Prefs.history(this);
         long now=System.currentTimeMillis();
         double month=History.month(entries,now,0);

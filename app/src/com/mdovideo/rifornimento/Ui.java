@@ -149,10 +149,9 @@ final class Ui {
     static void navigation(final Activity a, LinearLayout parent, int selected) {
         LinearLayout panel=column(a);
         GradientDrawable shell=shape(a,SURFACE,20);shell.setStroke(dp(a,1),OUTLINE_VARIANT);panel.setBackground(shell);
-        panel.setPadding(dp(a,10),dp(a,10),dp(a,10),dp(a,12));
-        View line=new View(a);line.setBackgroundColor(OUTLINE_VARIANT);panel.addView(line,new LinearLayout.LayoutParams(-1,dp(a,1)));
+        panel.setPadding(dp(a,10),dp(a,6),dp(a,10),dp(a,8));
         LinearLayout nav=row(a);nav.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams navLp=wide(a,12);panel.addView(nav,navLp);
+        panel.addView(nav,new LinearLayout.LayoutParams(-1,-2));
         a.getWindow().setNavigationBarColor(SURFACE);
         String[] names={"Home","Viaggio","Storico","Impostazioni"};
         int[] icons={R.drawable.i_home,R.drawable.i_route,R.drawable.i_history,R.drawable.i_settings};
@@ -161,7 +160,7 @@ final class Ui {
             final int dest=i;
             LinearLayout item=column(a);
             item.setGravity(Gravity.CENTER);
-            item.setMinimumHeight(dp(a,76));
+            item.setMinimumHeight(dp(a,68));
             item.setPadding(0,dp(a,3),0,dp(a,3));
             ImageView image=new ImageView(a);
             image.setImageResource(icons[i]);
@@ -169,7 +168,7 @@ final class Ui {
             image.setScaleType(ImageView.ScaleType.CENTER);
             if(i==tab)image.setBackground(shape(a,Color.parseColor("#40384E"),24));
             item.addView(image,new LinearLayout.LayoutParams(dp(a,44),dp(a,44)));
-            TextView label=text(a,names[i],13,MUTED);label.setPadding(0,dp(a,8),0,0);
+            TextView label=text(a,names[i],13,MUTED);label.setPadding(0,dp(a,4),0,0);
             label.setMaxLines(2);label.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
             label.setGravity(Gravity.CENTER);
             item.addView(label,new LinearLayout.LayoutParams(-1,-2));
@@ -190,6 +189,13 @@ final class Ui {
         parent.addView(panel,new LinearLayout.LayoutParams(-1,-2));
     }
 
+    // Presentation only; retain the complete catalog identifier in storage and matching.
+    static String shortVehicle(String name){
+        if(name==null)return "";
+        String shortName=name.trim().replaceFirst("(?i)\\s+\\d+\\s*(?:MT|AT|DCT|CVT|AMT)\\b.*$","").replaceFirst("(?i)\\s*\\(\\d+\\s*(?:HP|CV|PS|KW)\\)\\s*$","");
+        shortName=shortName.replaceAll("(?i)(\\d[.,]\\d+)L(?=\\s|$)","$1");
+        return shortName.isEmpty()?name:shortName;
+    }
     static LinearLayout column(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);

@@ -79,3 +79,6 @@ Riepilogo principale con spesa, distanza, durata, soste; itinerario compatto div
 
 ### 1.70.8 — recupero destinazioni generiche
 Distingue la ricerca per nome di località riconosciuta dal geocoder da un indirizzo preciso. Per errore di destinazione isolata il motore integrato prova automaticamente un massimo di 12 punti, entro 1,5 km dal centro, senza passare a routing online. Conferma obbligatoria prima di usare un punto diverso. Indirizzi precisi mantengono limite 400 m e recupero su richiesta. Nessuna modifica al motore rifornimenti o al footer 1.70.7. Il caso Firenze non è garantito: test reali necessari.
+
+### 1.70.9 — rifinitura UX
+Footer condiviso senza divisore interno e con altezza ridotta; sheet arrivo alternativo con nome, distanza, mappa su richiesta e conferma; titolo viaggio separato dall'avviso; timeline continua e denominazioni veicolo abbreviate solo nella presentazione. Calcolo, cataloghi e coordinate accettate invariati. Verifica Android necessaria; prossima milestone 1.71.

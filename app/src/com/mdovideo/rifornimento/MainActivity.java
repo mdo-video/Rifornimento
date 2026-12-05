@@ -771,7 +771,7 @@ public class MainActivity extends Activity {
 
         String car = Prefs.carModel(this).trim();
         String details = Prefs.carDetails(this).trim();
-        String shortCar = car.replaceFirst("(?i)\\s+\\d+\\s*(?:MT|AT|CVT)\\b.*", "").replaceFirst("(?i)\\s*\\(.*\\)$", "");
+        String shortCar = Ui.shortVehicle(car);
         String subtitle = car.isEmpty() ? "Tocca per scegliere il veicolo" :
                 (details.replaceFirst("^.*?((?:19|20)[0-9]{2}).*$", "$1") + " · ") + Fuel.NAMES[fuel] + " · "
                 + (Prefs.consumption(this)>0?Fuel.n1(Prefs.consumption(this)) + (fuel == 3 ? " kg/100 km" : " L/100 km"):"Consumo da configurare");

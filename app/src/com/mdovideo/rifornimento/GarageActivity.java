@@ -33,7 +33,7 @@ public class GarageActivity extends Activity {
         VehicleParameters.fillMissing(this);
         c.addView(Ui.text(this,Garage.ids(this).size()+" auto · "+Garage.slots(this)+" posti",13,Ui.MUTED));
         LinearLayout active=Ui.card(this);active.addView(Ui.text(this,"Auto attiva",12,Ui.ACCENT));
-        active.addView(Ui.text(this,Prefs.carModel(this),22,Ui.TEXT),Ui.wide(this,4));
+        active.addView(Ui.text(this,Ui.shortVehicle(Prefs.carModel(this)),22,Ui.TEXT),Ui.wide(this,4));
         active.addView(Ui.text(this,Prefs.carDetails(this)+" · "+Prefs.factoryFuelLabel(this),13,Ui.MUTED));
         for(final int fuel:Prefs.supportedFuels(this)){
             double cap=Prefs.tankCapacityFor(this,fuel),cons=Prefs.consumptionFor(this,fuel);int level=Prefs.fillLevelFor(this,fuel);

@@ -22,9 +22,11 @@ final class TripRouting {
         Cached(TripLogic.Route r){time=System.currentTimeMillis();route=r;}
     }
     static final class Place{
-        final String label;final TripLogic.Point point;final boolean locality;
-        Place(String s,double a,double b){this(s,a,b,false);}
-        Place(String s,double a,double b,boolean city){label=s;point=new TripLogic.Point(a,b);locality=city;}
+        final String label,displayName;final TripLogic.Point point;final boolean locality;final int alternativeMeters;
+        Place(String s,double a,double b){this(s,a,b,false,s,-1);}
+        Place(String s,double a,double b,boolean city){this(s,a,b,city,s,-1);}
+        Place(String s,double a,double b,boolean city,String display,int meters){label=s;point=new TripLogic.Point(a,b);locality=city;displayName=display;alternativeMeters=meters;}
+        String displayLabel(){return alternativeMeters<0?displayName:displayName+" · arrivo alternativo ("+alternativeMeters+" m circa)";}
     }
     private final Context context;
     private final String base;
@@ -88,7 +90,7 @@ final class TripRouting {
             String label=ad.getAddressLine(0);if(label==null||label.trim().isEmpty())label=query;
             boolean duplicate=false;for(Place p:out)if(Fuel.haversine(p.point.lat,p.point.lng,ad.getLatitude(),ad.getLongitude())<.015)duplicate=true;
             boolean city=TripLogic.localityQuery(query,ad.getLocality());
-            if(!duplicate)out.add(new Place(label,ad.getLatitude(),ad.getLongitude(),city));
+            if(!duplicate)out.add(new Place(label,ad.getLatitude(),ad.getLongitude(),city,city?ad.getLocality():label,-1));
         }
         return out;
     }
@@ -184,7 +186,8 @@ final class TripRouting {
                     TripLogic.Route back=route(point,from.point);
                     if(!TripLogic.acceptableArrival(target.point,point,back.points.get(0),target.locality))continue;
                 }
-                return new Place(target.label+" · arrivo alternativo ("+Math.round(Fuel.haversine(target.point.lat,target.point.lng,point.lat,point.lng)*1000)+" m circa)",point.lat,point.lng);
+                int meters=(int)Math.round(Fuel.haversine(target.point.lat,target.point.lng,point.lat,point.lng)*1000);
+                return new Place(target.label+" · arrivo alternativo ("+meters+" m circa)",point.lat,point.lng,false,target.displayName,meters);
             }catch(RoutingFailure e){
                 if(e.kind==RoutingFailure.MEMORY||e.kind==RoutingFailure.TIMEOUT||e.kind==RoutingFailure.DAMAGED||e.kind==RoutingFailure.MISSING||e.kind==RoutingFailure.UNKNOWN)throw e;
             }catch(IOException e){
