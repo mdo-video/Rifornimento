@@ -533,6 +533,13 @@ public class MainActivity extends ThemedActivity {
     private boolean isFullTank(){return fullTank&&fullTankProfile.equals(fillProfile())&&Prefs.tankCapacity(this)>0&&Prefs.fillLevel(this)>=0;}
     private String fuelUnit(){return Prefs.fuel(this)==3?"kg":"L";}
     private void budgetDialog(){showFuelEditor(null);}
+    private void levelDialog(){
+        Bundle draft=new Bundle();draft.putBoolean("levelOnly",true);draft.putBoolean("full",false);
+        draft.putInt("level",Prefs.fillLevel(this));draft.putString("amount",Fuel.e2(Prefs.budget(this)));
+        draft.putString("capacity",Prefs.tankCapacity(this)>0?Fuel.n1(Prefs.tankCapacity(this)):"");
+        draft.putString("range",Prefs.manualRange(this)>=0?String.valueOf(Prefs.manualRange(this)):"");
+        showFuelEditor(draft);
+    }
     private void showFuelEditor(Bundle draft){
         if(isFinishing()||isDestroyed())return;
         if(fuelEditor!=null&&fuelEditor.dialog.isShowing())return;
@@ -549,23 +556,25 @@ public class MainActivity extends ThemedActivity {
         final TextView levelLabel,summary,photoMessage;
         final android.widget.SeekBar slider;
         final Button confirm,eurosMode,fullMode,rotate;
+        final boolean levelOnly;
         boolean full,changing,reading,photoPending;
         int level,scanGeneration;
         android.graphics.Bitmap picture;
         Thread scan;
         FuelEditor(Bundle draft){
+            levelOnly=draft!=null&&draft.getBoolean("levelOnly",false);
             full=draft!=null?draft.getBoolean("full"):isFullTank();
             level=draft!=null?draft.getInt("level",-1):Prefs.fillLevel(MainActivity.this);
             dialog=new android.app.Dialog(MainActivity.this,Appearance.isLight(MainActivity.this)?R.style.AppThemeLight:R.style.AppTheme);
             LinearLayout root=Ui.column(MainActivity.this);root.setBackgroundColor(Ui.SURFACE);root.setPadding(Ui.dp(MainActivity.this,16),Ui.dp(MainActivity.this,8),Ui.dp(MainActivity.this,16),Ui.dp(MainActivity.this,8));
             LinearLayout top=Ui.row(MainActivity.this);
-            TextView title=Ui.text(MainActivity.this,"Rifornimento",23,Ui.TEXT);title.setTypeface(Ui.medium());title.setGravity(Gravity.CENTER_VERTICAL);top.addView(title,new LinearLayout.LayoutParams(0,-1,1));
+            TextView title=Ui.text(MainActivity.this,levelOnly?"Livello e autonomia · "+Fuel.NAMES[Prefs.fuel(MainActivity.this)]:"Rifornimento",23,Ui.TEXT);title.setTypeface(Ui.medium());title.setGravity(Gravity.CENTER_VERTICAL);top.addView(title,new LinearLayout.LayoutParams(0,-1,1));
             Button close=Ui.button(MainActivity.this,"Chiudi",Ui.TEXT_ONLY);close.setOnClickListener(new View.OnClickListener(){public void onClick(View w){dialog.dismiss();}});top.addView(close);root.addView(top);
             scroll=new android.widget.ScrollView(MainActivity.this);scroll.setFillViewport(false);
             body=Ui.column(MainActivity.this);body.setFocusableInTouchMode(true);scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
             modeRow=Ui.row(MainActivity.this);
             eurosMode=Ui.button(MainActivity.this,"Importo €",Ui.OUTLINED);fullMode=Ui.button(MainActivity.this,"Pieno",Ui.OUTLINED);
-            modeRow.addView(eurosMode,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,-2,1);right.leftMargin=Ui.dp(MainActivity.this,6);modeRow.addView(fullMode,right);body.addView(modeRow,Ui.wide(MainActivity.this,4));
+            modeRow.addView(eurosMode,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,-2,1);right.leftMargin=Ui.dp(MainActivity.this,6);modeRow.addView(fullMode,right);body.addView(modeRow,Ui.wide(MainActivity.this,4));if(levelOnly)modeRow.setVisibility(View.GONE);
             amount=numberField(draft!=null?draft.getString("amount",""):Fuel.e2(Prefs.budget(MainActivity.this)));
             capacity=numberField(draft!=null?draft.getString("capacity",""):Prefs.tankCapacity(MainActivity.this)>0?Fuel.n1(Prefs.tankCapacity(MainActivity.this)):"");
             if(capacity.getText().length()==0&&draft==null){
@@ -578,7 +587,7 @@ public class MainActivity extends ThemedActivity {
             levelLabel=Ui.text(MainActivity.this,"",20,Ui.TEXT);levelLabel.setTypeface(Ui.medium());levelLabel.setGravity(Gravity.CENTER_VERTICAL);levelRow.addView(levelLabel);body.addView(levelRow,Ui.wide(MainActivity.this,10));
             slider=new android.widget.SeekBar(MainActivity.this);slider.setMax(100);slider.setProgress(level<0?50:level);body.addView(slider,Ui.wide(MainActivity.this,0));
             LinearLayout photoActions=Ui.row(MainActivity.this);
-            Button camera=Ui.button(MainActivity.this,"Fotocamera",Ui.OUTLINED),gallery=Ui.button(MainActivity.this,"Galleria",Ui.OUTLINED),unknown=Ui.button(MainActivity.this,"Non so",Ui.TEXT_ONLY);
+            Button camera=Ui.button(MainActivity.this,"Scatta foto",Ui.OUTLINED),gallery=Ui.button(MainActivity.this,"Galleria",Ui.OUTLINED),unknown=Ui.button(MainActivity.this,"Non so",Ui.TEXT_ONLY);
             photoActions.addView(camera,new LinearLayout.LayoutParams(0,-2,1));photoActions.addView(gallery,new LinearLayout.LayoutParams(0,-2,1));photoActions.addView(unknown,new LinearLayout.LayoutParams(0,-2,1));body.addView(photoActions,Ui.wide(MainActivity.this,2));
             photoPanel=Ui.column(MainActivity.this);photoPanel.setVisibility(View.GONE);body.addView(photoPanel,Ui.wide(MainActivity.this,4));
             photoMessage=Ui.text(MainActivity.this,"",13,Ui.MUTED);body.addView(photoMessage,Ui.wide(MainActivity.this,4));photoMessage.setVisibility(View.GONE);
@@ -592,7 +601,7 @@ public class MainActivity extends ThemedActivity {
             confirm=Ui.button(MainActivity.this,"Conferma",Ui.FILLED);root.addView(confirm,Ui.wide(MainActivity.this,8));
             eurosMode.setOnClickListener(new View.OnClickListener(){public void onClick(View w){full=false;amountField.setVisibility(View.VISIBLE);update();}});
             fullMode.setOnClickListener(new View.OnClickListener(){public void onClick(View w){full=true;amountField.setVisibility(View.GONE);update();}});
-            amountField.setVisibility(full?View.GONE:View.VISIBLE);
+            amountField.setVisibility(full||levelOnly?View.GONE:View.VISIBLE);
             slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
                 public void onProgressChanged(android.widget.SeekBar b,int n,boolean user){if(user&&!changing){if(level!=n){level=n;range.setText("");}update();}}
                 public void onStartTrackingTouch(android.widget.SeekBar b){if(level<0){level=b.getProgress();range.setText("");update();}}
@@ -618,7 +627,7 @@ public class MainActivity extends ThemedActivity {
         double number(EditText e){try{return Double.parseDouble(e.getText().toString().trim().replace(',','.'));}catch(Exception ex){return 0;}}
         void show(){dialog.show();dialog.getWindow().setLayout(-1,-1);body.requestFocus();}
         Bundle draft(){
-            Bundle b=new Bundle();b.putBoolean("full",full);b.putInt("level",level);b.putString("amount",amount.getText().toString());b.putString("capacity",capacity.getText().toString());b.putString("range",range.getText().toString());return b;
+            Bundle b=new Bundle();b.putBoolean("levelOnly",levelOnly);b.putBoolean("full",full);b.putInt("level",level);b.putString("amount",amount.getText().toString());b.putString("capacity",capacity.getText().toString());b.putString("range",range.getText().toString());return b;
         }
         void update(){
             levelLabel.setText(level<0?"—":level+"%");
@@ -639,6 +648,7 @@ public class MainActivity extends ThemedActivity {
             }else if(a>0&&ref>0){
                 double q=Fuel.comparisonQuantity(a,ref,c,level,false);summary.setText("Rifornimento stimato: "+Fuel.n1(q)+" "+unit+(q+.001<a/ref?" · limitato al serbatoio":""));
             }else summary.setText("Inserisci il budget previsto.");
+            if(levelOnly){summary.setVisibility(View.GONE);limitHint.setVisibility(View.GONE);}
             confirm.setEnabled(!reading&&!photoPending);
         }
         void save(){
@@ -646,11 +656,12 @@ public class MainActivity extends ThemedActivity {
             double c=number(capacity),a=number(amount);
             if(capacity.getText().toString().trim().length()>0&&!(c>0&&c<=250)){capacity.setError("Capacità non valida");return;}
             if(full&&(!(c>0)||level<0)){Toast.makeText(MainActivity.this,"Indica capacità e livello residuo.",Toast.LENGTH_SHORT).show();return;}
-            if(!full&&!(a>0&&a<=500)){amount.setError("Importo non valido");return;}
+            if(!levelOnly&&!full&&!(a>0&&a<=500)){amount.setError("Importo non valido");return;}
             int km=-1;String rawRange=range.getText().toString().trim();
             if(!rawRange.isEmpty()){try{km=Integer.parseInt(rawRange);}catch(Exception e){km=-1;}if(km<0||km>3000){range.setError("Inserisci da 0 a 3000 km");return;}}
             if(c>0)Prefs.setTankCapacity(MainActivity.this,c);
             Prefs.setFillLevel(MainActivity.this,level);Prefs.setManualRange(MainActivity.this,km);
+            if(levelOnly){dialog.dismiss();render();return;}
             if(!full&&Math.abs(a-Prefs.budget(MainActivity.this))>.005){Prefs.setManualEuros(MainActivity.this,a);Prefs.setAuto(MainActivity.this,false);}
             fullTank=full;fullTankProfile=full?profile:"";
             dialog.dismiss();render();
@@ -905,9 +916,11 @@ public class MainActivity extends ThemedActivity {
             LinearLayout label=Ui.row(this);ImageView glyph=new ImageView(this);glyph.setImageResource(R.drawable.i_fuel);glyph.setColorFilter(Ui.TEXT);label.addView(glyph,new LinearLayout.LayoutParams(Ui.dp(this,20),Ui.dp(this,20)));TextView fuelName=Ui.heading(this,Fuel.NAMES[f],14);fuelName.setPadding(Ui.dp(this,8),0,0,0);label.addView(fuelName,new LinearLayout.LayoutParams(0,-2,1));label.addView(Ui.heading(this,level<0?"—":level+"%",16));tile.addView(label);
             if(level>=0){View bar=Ui.meter(this,level,level<=15?Ui.WARNING:Ui.ACCENT);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.dp(this,8));lp.topMargin=Ui.dp(this,8);tile.addView(bar,lp);}
             if(dual)tile.addView(Ui.text(this,r<0?"Da configurare":"≈ "+r+" km",12,Ui.MUTED),Ui.wide(this,4));
-            final int selected=f;tile.setMinimumHeight(Ui.dp(this,48));tile.setFocusable(true);tile.setContentDescription(Fuel.NAMES[f]+", aggiorna livello");Ui.clickable(tile);tile.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));tile.setOnClickListener(v->VehicleParameters.pickLevel(this,selected,()->render()));tanks.addView(tile,Ui.wide(this,dual&&tanks.getChildCount()>0?8:0));
+            final int selected=f;tile.setMinimumHeight(Ui.dp(this,48));tile.setFocusable(true);tile.setContentDescription(Fuel.NAMES[f]+", aggiorna livello");Ui.clickable(tile);tile.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));tile.setOnClickListener(v->{if(selected==Prefs.fuel(this))levelDialog();else VehicleParameters.pickLevel(this,selected,()->render());});tanks.addView(tile,Ui.wide(this,dual&&tanks.getChildCount()>0?8:0));
         }
         statePane.addView(tanks,Ui.wide(this,12));
+        Button photoLevel=Ui.button(this,dual?"Leggi indicatore "+Fuel.NAMES[fuel]+" da foto":"Leggi livello da foto",Ui.TEXT_ONLY);
+        photoLevel.setOnClickListener(v->levelDialog());statePane.addView(photoLevel,Ui.wide(this,2));
         if(dual&&!Prefs.completeRange(this))statePane.addView(Ui.text(this,"Autonomia parziale: completa i dati dei serbatoi nel Garage.",12,Ui.MUTED),Ui.wide(this,4));
         if(range==0)statePane.addView(Ui.text(this,"Autonomia esaurita secondo i livelli indicati.",13,Ui.DANGER),Ui.wide(this,4));
         Button log=Ui.button(this,"Registra rifornimento",Ui.FILLED);Ui.icon(log,R.drawable.i_fuel);log.setOnClickListener(v->recordRefuel());
