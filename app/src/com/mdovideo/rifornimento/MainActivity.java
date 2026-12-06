@@ -674,8 +674,9 @@ public class MainActivity extends ThemedActivity {
             picture=ratio<1?android.graphics.Bitmap.createScaledBitmap(original,Math.max(1,Math.round(original.getWidth()*ratio)),Math.max(1,Math.round(original.getHeight()*ratio)),true):original;
             final android.graphics.Bitmap image=picture;
             photoPanel.removeAllViews();photoPanel.setVisibility(View.VISIBLE);photoMessage.setVisibility(View.VISIBLE);photoMessage.setText("Analisi della foto…");rotate.setVisibility(View.VISIBLE);
-            final GaugeSelection preview=new GaugeSelection(MainActivity.this,image,new GaugeSelection.Listener(){public void onEstimate(int percent){choose(percent);}});
+            final GaugeSelection preview=new GaugeSelection(MainActivity.this,image,new GaugeSelection.Listener(){public void onEstimate(int percent){choose(percent);}public void onHint(String text){photoMessage.setText(text);}});
             photoPanel.addView(preview,new LinearLayout.LayoutParams(-1,Ui.dp(MainActivity.this,230)));
+            final Button manual=Ui.button(MainActivity.this,"Seleziona barra nella foto",Ui.OUTLINED);manual.setEnabled(false);manual.setOnClickListener(v->preview.startManual());photoPanel.addView(manual,Ui.wide(MainActivity.this,6));
             reading=true;update();
             scan=new Thread(new Runnable(){public void run(){
                 java.util.List<GaugeReader.Hit> found;
@@ -684,10 +685,9 @@ public class MainActivity extends ThemedActivity {
                 final java.util.List<GaugeReader.Hit> hits=found;
                 ui.post(new Runnable(){public void run(){
                     if(!dialog.isShowing()||isDestroyed()||generation!=scanGeneration)return;
-                    reading=false;preview.setHits(hits);
-                    if(hits.isEmpty())failure("Indicatore non riconosciuto.");
-                    else if(hits.size()==1)choose(hits.get(0).percent);
-                    else{photoMessage.setText("Tocca la barra corretta nella foto. Usa due dita per lo zoom.");update();}
+                    reading=false;preview.setHits(hits);manual.setEnabled(true);
+                    if(hits.isEmpty()){preview.startManual();update();}
+                    else{photoMessage.setText("Tocca la barra del carburante, non quella della temperatura. Usa due dita per lo zoom.");update();}
                 }});
             }});scan.start();
         }

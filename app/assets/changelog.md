@@ -1,5 +1,5 @@
-# Rifornimento 1.77.5 — Foto del livello carburante
+# Rifornimento 1.77.6 — Lettura fotografica cruscotto
 
-- Accesso diretto dalla Home: tocca il serbatoio del carburante selezionato o Leggi livello da foto. Fotocamera, galleria, lettura indicatore e correzione manuale nel modulo dedicato a livello e autonomia.
-- Il modulo non modifica budget o modalità del rifornimento; la registrazione delle spese resta separata. Per il secondo carburante non selezionato resta disponibile la modifica manuale; per fotografarlo selezionalo prima come carburante di ricerca.
-- Conservati lettore, controlli profilo e recupero bozza dopo fotocamera. Verifica visiva e prova reale di acquisizione ancora necessarie.
+- Soglie aggiuntive per display rossi/arancioni a bassa luminosità. Nessuna selezione automatica della temperatura: tocca sempre la barra carburante rilevata.
+- Se il rilevamento fallisce, seleziona direttamente i due estremi interni della barra E–F nella foto (zoom disponibile). Stima del livello, conferma manuale e cursore conservati.
+- Test aggiunto per indicatore rosso e selezione non valida. La foto reale sul dispositivo resta da verificare; i calcoli e gli altri dati sono invariati.

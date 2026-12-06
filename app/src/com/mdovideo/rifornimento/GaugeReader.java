@@ -19,12 +19,32 @@ final class GaugeReader {
         if(bright<best*.72||dark<(n-best)*.72)return -1;
         return (int)Math.round(20.0*best/n)*5;
     }
+    // Sample the interior along the line selected by the user, not the illuminated outline.
+    static int estimateLine(int[] rgb,int w,int h,int x1,int y1,int x2,int y2){
+        if(rgb==null||w<24||h<8||rgb.length!=w*h)return -1;
+        if(x1>x2){int tmp=x1;x1=x2;x2=tmp;tmp=y1;y1=y2;y2=tmp;}
+        int length=x2-x1;
+        if(length<24||x1<0||x2>=w||y1<0||y1>=h||y2<0||y2>=h||Math.abs(y2-y1)>length*.25)return -1;
+        double[] samples=new double[80];
+        int half=Math.max(1,Math.min(12,(int)(length*.018)));
+        for(int i=0;i<samples.length;i++){
+            double f=.025+.95*(i+.5)/samples.length;
+            int x=(int)Math.round(x1+length*f),y=(int)Math.round(y1+(y2-y1)*f);
+            double sum=0;int count=0;
+            for(int dy=-half;dy<=half;dy++)if(y+dy>=0&&y+dy<h){
+                int c=rgb[(y+dy)*w+x];
+                sum+=(54*((c>>16)&255)+183*((c>>8)&255)+19*(c&255))/256.0;count++;
+            }
+            samples[i]=sum/count;
+        }
+        return estimate(samples);
+    }
     static int at(int[] g,int w,int h,int x,int y,double slope){int yy=y+(int)Math.round(slope*x);return yy<0||yy>=h?0:g[yy*w+x];}
     static List<Hit> detect(int[] rgb,int w,int h){
         List<Hit> hits=new ArrayList<Hit>();if(w<80||h<40||rgb.length!=w*h)return hits;
         int[] g=new int[rgb.length];for(int i=0;i<g.length;i++){int c=rgb[i];g[i]=(54*((c>>16)&255)+183*((c>>8)&255)+19*(c&255))/256;}
         int min=Math.max(32,(int)(w*.035)),gap=Math.max(2,w/300);
-        for(double slope:new double[]{0,.035,-.035,.07,-.07})for(int threshold:new int[]{125,155,185,215}){
+        for(double slope:new double[]{0,.035,-.035,.07,-.07})for(int threshold:new int[]{75,95,115,125,155,185,215}){
             if(Thread.currentThread().isInterrupted())return new ArrayList<Hit>();
             List<List<int[]>> rows=new ArrayList<List<int[]>>();
             for(int y=0;y<h;y++){

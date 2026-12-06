@@ -4,13 +4,14 @@ import android.graphics.*;
 import android.view.*;
 import java.util.*;
 final class GaugeSelection extends View {
-    interface Listener{void onEstimate(int percent);}
+    interface Listener{void onEstimate(int percent);void onHint(String text);}
     private final Bitmap image; private final Listener listener;
     private List<GaugeReader.Hit> hits=new ArrayList<GaugeReader.Hit>();
     private final Paint p=new Paint(3);
     private final ScaleGestureDetector pinch;
     private float zoom=1,tx,ty,lastX,lastY,downX,downY;
-    private boolean moved,scaled,initial=true;
+    private boolean moved,scaled,initial=true,manual;
+    private int startX=-1,startY=-1;
     GaugeSelection(Context c,Bitmap b,Listener l){
         super(c);image=b;listener=l;setContentDescription("Foto quadro strumenti con indicatori rilevati. Tocca un indicatore per scegliere il livello.");
         pinch=new ScaleGestureDetector(c,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
@@ -29,6 +30,7 @@ final class GaugeSelection extends View {
         ty=h<=getHeight()?(getHeight()-h)/2:Math.max(getHeight()-h,Math.min(0,ty));
     }
     void setHits(List<GaugeReader.Hit> list){hits=list;focus();invalidate();}
+    void startManual(){manual=true;startX=startY=-1;hits=new ArrayList<GaugeReader.Hit>();focus();listener.onHint("Tocca il centro del primo segmento della barra carburante, vicino a E.");invalidate();}
     void focus(){
         if(getWidth()<=0||getHeight()<=0){initial=true;return;}
         zoom=1;constrain();
@@ -45,6 +47,7 @@ final class GaugeSelection extends View {
         super.onDraw(c);if(initial)focus();
         p.setColor(Color.WHITE);p.setStyle(Paint.Style.FILL);
         c.drawBitmap(image,null,new RectF(tx,ty,tx+image.getWidth()*scale(),ty+image.getHeight()*scale()),p);
+        if(manual&&startX>=0){p.setColor(Color.rgb(83,230,173));p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawCircle(tx+startX*scale(),ty+startY*scale(),10,p);}
         int n=0;for(GaugeReader.Hit h:hits){
             n++;float l=tx+h.left*scale(),r=tx+h.right*scale(),y1=ty+(float)h.y(h.left)*scale(),y2=ty+(float)h.y(h.right)*scale();
             float pad=Math.max(10,(h.bottom-h.top)*scale()/2+5);
@@ -66,6 +69,17 @@ final class GaugeSelection extends View {
             if(moved&&!scaled){tx+=x-lastX;ty+=y-lastY;constrain();invalidate();}lastX=x;lastY=y;
         }
         if(action==MotionEvent.ACTION_UP&&!moved&&!scaled){
+            if(manual){
+                int x=Math.round((e.getX()-tx)/scale()),y=Math.round((e.getY()-ty)/scale());
+                if(x<0||y<0||x>=image.getWidth()||y>=image.getHeight())return true;
+                if(startX<0){startX=x;startY=y;listener.onHint("Ora tocca il centro dell'ultimo segmento, vicino a F.");invalidate();return true;}
+                int w=image.getWidth(),h=image.getHeight();int[] rgb=new int[w*h];image.getPixels(rgb,0,w,0,0,w,h);
+                int percent=GaugeReader.estimateLine(rgb,w,h,startX,startY,x,y);
+                startX=startY=-1;invalidate();
+                if(percent>=0){manual=false;listener.onEstimate(percent);}
+                else listener.onHint("Lettura incerta. Riprova toccando E e F dentro la barra o usa il cursore.");
+                performClick();return true;
+            }
             GaugeReader.Hit best=null;double distance=Double.MAX_VALUE;
             for(GaugeReader.Hit h:hits){float x=(e.getX()-tx)/scale();double yy=ty+h.y(Math.max(h.left,Math.min(h.right,x)))*scale();
                 double dx=Math.max(0,Math.max(tx+h.left*scale()-e.getX(),e.getX()-tx-h.right*scale())),dy=Math.abs(yy-e.getY());
