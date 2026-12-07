@@ -559,6 +559,11 @@ public class MainActivity extends ThemedActivity {
         final boolean levelOnly;
         boolean full,changing,reading,photoPending;
         int level,scanGeneration;
+        boolean dualPhoto;
+        int otherFuel=-1,otherLevel=-1;
+        android.widget.CheckBox primaryCheck,otherCheck;
+        TextView otherValue;
+        android.widget.SeekBar otherSlider;
         android.graphics.Bitmap picture;
         Thread scan;
         FuelEditor(Bundle draft){
@@ -603,7 +608,7 @@ public class MainActivity extends ThemedActivity {
             fullMode.setOnClickListener(new View.OnClickListener(){public void onClick(View w){full=true;amountField.setVisibility(View.GONE);update();}});
             amountField.setVisibility(full||levelOnly?View.GONE:View.VISIBLE);
             slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
-                public void onProgressChanged(android.widget.SeekBar b,int n,boolean user){if(user&&!changing){if(level!=n){level=n;range.setText("");}update();}}
+                public void onProgressChanged(android.widget.SeekBar b,int n,boolean user){if(user&&!changing){if(level!=n){level=n;range.setText("");}if(dualPhoto&&primaryCheck!=null)primaryCheck.setChecked(true);update();}}
                 public void onStartTrackingTouch(android.widget.SeekBar b){if(level<0){level=b.getProgress();range.setText("");update();}}
                 public void onStopTrackingTouch(android.widget.SeekBar b){}
             });
@@ -612,7 +617,7 @@ public class MainActivity extends ThemedActivity {
                 public void onTextChanged(CharSequence s,int st,int before,int count){update();}
                 public void afterTextChanged(android.text.Editable e){}
             };amount.addTextChangedListener(watch);capacity.addTextChangedListener(watch);range.addTextChangedListener(watch);
-            unknown.setOnClickListener(new View.OnClickListener(){public void onClick(View w){level=-1;range.setText("");update();}});
+            unknown.setOnClickListener(new View.OnClickListener(){public void onClick(View w){level=-1;range.setText("");if(dualPhoto&&primaryCheck!=null)primaryCheck.setChecked(false);update();}});
             camera.setOnClickListener(new View.OnClickListener(){public void onClick(View w){photoPending=true;openGaugePhoto(full,false);}});
             gallery.setOnClickListener(new View.OnClickListener(){public void onClick(View w){photoPending=true;openGaugePhoto(full,true);}});
             rotate.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(picture==null)return;android.graphics.Matrix matrix=new android.graphics.Matrix();matrix.postRotate(90);showPhoto(android.graphics.Bitmap.createBitmap(picture,0,0,picture.getWidth(),picture.getHeight(),matrix,true));}});
@@ -649,10 +654,24 @@ public class MainActivity extends ThemedActivity {
                 double q=Fuel.comparisonQuantity(a,ref,c,level,false);summary.setText("Rifornimento stimato: "+Fuel.n1(q)+" "+unit+(q+.001<a/ref?" · limitato al serbatoio":""));
             }else summary.setText("Inserisci il budget previsto.");
             if(levelOnly){summary.setVisibility(View.GONE);limitHint.setVisibility(View.GONE);}
-            confirm.setEnabled(!reading&&!photoPending);
+            confirm.setEnabled(!reading&&!photoPending&&(!dualPhoto||(primaryCheck!=null&&primaryCheck.isChecked()&&level>=0)||(otherCheck!=null&&otherCheck.isChecked()&&otherLevel>=0)));
         }
         void save(){
             if(!fillProfile().equals(profile)){dialog.dismiss();return;}
+            if(dualPhoto){
+                if(!levelOnly||!Prefs.supportsFuel(MainActivity.this,otherFuel))return;
+                boolean primary=primaryCheck!=null&&primaryCheck.isChecked()&&level>=0;
+                boolean other=otherCheck!=null&&otherCheck.isChecked()&&otherLevel>=0;
+                if(!primary&&!other)return;
+                if(primary){
+                    double cap=number(capacity);if(capacity.getText().toString().trim().length()>0&&!(cap>0&&cap<=250)){capacity.setError("Capacità non valida");return;}
+                    int km=-1;String raw=range.getText().toString().trim();if(!raw.isEmpty()){try{km=Integer.parseInt(raw);}catch(Exception e){km=-1;}if(km<0||km>3000){range.setError("Inserisci da 0 a 3000 km");return;}}
+                    if(cap>0)Prefs.setTankCapacity(MainActivity.this,cap);
+                    Prefs.setFillLevel(MainActivity.this,level);Prefs.setManualRange(MainActivity.this,km);
+                }
+                if(other)Prefs.setFillLevelFor(MainActivity.this,otherFuel,otherLevel);
+                dialog.dismiss();render();return;
+            }
             double c=number(capacity),a=number(amount);
             if(capacity.getText().toString().trim().length()>0&&!(c>0&&c<=250)){capacity.setError("Capacità non valida");return;}
             if(full&&(!(c>0)||level<0)){Toast.makeText(MainActivity.this,"Indica capacità e livello residuo.",Toast.LENGTH_SHORT).show();return;}
@@ -676,6 +695,8 @@ public class MainActivity extends ThemedActivity {
             photoPanel.removeAllViews();photoPanel.setVisibility(View.VISIBLE);photoMessage.setVisibility(View.VISIBLE);photoMessage.setText("Analisi della foto…");rotate.setVisibility(View.VISIBLE);
             final int selectedFuel=Prefs.fuel(MainActivity.this);
             final String selectedModel=Prefs.carModel(MainActivity.this);
+            dualPhoto=levelOnly&&selectedModel.toLowerCase(java.util.Locale.ROOT).contains("qubo")&&Prefs.supportsFuel(MainActivity.this,0)&&Prefs.supportsFuel(MainActivity.this,3);
+            if(dualPhoto){showDualPhoto(image,generation,selectedFuel);return;}
             final DashboardVision.Kind kind=DashboardVision.kind(selectedModel,selectedFuel);
             final GaugeSelection preview=new GaugeSelection(MainActivity.this,image,kind,new GaugeSelection.Listener(){public void onEstimate(int percent){choose(percent);if(kind==DashboardVision.Kind.CNG_STEPS)photoMessage.setText("CNG: "+(percent/25)+"/4 tacche · stima indicativa. "+(percent<=25?"Possibile riserva: verifica prima di confermare.":"Verifica prima di confermare."));}public void onHint(String text){photoMessage.setText(text);}});
             photoPanel.addView(preview,new LinearLayout.LayoutParams(-1,Ui.dp(MainActivity.this,230)));
@@ -693,7 +714,10 @@ public class MainActivity extends ThemedActivity {
                         DashboardVision.Reading result=DashboardVision.cng(rgb,w,h);
                         found=new java.util.ArrayList<GaugeReader.Hit>();
                         if(result!=null)found.add(new GaugeReader.Hit(result.left,result.top,result.right,result.bottom,result.percent,0,result.quality));
-                    }else if(kind==DashboardVision.Kind.ANALOG)found=new java.util.ArrayList<GaugeReader.Hit>();
+                    }else if(kind==DashboardVision.Kind.ANALOG){
+                        NeedleVision.Result result=DashboardVision.petrol(rgb,w,h);found=new java.util.ArrayList<GaugeReader.Hit>();
+                        if(result!=null)found.add(new GaugeReader.Hit(result.left,result.top,result.right,result.bottom,result.percent,0,result.quality));
+                    }
                     else{found=GaugeReader.warmPair(rgb,w,h);paired=!found.isEmpty();if(!paired)found=GaugeReader.detect(rgb,w,h);}
                 }
                 catch(RuntimeException e){found=new java.util.ArrayList<GaugeReader.Hit>();paired=false;}
@@ -706,10 +730,55 @@ public class MainActivity extends ThemedActivity {
                         if(hits.isEmpty()){photoMessage.setText("Lettura CNG non riuscita: il valore precedente non è stato aggiornato. Fotografa più da vicino il display originale oppure indica le tacche accese.");update();}
                         else{int percent=hits.get(0).percent;choose(percent);photoMessage.setText("CNG: "+(percent/25)+"/4 tacche · stima indicativa. "+(percent<=25?"Possibile riserva: verifica prima di confermare.":"Verifica prima di confermare."));}
                     }else if(hits.isEmpty()){preview.startManual();update();}
+                    else if(kind==DashboardVision.Kind.ANALOG){choose(hits.get(0).percent);photoMessage.setText("Benzina: stima dalla lancetta. Verifica prima di confermare.");}
                     else if(suggestLower){choose(hits.get(0).percent);photoMessage.setText("Stima provvisoria "+hits.get(0).percent+"% dalla barra inferiore. Verifica che sia il carburante prima di confermare.");}
                     else{photoMessage.setText("Tocca la barra del carburante, non quella della temperatura. Usa due dita per lo zoom.");update();}
                 }});
             }});scan.start();
+        }
+        void applyDual(int fuel,int value,int selected,TextView status,String source){
+            if(value<0||value>100)return;
+            if(fuel==selected){choose(value);primaryCheck.setChecked(true);}
+            else{otherLevel=value;otherSlider.setProgress(value);otherValue.setText(value+"%");otherCheck.setChecked(true);}
+            status.setText(source);update();
+        }
+        void showDualPhoto(final android.graphics.Bitmap image,final int generation,final int selected){
+            otherFuel=selected==0?3:0;otherLevel=Prefs.fillLevelFor(MainActivity.this,otherFuel);
+            final TextView petrolState=Ui.text(MainActivity.this,"In analisi…",13,Ui.MUTED),cngState=Ui.text(MainActivity.this,"In analisi…",13,Ui.MUTED);
+            final GaugeSelection preview=new GaugeSelection(MainActivity.this,image,DashboardVision.Kind.ANALOG,new GaugeSelection.Listener(){
+                public void onEstimate(int percent){applyDual(0,percent,selected,petrolState,"Stima guidata · "+percent+"%");photoMessage.setText("Verifica i due livelli prima di confermare.");}
+                public void onHint(String text){photoMessage.setText(text);}
+            });
+            photoPanel.addView(preview,new LinearLayout.LayoutParams(-1,Ui.dp(MainActivity.this,250)));
+            primaryCheck=new android.widget.CheckBox(MainActivity.this);primaryCheck.setText("Aggiorna "+Fuel.NAMES[selected]+" (cursore sopra la foto)");primaryCheck.setTextColor(Ui.TEXT);
+            otherCheck=new android.widget.CheckBox(MainActivity.this);otherCheck.setText("Aggiorna "+Fuel.NAMES[otherFuel]);otherCheck.setTextColor(Ui.TEXT);
+            LinearLayout primaryCard=Ui.card(MainActivity.this);primaryCard.addView(primaryCheck);primaryCard.addView(selected==0?petrolState:cngState);photoPanel.addView(primaryCard,Ui.wide(MainActivity.this,8));
+            LinearLayout otherCard=Ui.card(MainActivity.this);otherCard.addView(otherCheck);otherCard.addView(selected==0?cngState:petrolState);
+            otherValue=Ui.heading(MainActivity.this,otherLevel<0?"—":otherLevel+"%",18);otherCard.addView(otherValue,Ui.wide(MainActivity.this,4));
+            otherSlider=new android.widget.SeekBar(MainActivity.this);otherSlider.setMax(100);otherSlider.setProgress(otherLevel<0?50:otherLevel);otherCard.addView(otherSlider);photoPanel.addView(otherCard,Ui.wide(MainActivity.this,8));
+            primaryCheck.setOnCheckedChangeListener((b,checked)->update());otherCheck.setOnCheckedChangeListener((b,checked)->update());
+            otherSlider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+                public void onProgressChanged(android.widget.SeekBar b,int n,boolean user){if(user){otherLevel=n;otherValue.setText(n+"%");otherCheck.setChecked(true);(otherFuel==0?petrolState:cngState).setText("Valore manuale");update();}}
+                public void onStartTrackingTouch(android.widget.SeekBar b){} public void onStopTrackingTouch(android.widget.SeekBar b){}
+            });
+            Button needle=Ui.button(MainActivity.this,"Correggi lancetta benzina",Ui.OUTLINED),gas=Ui.button(MainActivity.this,"Indica tacche CNG",Ui.OUTLINED);
+            needle.setOnClickListener(v->preview.startManual());
+            gas.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this).setTitle("Tacche CNG accese").setItems(new String[]{"0 di 4","1 di 4 · possibile riserva","2 di 4","3 di 4","4 di 4"},(d,n)->applyDual(3,n*25,selected,cngState,n+"/4 tacche · "+(n<=1?"possibile riserva":"valore indicativo"))).setNegativeButton("Annulla",null).show());
+            photoPanel.addView(needle,Ui.wide(MainActivity.this,8));photoPanel.addView(gas,Ui.wide(MainActivity.this,4));
+            reading=true;primaryCheck.setEnabled(false);otherCheck.setEnabled(false);otherSlider.setEnabled(false);slider.setEnabled(false);needle.setEnabled(false);gas.setEnabled(false);update();
+            scan=new Thread(()->{
+                NeedleVision.Result p=null;DashboardVision.Reading c=null;
+                try{int w=image.getWidth(),h=image.getHeight();int[] rgb=new int[w*h];image.getPixels(rgb,0,w,0,0,w,h);p=DashboardVision.petrol(rgb,w,h);c=DashboardVision.cng(rgb,w,h);}catch(RuntimeException e){android.util.Log.w("Rifornimento","Lettura doppia",e);}
+                final NeedleVision.Result petrol=p;final DashboardVision.Reading cng=c;
+                ui.post(()->{
+                    if(!dialog.isShowing()||isDestroyed()||generation!=scanGeneration)return;
+                    reading=false;primaryCheck.setEnabled(true);otherCheck.setEnabled(true);otherSlider.setEnabled(true);slider.setEnabled(true);needle.setEnabled(true);gas.setEnabled(true);
+                    java.util.List<GaugeReader.Hit> hits=new java.util.ArrayList<>();java.util.List<String> labels=new java.util.ArrayList<>();
+                    if(petrol!=null){hits.add(new GaugeReader.Hit(petrol.left,petrol.top,petrol.right,petrol.bottom,petrol.percent,0,petrol.quality));labels.add("Benzina");applyDual(0,petrol.percent,selected,petrolState,"Lancetta · stima "+petrol.percent+"%");}else petrolState.setText("Non riconosciuta · livello precedente conservato");
+                    if(cng!=null){hits.add(new GaugeReader.Hit(cng.left,cng.top,cng.right,cng.bottom,cng.percent,0,cng.quality));labels.add("Metano");applyDual(3,cng.percent,selected,cngState,cng.segments+"/4 tacche · "+(cng.segments<=1?"possibile riserva":"stima indicativa"));}else cngState.setText("Non riconosciuto · livello precedente conservato");
+                    preview.setNamedHits(hits,labels);photoMessage.setText("Controlla le stime. Verranno salvati solo i livelli selezionati.");update();
+                });
+            });scan.start();
         }
     }
 

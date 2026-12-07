@@ -9,6 +9,7 @@ final class GaugeSelection extends View {
     private final DashboardVision.Kind kind;
     private final int[] ax=new int[4],ay=new int[4];private int analogStep;
     private List<GaugeReader.Hit> hits=new ArrayList<GaugeReader.Hit>();
+    private List<String> namedLabels;
     private final Paint p=new Paint(3);
     private final ScaleGestureDetector pinch;
     private float zoom=1,tx,ty,lastX,lastY,downX,downY;
@@ -31,8 +32,9 @@ final class GaugeSelection extends View {
         tx=w<=getWidth()?(getWidth()-w)/2:Math.max(getWidth()-w,Math.min(0,tx));
         ty=h<=getHeight()?(getHeight()-h)/2:Math.max(getHeight()-h,Math.min(0,ty));
     }
-    void setHits(List<GaugeReader.Hit> list){hits=list;focus();invalidate();}
-    void startManual(){manual=true;startX=startY=-1;analogStep=0;hits=new ArrayList<GaugeReader.Hit>();focus();listener.onHint(kind==DashboardVision.Kind.ANALOG?"Ingrandisci il quadrante benzina e tocca il perno della lancetta.":"Tocca il centro del primo segmento della barra del carburante, poi l'ultimo.");invalidate();}
+    void setHits(List<GaugeReader.Hit> list){namedLabels=null;hits=list;focus();invalidate();}
+    void setNamedHits(List<GaugeReader.Hit> list,List<String> labels){manual=false;namedLabels=labels;hits=list;focus();invalidate();}
+    void startManual(){namedLabels=null;manual=true;startX=startY=-1;analogStep=0;hits=new ArrayList<GaugeReader.Hit>();focus();listener.onHint(kind==DashboardVision.Kind.ANALOG?"Ingrandisci il quadrante benzina e tocca il perno della lancetta.":"Tocca il centro del primo segmento della barra del carburante, poi l'ultimo.");invalidate();}
     void focus(){
         if(getWidth()<=0||getHeight()<=0){initial=true;return;}
         zoom=1;constrain();
@@ -57,7 +59,7 @@ final class GaugeSelection extends View {
             RectF outline=new RectF(l-5,Math.min(y1,y2)-pad,r+5,Math.max(y1,y2)+pad);
             p.setColor(Color.rgb(83,230,173));p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawRoundRect(outline,8,8,p);
             p.setStyle(Paint.Style.FILL);p.setTextSize(Ui.dp(getContext(),15));p.setTypeface(Typeface.DEFAULT_BOLD);
-            String label=n+" · "+h.percent+"%";float tw=p.measureText(label),th=Ui.dp(getContext(),24),x=outline.left,y=Math.max(th,outline.top-4);
+            String label=(namedLabels!=null&&n<=namedLabels.size()?namedLabels.get(n-1):String.valueOf(n))+" · "+h.percent+"%";float tw=p.measureText(label),th=Ui.dp(getContext(),24),x=outline.left,y=Math.max(th,outline.top-4);
             p.setColor(Color.rgb(16,54,41));c.drawRoundRect(new RectF(x,y-th,x+tw+16,y),6,6,p);
             p.setColor(Color.WHITE);c.drawText(label,x+8,y-7,p);
         }
@@ -89,6 +91,7 @@ final class GaugeSelection extends View {
                 else listener.onHint("Lettura incerta. Riprova toccando gli estremi interni della barra o usa il cursore.");
                 performClick();return true;
             }
+            if(namedLabels!=null){performClick();return true;}
             GaugeReader.Hit best=null;double distance=Double.MAX_VALUE;
             for(GaugeReader.Hit h:hits){float x=(e.getX()-tx)/scale();double yy=ty+h.y(Math.max(h.left,Math.min(h.right,x)))*scale();
                 double dx=Math.max(0,Math.max(tx+h.left*scale()-e.getX(),e.getX()-tx-h.right*scale())),dy=Math.abs(yy-e.getY());

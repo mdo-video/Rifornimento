@@ -69,6 +69,16 @@ final class DashboardVision {
         }
         return best;
     }
+    static NeedleVision.Result petrol(int[] rgb,int w,int h){
+        if(rgb==null||w<100||h<80||(long)w*h!=rgb.length)return null;
+        NeedleVision.Result best=null;int low=101,high=-1;
+        for(int threshold:new int[]{20,35,50,70,90})for(Box b:screens(rgb,w,h,threshold)){
+            if(Thread.currentThread().isInterrupted())return null;
+            NeedleVision.Result r=NeedleVision.fit(rgb,w,h,b.l,b.t,b.w(),b.h());
+            if(r!=null){low=Math.min(low,r.percent);high=Math.max(high,r.percent);if(best==null||r.quality>best.quality)best=r;}
+        }
+        return high-low>10?null:best;
+    }
     // Calibrated angle, clockwise or counterclockwise, whichever arc spans E to F
     // and contains the needle; reject degenerate or implausibly large sweeps.
     static int analog(double cx,double cy,double ex,double ey,double fx,double fy,double nx,double ny){
