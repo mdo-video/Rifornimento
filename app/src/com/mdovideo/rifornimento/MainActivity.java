@@ -678,15 +678,21 @@ public class MainActivity extends ThemedActivity {
             photoPanel.addView(preview,new LinearLayout.LayoutParams(-1,Ui.dp(MainActivity.this,230)));
             final Button manual=Ui.button(MainActivity.this,"Seleziona barra nella foto",Ui.OUTLINED);manual.setEnabled(false);manual.setOnClickListener(v->preview.startManual());photoPanel.addView(manual,Ui.wide(MainActivity.this,6));
             reading=true;update();
+            final boolean panda=Prefs.carModel(MainActivity.this).toLowerCase(java.util.Locale.ROOT).contains("fiat panda");
             scan=new Thread(new Runnable(){public void run(){
-                java.util.List<GaugeReader.Hit> found;
-                try{int w=image.getWidth(),h=image.getHeight();int[] rgb=new int[w*h];image.getPixels(rgb,0,w,0,0,w,h);found=GaugeReader.detect(rgb,w,h);}
-                catch(RuntimeException e){found=new java.util.ArrayList<GaugeReader.Hit>();}
+                java.util.List<GaugeReader.Hit> found;boolean paired=false;
+                try{int w=image.getWidth(),h=image.getHeight();int[] rgb=new int[w*h];image.getPixels(rgb,0,w,0,0,w,h);
+                    found=GaugeReader.warmPair(rgb,w,h);paired=!found.isEmpty();
+                    if(!paired)found=GaugeReader.detect(rgb,w,h);
+                }
+                catch(RuntimeException e){found=new java.util.ArrayList<GaugeReader.Hit>();paired=false;}
                 final java.util.List<GaugeReader.Hit> hits=found;
+                final boolean suggestLower=paired&&panda;
                 ui.post(new Runnable(){public void run(){
                     if(!dialog.isShowing()||isDestroyed()||generation!=scanGeneration)return;
                     reading=false;preview.setHits(hits);manual.setEnabled(true);
                     if(hits.isEmpty()){preview.startManual();update();}
+                    else if(suggestLower){choose(hits.get(0).percent);photoMessage.setText("Stima provvisoria "+hits.get(0).percent+"% dalla barra inferiore. Verifica che sia il carburante prima di confermare.");}
                     else{photoMessage.setText("Tocca la barra del carburante, non quella della temperatura. Usa due dita per lo zoom.");update();}
                 }});
             }});scan.start();

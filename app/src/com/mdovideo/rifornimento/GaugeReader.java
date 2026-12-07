@@ -40,6 +40,53 @@ final class GaugeReader {
         return estimate(samples);
     }
     static int at(int[] g,int w,int h,int x,int y,double slope){int yy=y+(int)Math.round(slope*x);return yy<0||yy>=h?0:g[yy*w+x];}
+    // Warm LCD with two aligned, partially interrupted horizontal outlines.
+    // Return a pair only when geometry and contrast agree; lower comes first.
+    static List<Hit> warmPair(int[] rgb,int w,int h){
+        List<Hit> empty=new ArrayList<Hit>();if(w<80||h<80||rgb.length!=w*h)return empty;
+        int[] g=new int[rgb.length];int warm=0;
+        for(int i=0;i<g.length;i++){int c=rgb[i],r=(c>>16)&255,b=c&255,green=(c>>8)&255;g[i]=(54*r+183*green+19*b)/256;if(r>90&&r>green*1.35&&r>b*1.8)warm++;}
+        if(warm<g.length*.05)return empty;
+        List<Hit> candidates=new ArrayList<Hit>();int gap=Math.max(3,(int)(w*.018));
+        for(double slope:new double[]{0,.015,-.015,.035,-.035}){
+            if(Thread.currentThread().isInterrupted())return empty;
+            List<int[]> rows=new ArrayList<int[]>();
+            for(int y=0;y<h;y++){
+                int left=-1,last=-1,count=0;
+                for(int x=0;x<=w;x++){
+                    if(x<w&&at(g,w,h,x,y,slope)>=90){if(left<0)left=x;last=x;count++;}
+                    if(left>=0&&(x==w||x-last>gap)){int len=last-left+1;if(len>w*.26&&count>=len*.65)rows.add(new int[]{y,left,last});left=-1;last=-1;count=0;}
+                }
+            }
+            for(int i=0;i<rows.size();i++){
+                int[] a=rows.get(i);
+                for(int j=i+1;j<rows.size();j++){
+                    int[] b=rows.get(j);int height=b[0]-a[0],narrow=Math.min(a[2]-a[1],b[2]-b[1]);
+                    if(height>(a[2]-a[1])*.14)break;
+                    if(height>narrow*.14||height<narrow*.055||Math.abs(a[2]-b[2])>w*.035)continue;
+                    int l=Math.max(a[1],b[1]),r=Math.min(a[2],b[2]),span=r-l;
+                    if(span<w*.25||Math.abs(a[1]-b[1])>span*.25)continue;
+                    l+=Math.round(span*.08);r-=Math.round(span*.07);
+                    int mid=(a[0]+b[0])/2,half=Math.max(1,height/8);double[] samples=new double[80];double border=0,avg=0;
+                    for(int k=0;k<80;k++){int x=l+(int)Math.round(k*(r-l)/79.0);double sum=0;for(int y=mid-half;y<=mid+half;y++)sum+=at(g,w,h,x,y,slope);samples[k]=sum/(2*half+1);avg+=samples[k];border+=(at(g,w,h,x,a[0],slope)+at(g,w,h,x,b[0],slope))/2.0;}
+                    if((border-avg)/80<25)continue;
+                    int percent=estimate(samples);if(percent<0)continue;
+                    double[] order=samples.clone();Arrays.sort(order);double contrast=order[71]-order[8];
+                    double score=contrast*span*(1-Math.abs(a[2]-b[2])/(double)span)*(1-Math.abs(a[1]-b[1])/(double)span);
+                    if(score>1000)candidates.add(new Hit(l,a[0],r,b[0],percent,slope,score));
+                }
+            }
+        }
+        candidates.sort((a,b)->Double.compare(b.score,a.score));
+        List<Hit> unique=new ArrayList<Hit>();
+        for(Hit a:candidates){boolean duplicate=false;for(Hit b:unique){double x=(a.left+a.right)/2.0;if(Math.abs(a.y(x)-b.y(x))<h*.035&&Math.min(a.right,b.right)>Math.max(a.left,b.left))duplicate=true;}if(!duplicate){unique.add(a);if(unique.size()>=12)break;}}
+        double best=0;Hit lower=null,upper=null;
+        for(Hit a:unique)for(Hit b:unique){double ay=a.y((a.left+a.right)/2.0),by=b.y((b.left+b.right)/2.0);int width=a.right-a.left;
+            if(ay-by<h*.15||ay-by>h*.55||Math.abs(a.left-b.left)>width*.10||Math.abs(a.right-b.right)>width*.10||Math.abs((b.right-b.left)-width)>width*.12)continue;
+            double score=a.score+b.score;if(score>best){best=score;lower=a;upper=b;}
+        }
+        if(lower==null)return empty;return Arrays.asList(lower,upper);
+    }
     static List<Hit> detect(int[] rgb,int w,int h){
         List<Hit> hits=new ArrayList<Hit>();if(w<80||h<40||rgb.length!=w*h)return hits;
         int[] g=new int[rgb.length];for(int i=0;i<g.length;i++){int c=rgb[i];g[i]=(54*((c>>16)&255)+183*((c>>8)&255)+19*(c&255))/256;}

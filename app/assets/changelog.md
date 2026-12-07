@@ -1,5 +1,5 @@
-# Rifornimento 1.77.6 — Lettura fotografica cruscotto
+# Rifornimento 1.77.7 — Lettura cruscotti rossi a doppia barra
 
-- Soglie aggiuntive per display rossi/arancioni a bassa luminosità. Nessuna selezione automatica della temperatura: tocca sempre la barra carburante rilevata.
-- Se il rilevamento fallisce, seleziona direttamente i due estremi interni della barra E–F nella foto (zoom disponibile). Stima del livello, conferma manuale e cursore conservati.
-- Test aggiunto per indicatore rosso e selezione non valida. La foto reale sul dispositivo resta da verificare; i calcoli e gli altri dati sono invariati.
+- Nuovo riconoscimento geometrico delle due barre orizzontali allineate, con contorni interrotti e inclinazione lieve. Suggerisce la barra inferiore sui profili Fiat Panda, senza salvare prima della conferma. Per le altre auto rimane la selezione esplicita.
+- Verifica locale del nuovo algoritmo sulla foto fornita: carburante 65%, barra superiore 40%; varianti ridotta, oscurata e inclinata: carburante 60–65%. La fotografia privata non è inclusa nel repository.
+- Test sintetico per coppia di barre rosse e rifiuto di immagini uniformi; algoritmo generale e selezione manuale conservati. Non garantisce riconoscimento di tutti i cruscotti o di barre completamente piene/vuote. Prova Android necessaria.

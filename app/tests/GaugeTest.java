@@ -29,6 +29,20 @@ public class GaugeTest{
         int manual=GaugeReader.estimateLine(pixels,w,h,104,87,256,87);
         if(Math.abs(manual-60)>5)throw new AssertionError("red manual gauge "+manual);
         if(GaugeReader.estimateLine(pixels,w,h,100,10,110,10)!=-1)throw new AssertionError("short selection");
+        // Warm paired dashboard with broken outlines and a longer lower fill.
+        int pw=400,ph=400;int[] pair=new int[pw*ph];java.util.Arrays.fill(pair,0xff640c00);
+        for(int k=0;k<2;k++){
+            int y0=k==0?80:240,split=103+(int)(194*(k==0?.4:.625));
+            for(int y=y0;y<=y0+20;y++)for(int x=100;x<=300;x++){
+                boolean outline=y<y0+3||y>y0+17||x<103||x>297;
+                pair[y*pw+x]=outline?0xffffa000:x<=split?0xffef5008:0xff570800;
+                if(y<=y0+2&&((x>=155&&x<=157)||(x>=210&&x<=212)||(x>=265&&x<=267)))pair[y*pw+x]=0xff640c00;
+            }
+        }
+        java.util.List<GaugeReader.Hit> paired=GaugeReader.warmPair(pair,pw,ph);
+        if(paired.size()!=2||Math.abs(paired.get(0).percent-65)>5||Math.abs(paired.get(1).percent-40)>5||paired.get(0).top<=paired.get(1).top)throw new AssertionError("warm aligned pair");
+        java.util.Arrays.fill(pair,0xff640c00);
+        if(!GaugeReader.warmPair(pair,pw,ph).isEmpty())throw new AssertionError("flat warm image");
         System.out.println("Gauge tests OK");
     }
 }
