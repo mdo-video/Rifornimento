@@ -33,38 +33,37 @@ final class DashboardVision {
         out.sort((a,b)->Integer.compare(b.count,a.count));return out.size()>3?out.subList(0,3):out;
     }
     private static int pixel(int[] rgb,int w,int h,double x,double y){int xx=(int)Math.round(x),yy=(int)Math.round(y);if(xx<0||xx>=w||yy<0||yy>=h)return 0;return (rgb[yy*w+xx]>>>8)&255;}
+    private static final double[] FRACTIONS={.25,.5,.75}, EDGE_X={-.45,0,.45}, CORE_X={-.25,0,.25}, CORE_Y={.35,.55,.72};
     private static double contrast(int[] rgb,int w,int h,double c,double base,double ht,double hw){
-        double score=0;double edgePad=Math.max(1,hw*.30),inner=Math.max(.6,hw*.16);
-        for(double f:new double[]{.25,.5,.75})for(int d=-1;d<=1;d+=2){double y=base-ht*f;
-            double e=Math.min(pixel(rgb,w,h,c+d*hw,y),pixel(rgb,w,h,c+d*(hw-inner),y));
-            score+=pixel(rgb,w,h,c+d*(hw+edgePad),y)-e;
-        }return score/6;
+        double side=0,top=0,bottom=0,pad=Math.max(1,hw*.30),inner=Math.max(.6,hw*.16);
+        for(double f:FRACTIONS)for(int d=-1;d<=1;d+=2){double y=base-ht*f;double e=Math.min(pixel(rgb,w,h,c+d*hw,y),pixel(rgb,w,h,c+d*(hw-inner),y));side+=pixel(rgb,w,h,c+d*(hw+pad),y)-e;}
+        for(double f:EDGE_X){double x=c+f*hw;top+=pixel(rgb,w,h,x,base-ht-pad)-Math.min(pixel(rgb,w,h,x,base-ht),pixel(rgb,w,h,x,base-ht+inner));bottom+=pixel(rgb,w,h,x,base+pad)-Math.min(pixel(rgb,w,h,x,base),pixel(rgb,w,h,x,base-inner));}
+        return side/6*.65+top/3*.20+bottom/3*.15;
     }
     private static double core(int[] rgb,int w,int h,double c,double base,double ht,double hw){
-        double sum=0;for(double dx:new double[]{-.25,0,.25})for(double f:new double[]{.35,.55,.72})sum+=pixel(rgb,w,h,c+dx*hw,base-ht*f);
+        double sum=0;for(double dx:CORE_X)for(double f:CORE_Y)sum+=pixel(rgb,w,h,c+dx*hw,base-ht*f);
         double pad=Math.max(1,hw*.30);double bg=(pixel(rgb,w,h,c-hw-pad,base-ht*.55)+pixel(rgb,w,h,c+hw+pad,base-ht*.55))/2.0;
         return bg-sum/9;
     }
     private static Reading fit(int[] rgb,int w,int h,Box b){
-        double best=-1,bx=0,bp=0,by=0,bh=0,bs=0;double[] dark=new double[4];
-        for(int xi=0;xi<=10;xi++)for(int pi=0;pi<=5;pi++)for(int yi=0;yi<=8;yi++)for(int hi=0;hi<=5;hi++)for(int si=0;si<=3;si++){
-            double x=b.l+b.w()*(.17+.005*xi),pitch=b.w()*(.037+.003*pi),base=b.t+b.h()*(.86+.01*yi),unit=b.h()*(.045+.005*hi),slope=-.10+.04*si,half=pitch*.40;
+        double best=-1,bx=0,bp=0,by=0,bh=0,bs=0,bfirst=0;double[] dark=new double[4];
+        for(int xi=0;xi<=10;xi++)for(int pi=0;pi<=7;pi++)for(int yi=0;yi<=9;yi++)for(int hi=0;hi<=7;hi++)for(int si=0;si<=3;si++)for(int fi=0;fi<=1;fi++){
+            double x=b.l+b.w()*(.17+.005*xi),pitch=b.w()*(.037+.002*pi),base=b.t+b.h()*(.86+.01*yi),unit=b.h()*(.045+.005*hi),first=b.h()*.015*fi,slope=-.10+.04*si,half=pitch*.40;
             if(pitch<5||unit<4)continue;double total=0,min=Double.POSITIVE_INFINITY;
-            for(int i=0;i<4;i++){double q=contrast(rgb,w,h,x+i*pitch,base+i*pitch*slope,unit*(i+1),half);total+=q;min=Math.min(min,q);}
+            for(int i=0;i<4;i++){double q=contrast(rgb,w,h,x+i*pitch,base+i*pitch*slope,unit*(i+1)+first,half);total+=q;min=Math.min(min,q);}
             double score=total+2*min;
-            if(min>=9&&total>=80&&score>best){best=score;bx=x;bp=pitch;by=base;bh=unit;bs=slope;for(int i=0;i<4;i++)dark[i]=core(rgb,w,h,x+i*pitch,base+i*pitch*slope,unit*(i+1),half);}
+            if(min>=9&&total>=80&&score>best){best=score;bx=x;bp=pitch;by=base;bh=unit;bs=slope;bfirst=first;for(int i=0;i<4;i++)dark[i]=core(rgb,w,h,x+i*pitch,base+i*pitch*slope,unit*(i+1)+first,half);}
         }
         if(best<105)return null;
         int n=0;boolean off=false;for(double d:dark){if(d>=22){if(off)return null;n++;}else if(d<=10)off=true;else return null;}
-        // Four coarse display steps; one bar can also indicate the blinking reserve.
-        int l=(int)Math.floor(bx-bp*.45),r=(int)Math.ceil(bx+bp*3.45),t=(int)Math.floor(by+3*bp*bs-4*bh),bottom=(int)Math.ceil(by+3);
+        int l=(int)Math.floor(bx-bp*.45),r=(int)Math.ceil(bx+bp*3.45),t=(int)Math.floor(by+3*bp*bs-4*bh-bfirst),bottom=(int)Math.ceil(by+3);
         if(l<0||t<0||r>=w||bottom>=h)return null;
         return new Reading(l,t,r,bottom,n*25,n,best);
     }
     static Reading cng(int[] rgb,int w,int h){
         if(rgb==null||w<100||h<80||(long)w*h!=rgb.length)return null;
         Reading best=null;
-        for(int threshold:new int[]{50,70,90})for(Box b:screens(rgb,w,h,threshold)){
+        for(int threshold:new int[]{20,35,50,70,90})for(Box b:screens(rgb,w,h,threshold)){
             if(Thread.currentThread().isInterrupted())return null;
             Reading result=fit(rgb,w,h,b);if(result!=null&&(best==null||result.quality>best.quality))best=result;
         }

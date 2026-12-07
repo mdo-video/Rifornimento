@@ -703,7 +703,7 @@ public class MainActivity extends ThemedActivity {
                     if(!dialog.isShowing()||isDestroyed()||generation!=scanGeneration)return;
                     reading=false;preview.setHits(hits);manual.setEnabled(true);
                     if(kind==DashboardVision.Kind.CNG_STEPS){
-                        if(hits.isEmpty()){photoMessage.setText("CNG non riconosciuto con sufficiente contrasto. Ingrandisci il display o indica le tacche accese.");update();}
+                        if(hits.isEmpty()){photoMessage.setText("Lettura CNG non riuscita: il valore precedente non è stato aggiornato. Fotografa più da vicino il display originale oppure indica le tacche accese.");update();}
                         else{int percent=hits.get(0).percent;choose(percent);photoMessage.setText("CNG: "+(percent/25)+"/4 tacche · stima indicativa. "+(percent<=25?"Possibile riserva: verifica prima di confermare.":"Verifica prima di confermare."));}
                     }else if(hits.isEmpty()){preview.startManual();update();}
                     else if(suggestLower){choose(hits.get(0).percent);photoMessage.setText("Stima provvisoria "+hits.get(0).percent+"% dalla barra inferiore. Verifica che sia il carburante prima di confermare.");}

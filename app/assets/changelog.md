@@ -1,6 +1,6 @@
-# Rifornimento 1.78 — Motore visivo modulare (prima fase)
+# Rifornimento 1.78.1 — Lettura CNG più robusta
 
-- La Qubo con metano usa un lettore dedicato alle quattro tacche CNG; ricerca il display, verifica la geometria crescente delle tacche e misura il contrasto interno. Stima indicativa, avviso possibile riserva e selezione esplicita se incerta.
-- Qubo benzina: lettura guidata della lancetta mediante quattro punti (perno, E, F, punta); non usa più la logica della barra orizzontale. Panda benzina e lettura generica conservate.
-- Test Java locale: foto originale Qubo e varianti più scura, ridotta e inclinata, una tacca su quattro; immagine uniforme rifiutata. Foto private non incluse nel repository. Test sintetici integrati in CI.
-- Questa è la base offline di visione artificiale, non ancora un modello neurale LiteRT. Nessuna API cloud, nessuna nuova dipendenza nativa. Modello generalista da selezionare/addestrare e validare prima dell'integrazione.
+- Rilevamento dei display rossi saturi con soglie aggiuntive, verifica dei quattro contorni delle tacche e geometria più flessibile. Lettura precedente esplicitamente distinta da un risultato fotografico.
+- Prove Java locali: fotografia originale Qubo, immagine ritoccata e ritaglio del nuovo screenshot, tutte con 1/4 tacche. Le immagini ritoccate non costituiscono una misura attendibile del carburante reale. Le foto private non sono nel repository.
+- Test sintetici per tutte le combinazioni da 0 a 4 tacche e rifiuto di immagini uniformi. La stima rimane indicativa, in particolare in riserva; conferma dell'utente necessaria. Build e verifica Android da completare.
+- Nessun modello neurale o API cloud aggiunti in questo aggiornamento.
