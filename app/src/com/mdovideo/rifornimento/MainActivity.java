@@ -674,16 +674,27 @@ public class MainActivity extends ThemedActivity {
             picture=ratio<1?android.graphics.Bitmap.createScaledBitmap(original,Math.max(1,Math.round(original.getWidth()*ratio)),Math.max(1,Math.round(original.getHeight()*ratio)),true):original;
             final android.graphics.Bitmap image=picture;
             photoPanel.removeAllViews();photoPanel.setVisibility(View.VISIBLE);photoMessage.setVisibility(View.VISIBLE);photoMessage.setText("Analisi della foto…");rotate.setVisibility(View.VISIBLE);
-            final GaugeSelection preview=new GaugeSelection(MainActivity.this,image,new GaugeSelection.Listener(){public void onEstimate(int percent){choose(percent);}public void onHint(String text){photoMessage.setText(text);}});
+            final int selectedFuel=Prefs.fuel(MainActivity.this);
+            final String selectedModel=Prefs.carModel(MainActivity.this);
+            final DashboardVision.Kind kind=DashboardVision.kind(selectedModel,selectedFuel);
+            final GaugeSelection preview=new GaugeSelection(MainActivity.this,image,kind,new GaugeSelection.Listener(){public void onEstimate(int percent){choose(percent);if(kind==DashboardVision.Kind.CNG_STEPS)photoMessage.setText("CNG: "+(percent/25)+"/4 tacche · stima indicativa. "+(percent<=25?"Possibile riserva: verifica prima di confermare.":"Verifica prima di confermare."));}public void onHint(String text){photoMessage.setText(text);}});
             photoPanel.addView(preview,new LinearLayout.LayoutParams(-1,Ui.dp(MainActivity.this,230)));
-            final Button manual=Ui.button(MainActivity.this,"Seleziona barra nella foto",Ui.OUTLINED);manual.setEnabled(false);manual.setOnClickListener(v->preview.startManual());photoPanel.addView(manual,Ui.wide(MainActivity.this,6));
+            final Button manual=Ui.button(MainActivity.this,kind==DashboardVision.Kind.CNG_STEPS?"Indica tacche CNG":kind==DashboardVision.Kind.ANALOG?"Leggi lancetta sulla foto":"Seleziona barra nella foto",Ui.OUTLINED);
+            manual.setEnabled(false);manual.setOnClickListener(v->{
+                if(kind==DashboardVision.Kind.CNG_STEPS)new AlertDialog.Builder(MainActivity.this).setTitle("Tacche CNG accese").setItems(new String[]{"0 di 4","1 di 4 · possibile riserva","2 di 4","3 di 4","4 di 4"},(d,n)->{choose(n*25);photoMessage.setText("CNG: "+n+"/4 tacche · stima indicativa. "+(n<=1?"Possibile riserva: verifica prima di confermare.":"Verifica prima di confermare."));}).setNegativeButton("Annulla",null).show();
+                else preview.startManual();
+            });photoPanel.addView(manual,Ui.wide(MainActivity.this,6));
             reading=true;update();
-            final boolean panda=Prefs.carModel(MainActivity.this).toLowerCase(java.util.Locale.ROOT).contains("fiat panda");
+            final boolean panda=selectedFuel==0&&selectedModel.toLowerCase(java.util.Locale.ROOT).contains("fiat panda");
             scan=new Thread(new Runnable(){public void run(){
                 java.util.List<GaugeReader.Hit> found;boolean paired=false;
                 try{int w=image.getWidth(),h=image.getHeight();int[] rgb=new int[w*h];image.getPixels(rgb,0,w,0,0,w,h);
-                    found=GaugeReader.warmPair(rgb,w,h);paired=!found.isEmpty();
-                    if(!paired)found=GaugeReader.detect(rgb,w,h);
+                    if(kind==DashboardVision.Kind.CNG_STEPS){
+                        DashboardVision.Reading result=DashboardVision.cng(rgb,w,h);
+                        found=new java.util.ArrayList<GaugeReader.Hit>();
+                        if(result!=null)found.add(new GaugeReader.Hit(result.left,result.top,result.right,result.bottom,result.percent,0,result.quality));
+                    }else if(kind==DashboardVision.Kind.ANALOG)found=new java.util.ArrayList<GaugeReader.Hit>();
+                    else{found=GaugeReader.warmPair(rgb,w,h);paired=!found.isEmpty();if(!paired)found=GaugeReader.detect(rgb,w,h);}
                 }
                 catch(RuntimeException e){found=new java.util.ArrayList<GaugeReader.Hit>();paired=false;}
                 final java.util.List<GaugeReader.Hit> hits=found;
@@ -691,7 +702,10 @@ public class MainActivity extends ThemedActivity {
                 ui.post(new Runnable(){public void run(){
                     if(!dialog.isShowing()||isDestroyed()||generation!=scanGeneration)return;
                     reading=false;preview.setHits(hits);manual.setEnabled(true);
-                    if(hits.isEmpty()){preview.startManual();update();}
+                    if(kind==DashboardVision.Kind.CNG_STEPS){
+                        if(hits.isEmpty()){photoMessage.setText("CNG non riconosciuto con sufficiente contrasto. Ingrandisci il display o indica le tacche accese.");update();}
+                        else{int percent=hits.get(0).percent;choose(percent);photoMessage.setText("CNG: "+(percent/25)+"/4 tacche · stima indicativa. "+(percent<=25?"Possibile riserva: verifica prima di confermare.":"Verifica prima di confermare."));}
+                    }else if(hits.isEmpty()){preview.startManual();update();}
                     else if(suggestLower){choose(hits.get(0).percent);photoMessage.setText("Stima provvisoria "+hits.get(0).percent+"% dalla barra inferiore. Verifica che sia il carburante prima di confermare.");}
                     else{photoMessage.setText("Tocca la barra del carburante, non quella della temperatura. Usa due dita per lo zoom.");update();}
                 }});

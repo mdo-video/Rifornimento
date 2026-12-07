@@ -1,0 +1,5 @@
+# Dashboard vision: architecture and model integration
+
+The existing Java-only APK build targets API 26 with an Android 23 compile jar. The new DashboardVision reader is dependency-free; it routes by vehicle and fuel, returns approximate readings, and refuses uncertain CNG geometry. The analog reader is guided, not automated. Never save a reading without user confirmation; do not infer an exact percentage from coarse segments or a blinking reserve warning.
+
+Next research: LiteRT Android (https://ai.google.dev/edge/litert/android), ETH analog gauge reader (https://github.com/ethz-asl/analog_gauge_reader), OpenCV (https://github.com/opencv/opencv). The ETH pipeline uses Python and separate detection, segmentation and keypoint models, not an Android drop-in. Verify model/data licenses separately, select a compact automotive instrument detector and benchmark on original photos across models, lighting, viewpoint and fuel types. Only integrate the pinned runtime and model after validated conversion, size/API/ABI checks and CI build; preserve local manual fallback. Do not use generated/retouched photos as ground truth. No private images stored or uploaded.
