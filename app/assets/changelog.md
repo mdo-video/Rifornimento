@@ -1,6 +1,6 @@
-# Rifornimento 1.80 — Costi di possesso e trasferte
+# Rifornimento 1.81 — Viaggi itineranti (beta)
 
-- Garage > Costi di possesso: spese registrate nell'anno, ripartizione per carburante, manutenzione, assicurazione, bollo, revisione, pedaggi/parcheggi e altre spese. Medie giornaliere e per 30 giorni; costo/km limitato alle date di letture coerenti. Importi mancanti esclusi, svalutazione non stimata.
-- Garage > Trasferte professionali e pulsante nei risultati Viaggio: registro per auto, itinerario, motivo, data, km effettivi, tariffa €/km verificata, fonte, accessori e totale. Tariffa e valori storici conservati; modifica/eliminazione. I rimborsi richiesti non sono costi di possesso e non attestano rimborsi pagati o deducibilità fiscale.
-- CSV apribile in Excel e PDF riepilogativo, salvati tramite selettore Android; inclusione dei nuovi registri nel backup. Nessuna nuova libreria. Test automatici aggiunti per conteggi, validazione, separazione auto e ripristino.
-- Prima fase della milestone: compilazione e prova su dispositivo da verificare, nessun XLSX nativo e nessun calcolo di svalutazione.
+- Viaggio > Viaggio con più destinazioni: da 2 a 7 destinazioni ordinate, aggiunta/rimozione e riordino, rientro diretto facoltativo. Indirizzi da confermare, percorso su strade con motore selezionato.
+- Soste carburante proposte sull'intera distanza, continuità del carburante, riserva e budget complessivi, mono/bifuel. Verifica delle tratte con le destinazioni obbligatorie preservate; nessun piano dichiarato sicuro se non verificato. Ricerca limitata, non ottimo globale.
+- Riepilogo spesa alla pompa, km e durata di guida, soste e carburante all'arrivo; indicazioni per tratta e registrazione trasferta. Nessuna nuova libreria, planner semplice invariato.
+- Test Java aggiunti per ordine, rientro, soste e continuità. Compilazione e prova su Android da verificare. Non comprende ancora giorni/pernottamenti, ottimizzazione ordine, ricalcolo GPS, pedaggi o traffico live.

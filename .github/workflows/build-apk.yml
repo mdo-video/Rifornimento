@@ -114,8 +114,9 @@ jobs:
       - name: Test logiche viaggio
         run: |
           mkdir -p /tmp/trip-test
-          javac -encoding UTF-8 -d /tmp/trip-test "$PROJ/src/com/mdovideo/rifornimento/Fuel.java" "$PROJ/src/com/mdovideo/rifornimento/TripLogic.java" "$PROJ/src/com/mdovideo/rifornimento/TripMulti.java" "$PROJ/src/com/mdovideo/rifornimento/TripDual.java" "$PROJ/src/com/mdovideo/rifornimento/RoutingFailure.java" "$PROJ/tests/TripTest.java"
+          javac -encoding UTF-8 -d /tmp/trip-test "$PROJ/src/com/mdovideo/rifornimento/Fuel.java" "$PROJ/src/com/mdovideo/rifornimento/TripLogic.java" "$PROJ/src/com/mdovideo/rifornimento/TripMulti.java" "$PROJ/src/com/mdovideo/rifornimento/TripDual.java" "$PROJ/src/com/mdovideo/rifornimento/RoutingFailure.java" "$PROJ/tests/TripTest.java" "$PROJ/src/com/mdovideo/rifornimento/ItineraryLogic.java" "$PROJ/tests/ItineraryTest.java"
           java -cp /tmp/trip-test com.mdovideo.rifornimento.TripTest
+          java -cp /tmp/trip-test com.mdovideo.rifornimento.ItineraryTest
       - name: Cache tabelle ACI annuali
         uses: actions/cache@v5
         with:

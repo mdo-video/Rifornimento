@@ -149,3 +149,6 @@ OCR del quadro nella schermata livelli (anche Qubo bifuel); chilometraggio confe
 
 ### 1.80 — Costi di possesso e trasferte (prima fase)
 Garage: spese di cassa annuali per categoria, medie per giorno/30 giorni, costo per km sul periodo con letture coerenti, registro aggiuntivo per assicurazione/bollo/revisione/pedaggi/altro. Trasferte manuali o da percorso stimato con km effettivi e tariffa verificata, fonte e accessori congelati per ogni registrazione. Rimborsi separati dalle spese di possesso, modifica/eliminazione, CSV compatibile Excel e riepilogo PDF, backup per auto e test CI. Nessuna attestazione fiscale, nessun XLSX nativo, svalutazione e report più avanzati aperti. Prova dispositivo e completezza dati ancora necessarie.
+
+### 1.81 — itinerari a più destinazioni (beta)
+Flusso dedicato dal planner, fino a sette destinazioni ordinate e ritorno diretto opzionale. Geocoding con conferma, verifica delle tratte e delle soste senza perdere le tappe obbligatorie. Riutilizzo motori mono/bifuel sull'intera distanza, riserva e budget complessivi, riepilogo per tratta, indicazioni e passaggio a registro trasferte. Nessuna ottimizzazione automatica dell'ordine né ricalcolo GPS in tempo reale, nessun pernottamento o giorni separati. Test CI aggiunti; verifiche Android e benchmark aperti.
