@@ -1,5 +1,6 @@
-# Rifornimento 1.79.2 — Una foto per il cruscotto
+# Rifornimento 1.80 — Costi di possesso e trasferte
 
-- Foto dei livelli: lettura OCR locale aggiuntiva dei km totali e dell'autonomia quando etichettata esplicitamente; dati separati e modificabili. Su bifuel l'autonomia non viene attribuita automaticamente a un serbatoio. Conferma esplicita del chilometraggio, controllo rispetto allo storico, riuso su richiesta nel registro rifornimenti senza creare spese fittizie.
-- Memoria geometrica per veicolo, variante e carburante per indicatori orizzontali rilevati: dopo la conferma, associazione soltanto a un nuovo candidato compatibile e non ambiguo. Possibilità di cancellare la calibrazione. Non salva immagini o vecchie percentuali; non è addestramento neurale. Lancette e CNG conservano i lettori dedicati.
-- Test Java per calibrazione, cambio inquadratura e ambiguità inseriti in CI. Compilazione e prova su Android da verificare; OCR su display reali non garantito. Nessuna nuova dipendenza.
+- Garage > Costi di possesso: spese registrate nell'anno, ripartizione per carburante, manutenzione, assicurazione, bollo, revisione, pedaggi/parcheggi e altre spese. Medie giornaliere e per 30 giorni; costo/km limitato alle date di letture coerenti. Importi mancanti esclusi, svalutazione non stimata.
+- Garage > Trasferte professionali e pulsante nei risultati Viaggio: registro per auto, itinerario, motivo, data, km effettivi, tariffa €/km verificata, fonte, accessori e totale. Tariffa e valori storici conservati; modifica/eliminazione. I rimborsi richiesti non sono costi di possesso e non attestano rimborsi pagati o deducibilità fiscale.
+- CSV apribile in Excel e PDF riepilogativo, salvati tramite selettore Android; inclusione dei nuovi registri nel backup. Nessuna nuova libreria. Test automatici aggiunti per conteggi, validazione, separazione auto e ripristino.
+- Prima fase della milestone: compilazione e prova su dispositivo da verificare, nessun XLSX nativo e nessun calcolo di svalutazione.

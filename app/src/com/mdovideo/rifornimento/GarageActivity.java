@@ -186,6 +186,9 @@ public class GarageActivity extends ThemedActivity {
         Ui.rule(usage,0);
         List<History.Entry> entries=Prefs.history(this);double month=History.month(entries,System.currentTimeMillis(),0);
         row(usage,R.drawable.i_euro,"Spese carburante",Fuel.e2(month)+" € questo mese · Apri storico",()->startActivity(new Intent(this,HistoryActivity.class)));
+        row(usage,R.drawable.i_euro,"Costi di possesso","Spese annuali e costo per km",()->{Intent i=new Intent(this,ProfessionalActivity.class);i.putExtra("vehicle",id);startActivity(i);});
+        Ui.rule(usage,0);
+        row(usage,R.drawable.i_route,"Trasferte professionali","Registro e rimborsi chilometrici",()->{Intent i=new Intent(this,ProfessionalActivity.class);i.putExtra("vehicle",id);i.putExtra("trips",true);startActivity(i);});
         right.addView(usage);
         Ui.section(right,"Manutenzione");
         LinearLayout care=Ui.card(this);

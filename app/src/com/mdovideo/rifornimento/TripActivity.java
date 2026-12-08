@@ -787,6 +787,8 @@ public class TripActivity extends ThemedActivity {
     }
     private void addAci(final double km){
         final LinearLayout card=Ui.column(this);separator(results,20);results.addView(card,Ui.wide(this,14));renderAci(card,km);
+        final String vehicle=Garage.active(this),route=origin.getText().toString().trim()+" → "+destination.getText().toString().trim();
+        Button saveTrip=Ui.button(this,"Registra trasferta",Ui.OUTLINED);saveTrip.setOnClickListener(v->{if(!vehicle.equals(Garage.active(this))){Toast.makeText(this,"Ricalcola il viaggio per l'auto attiva",Toast.LENGTH_SHORT).show();return;}Intent i=new Intent(this,ProfessionalActivity.class);i.putExtra("vehicle",vehicle);i.putExtra("trips",true);i.putExtra("newTrip",true);i.putExtra("km",km);i.putExtra("route",route);startActivity(i);});results.addView(saveTrip,Ui.wide(this,8));
     }
     private void renderAci(final LinearLayout card,final double km){
         card.removeAllViews();

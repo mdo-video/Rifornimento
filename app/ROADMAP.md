@@ -146,3 +146,6 @@ Riutilizzo OCR locale, ricerca testo sparso e secondo tentativo se necessario, r
 
 ### 1.79.2 — fotografia unica e memoria geometrica (beta)
 OCR del quadro nella schermata livelli (anche Qubo bifuel); chilometraggio confermato separatamente e riutilizzabile nel registro, autonomia con etichetta esplicita solo applicabile al monocarburante. Calibrazione per veicolo/variante/alimentazione dei rilevamenti orizzontali, confronto geometrico con nuova foto e rifiuto delle associazioni ambigue. Non è un modello addestrato, non ricicla percentuali, non crea rifornimenti. Verifiche Android, qualità OCR e memoria di lancette/CNG ancora aperte.
+
+### 1.80 — Costi di possesso e trasferte (prima fase)
+Garage: spese di cassa annuali per categoria, medie per giorno/30 giorni, costo per km sul periodo con letture coerenti, registro aggiuntivo per assicurazione/bollo/revisione/pedaggi/altro. Trasferte manuali o da percorso stimato con km effettivi e tariffa verificata, fonte e accessori congelati per ogni registrazione. Rimborsi separati dalle spese di possesso, modifica/eliminazione, CSV compatibile Excel e riepilogo PDF, backup per auto e test CI. Nessuna attestazione fiscale, nessun XLSX nativo, svalutazione e report più avanzati aperti. Prova dispositivo e completezza dati ancora necessarie.
