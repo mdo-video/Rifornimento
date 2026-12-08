@@ -140,3 +140,6 @@ Tema comune neutro, accenti selezionabili e indicatori condivisi. La migrazione 
 
 ### 1.79 — scontrini (beta)
 OCR locale Tesseract4Android e modello italiano, importazione foto/testo, verifica dei campi e del totale, anteprima prima di compilare il modulo. Nessun salvataggio automatico, nessun invio al cloud. Integrazione e licenze native, dimensione APK, precisione su scontrini reali e test Android ancora da validare. Apprendimento cruscotti e OCR contachilometri separato restano aperti.
+
+### 1.79.1 — contachilometri da fotografia (beta)
+Riutilizzo OCR locale, ricerca testo sparso e secondo tentativo se necessario, riconoscimento di km interi o etichette ODO, esclusione dei campi esplicitamente parziali/autonomia, correzione e confronto con storico alla data del rifornimento. Nessun aggiornamento dello storico prima del salvataggio esplicito. Test parser aggiunti, lettura reale display a segmenti ancora da validare. Apprendimento cruscotto e combinazione automatica con la foto dei livelli restano aperti.

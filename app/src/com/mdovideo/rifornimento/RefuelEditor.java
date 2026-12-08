@@ -29,6 +29,7 @@ final class RefuelEditor {
         amount.addTextChangedListener(watcher);qty.addTextChangedListener(watcher);
         spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> p,View v,int position,long id){int f=fuels.get(position);qty.setHint(f==3?"kg acquistati (facoltativo)":"Litri acquistati (facoltativo)");watcher.onTextChanged("",0,0,0);}public void onNothingSelected(android.widget.AdapterView<?> p){}});
         EditText km=field(a,body,"Chilometraggio","Contachilometri (facoltativo)",old!=null&&old.odometer>=0?Integer.toString(old.odometer):"",InputType.TYPE_CLASS_NUMBER);
+        Button scanKm=Ui.button(a,"Leggi km dal cruscotto",Ui.OUTLINED);if(old==null)body.addView(scanKm,Ui.wide(a,2));
         EditText station=field(a,body,"Distributore","Nome (facoltativo)",old==null?"":old.station,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         long[] time={old==null?System.currentTimeMillis():old.time};SimpleDateFormat fmt=new SimpleDateFormat("dd MMM yyyy",Locale.ITALY);
         Button date=Ui.button(a,time[0]>0?fmt.format(new Date(time[0])):"Data non registrata",Ui.OUTLINED);body.addView(date,Ui.wide(a,12));date.setOnClickListener(v->{Calendar cal=Calendar.getInstance();if(time[0]>0)cal.setTimeInMillis(time[0]);DatePickerDialog picker=new DatePickerDialog(a,(view,y,m,d)->{Calendar c=Calendar.getInstance();c.set(y,m,d);time[0]=Math.min(c.getTimeInMillis(),System.currentTimeMillis());date.setText(fmt.format(new Date(time[0])));},cal.get(Calendar.YEAR),cal.get(Calendar.MONTH),cal.get(Calendar.DAY_OF_MONTH));picker.getDatePicker().setMaxDate(System.currentTimeMillis());picker.show();});
@@ -48,6 +49,35 @@ final class RefuelEditor {
         if(old==null)body.addView(Ui.text(a,"Per un rifornimento di oggi il livello del carburante scelto diventa 100% se confermi il pieno; altrimenti va aggiornato. Le altre alimentazioni restano invariate.",12,Ui.MUTED),Ui.wide(a,5));
         Button save=Ui.button(a,"Salva rifornimento",Ui.FILLED);Ui.icon(save,R.drawable.i_check);body.addView(save,Ui.wide(a,16));Button cancel=Ui.button(a,"Annulla",Ui.TEXT_ONLY);body.addView(cancel,Ui.wide(a,4));
         ScrollView scroll=new ScrollView(a);scroll.setFillViewport(true);scroll.setBackgroundColor(Ui.SURFACE);scroll.addView(body);Dialog dialog=new Dialog(a,Ui.light?android.R.style.Theme_Material_Light_NoActionBar:android.R.style.Theme_Material_NoActionBar);dialog.setContentView(scroll);cancel.setOnClickListener(v->dialog.dismiss());back.setOnClickListener(v->dialog.dismiss());
+        if(old==null)scanKm.setOnClickListener(v->{
+            final String vehicleId=Garage.active(a);
+            ReceiptCapture.Callback received=raw->{
+                if(!dialog.isShowing()||a.isFinishing()||a.isDestroyed()||!vehicleId.equals(Garage.active(a)))return;
+                OdometerReader.Result result=OdometerReader.parse(raw);
+                LinearLayout review=Ui.column(a);review.setPadding(Ui.dp(a,16),0,Ui.dp(a,16),Ui.dp(a,8));
+                TextView hint=Ui.text(a,result.unique()>=0?(result.explicit?"Contachilometri totale individuato. Verifica le cifre nella foto.":"Valore in km individuato. Verifica che sia il totale, non autonomia o parziale."):"Lettura non univoca. Scegli un valore oppure inserisci i km totali.",14,Ui.MUTED);
+                review.addView(hint);
+                EditText value=new EditText(a);value.setInputType(InputType.TYPE_CLASS_NUMBER);value.setSingleLine(true);value.setHint("Km totali");
+                if(result.unique()>=0)value.setText(Integer.toString(result.unique()));
+                review.addView(Ui.field(a,"Contachilometri totale (km)",value,null),Ui.wide(a,8));
+                if(result.candidates.size()>1)for(int candidate:result.candidates){
+                    Button pick=Ui.button(a,candidate+" km",Ui.OUTLINED);pick.setOnClickListener(b->value.setText(Integer.toString(candidate)));review.addView(pick,Ui.wide(a,4));
+                }
+                Button rawButton=Ui.button(a,"Mostra testo riconosciuto",Ui.TEXT_ONLY);
+                rawButton.setOnClickListener(b->new AlertDialog.Builder(a).setTitle("Testo OCR").setMessage(raw==null||raw.trim().isEmpty()?"Nessun testo":raw.substring(0,Math.min(raw.length(),4000))).setPositiveButton("Chiudi",null).show());
+                review.addView(rawButton,Ui.wide(a,4));
+                ScrollView rs=new ScrollView(a);rs.addView(review);
+                AlertDialog reviewDialog=new AlertDialog.Builder(a).setTitle("Verifica chilometraggio").setView(rs).setNegativeButton("Annulla",null).setPositiveButton("Usa valore",null).create();
+                reviewDialog.setOnShowListener(d->reviewDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b->{
+                    int n;try{n=Integer.parseInt(value.getText().toString().trim());if(n<0||n>3000000)throw new NumberFormatException();}catch(NumberFormatException ex){value.setError("Inserisci da 0 a 3.000.000 km");return;}
+                    final int accepted=n;final Runnable apply=()->{if(dialog.isShowing()&&vehicleId.equals(Garage.active(a)))km.setText(Integer.toString(accepted));reviewDialog.dismiss();};
+                    History.Entry prev=null,next=null;for(History.Entry h:Prefs.history(a)){if(h.odometer<0||h.time<=0)continue;if(h.time<=time[0]&&(prev==null||h.time>prev.time))prev=h;if(h.time>time[0]&&(next==null||h.time<next.time))next=h;}
+                    if(prev!=null&&accepted<prev.odometer||next!=null&&accepted>next.odometer)new AlertDialog.Builder(a).setTitle("Controlla i chilometri").setMessage("Il valore non è coerente con lo storico vicino alla data del rifornimento. Verifica che sia il contachilometri totale e che la data sia corretta.").setNegativeButton("Correggi",null).setPositiveButton("Usa comunque",(dd,nn)->apply.run()).show();else apply.run();
+                }));reviewDialog.show();
+            };
+            new AlertDialog.Builder(a).setTitle("Fotografa i km totali").setMessage("Inquadra da vicino il display del contachilometri, a veicolo fermo. La lettura resta sul dispositivo.")
+                .setPositiveButton("Scatta foto",(d,n)->ReceiptCapture.launch(a,true,true,received)).setNeutralButton("Galleria",(d,n)->ReceiptCapture.launch(a,false,true,received)).setNegativeButton("Annulla",null).show();
+        });
         if(old==null)scan.setOnClickListener(v->{
             ReceiptCapture.Callback received=raw->{if(!dialog.isShowing()||a.isFinishing()||a.isDestroyed())return;
                 LinearLayout review=Ui.column(a);review.setPadding(Ui.dp(a,16),0,Ui.dp(a,16),Ui.dp(a,8));

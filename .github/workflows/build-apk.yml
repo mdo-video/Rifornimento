@@ -54,9 +54,10 @@ jobs:
       - name: Test logiche Java
         run: |
           mkdir -p /tmp/rifornimento-tests
-          javac -encoding UTF-8 -d /tmp/rifornimento-tests "$PROJ/src/com/mdovideo/rifornimento/Fuel.java" "$PROJ/src/com/mdovideo/rifornimento/History.java" "$PROJ/tests/LogicTest.java" "$PROJ/src/com/mdovideo/rifornimento/ReceiptParser.java" "$PROJ/tests/ReceiptParserTest.java"
+          javac -encoding UTF-8 -d /tmp/rifornimento-tests "$PROJ/src/com/mdovideo/rifornimento/Fuel.java" "$PROJ/src/com/mdovideo/rifornimento/History.java" "$PROJ/tests/LogicTest.java" "$PROJ/src/com/mdovideo/rifornimento/ReceiptParser.java" "$PROJ/tests/ReceiptParserTest.java" "$PROJ/src/com/mdovideo/rifornimento/OdometerReader.java" "$PROJ/tests/OdometerReaderTest.java"
           java -cp /tmp/rifornimento-tests com.mdovideo.rifornimento.LogicTest
           java -cp /tmp/rifornimento-tests com.mdovideo.rifornimento.ReceiptParserTest
+          java -cp /tmp/rifornimento-tests com.mdovideo.rifornimento.OdometerReaderTest
       - name: Cache archivio serbatoi
         uses: actions/cache@v5
         with:

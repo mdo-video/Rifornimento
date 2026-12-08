@@ -13,11 +13,13 @@ public final class ReceiptCapture extends Fragment {
     private static final int CAMERA=14201,GALLERY=14202;
     private static final String TAG="receipt-capture";
     private Callback callback;
+    private boolean dashboard;
     private volatile boolean cancelled;
-    static void launch(Activity a,boolean camera,Callback cb){
+    static void launch(Activity a,boolean camera,Callback cb){launch(a,camera,false,cb);}
+    static void launch(Activity a,boolean camera,boolean dashboard,Callback cb){
         FragmentManager fm=a.getFragmentManager();
         if(fm.findFragmentByTag(TAG)!=null){Toast.makeText(a,"Lettura già in corso",Toast.LENGTH_SHORT).show();return;}
-        ReceiptCapture f=new ReceiptCapture();f.callback=cb;
+        ReceiptCapture f=new ReceiptCapture();f.callback=cb;f.dashboard=dashboard;
         fm.beginTransaction().add(f,TAG).commitAllowingStateLoss();fm.executePendingTransactions();
         try{
             Intent i;
@@ -40,7 +42,7 @@ public final class ReceiptCapture extends Fragment {
         if(result!=Activity.RESULT_OK||callback==null){GaugePhotoProvider.receiptFile(a).delete();if(result==Activity.RESULT_OK)Toast.makeText(a,"Modulo chiuso: riapri la registrazione",Toast.LENGTH_LONG).show();finishCapture();return;}
         final Uri uri=request==CAMERA?GaugePhotoProvider.RECEIPT_URI:data==null?null:data.getData();
         if(uri==null){finishCapture();return;}
-        final ProgressDialog progress=new ProgressDialog(a);progress.setMessage("Lettura scontrino sul dispositivo…");progress.setIndeterminate(true);progress.setCancelable(true);progress.setOnCancelListener(d->cancelled=true);progress.show();
+        final ProgressDialog progress=new ProgressDialog(a);progress.setMessage(dashboard?"Lettura contachilometri sul dispositivo…":"Lettura scontrino sul dispositivo…");progress.setIndeterminate(true);progress.setCancelable(true);progress.setOnCancelListener(d->cancelled=true);progress.show();
         new Thread(()->{
             String text=null;String error=null;File temp=null;Bitmap bitmap=null;
             try{
@@ -56,7 +58,13 @@ public final class ReceiptCapture extends Fragment {
                 int orientation=1;try{orientation=new android.media.ExifInterface(temp.getPath()).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1);}catch(IOException ignored){}
                 Matrix matrix=new Matrix();if(orientation==2)matrix.setScale(-1,1);else if(orientation==3)matrix.setRotate(180);else if(orientation==4)matrix.setScale(1,-1);else if(orientation==5){matrix.setRotate(90);matrix.postScale(-1,1);}else if(orientation==6)matrix.setRotate(90);else if(orientation==7){matrix.setRotate(-90);matrix.postScale(-1,1);}else if(orientation==8)matrix.setRotate(-90);
                 if(!matrix.isIdentity()){Bitmap rotated=Bitmap.createBitmap(bitmap,0,0,bitmap.getWidth(),bitmap.getHeight(),matrix,true);if(rotated!=bitmap)bitmap.recycle();bitmap=rotated;}
-                if(!cancelled)text=ReceiptOcr.read(a,bitmap);
+                if(!cancelled){
+                    text=ReceiptOcr.read(a,bitmap,dashboard?11:6);
+                    if(dashboard&&!cancelled&&OdometerReader.parse(text).candidates.isEmpty()){
+                        String alternate=ReceiptOcr.read(a,bitmap,6);
+                        if(!OdometerReader.parse(alternate).candidates.isEmpty()||text==null||text.trim().isEmpty())text=alternate;
+                    }
+                }
             }catch(Exception|LinkageError e){android.util.Log.w("Rifornimento","OCR receipt",e);error="Lettura non riuscita. Riprova con una foto nitida oppure incolla il testo.";}
             finally{if(bitmap!=null)bitmap.recycle();if(temp!=null)temp.delete();if(request==CAMERA)GaugePhotoProvider.receiptFile(a).delete();}
             final String output=text,message=error;
