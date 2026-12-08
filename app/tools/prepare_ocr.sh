@@ -27,4 +27,5 @@ fetch "$root/LICENSE" assets/receipt_ocr/licenses/Tesseract4Android.txt
 fetch "$root/tesseract4android/src/main/cpp/tesseract/src/LICENSE" assets/receipt_ocr/licenses/tesseract.txt
 fetch "$root/tesseract4android/src/main/cpp/leptonica/src/leptonica-license.txt" assets/receipt_ocr/licenses/leptonica.txt
 fetch "$root/tesseract4android/src/main/cpp/libpng/src/LICENSE" assets/receipt_ocr/licenses/libpng.txt
+fetch "$root/tesseract4android/src/main/cpp/libjpeg/src/README" assets/receipt_ocr/licenses/libjpeg.txt
 sha256sum "$aar" assets/receipt_ocr/ita.traineddata

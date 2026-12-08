@@ -4,6 +4,7 @@ import android.content.*;
 import android.graphics.*;
 import android.net.Uri;
 import android.os.Bundle;
+import android.widget.Toast;
 import java.io.*;
 
 /** Native fragment owns the picker result; no image leaves the device. */
