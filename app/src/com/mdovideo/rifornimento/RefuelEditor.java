@@ -17,6 +17,7 @@ final class RefuelEditor {
         LinearLayout body=Ui.column(a);body.setPadding(Ui.dp(a,20),Ui.dp(a,12),Ui.dp(a,20),Ui.dp(a,16));
         LinearLayout titleRow=Ui.row(a);ImageButton back=Ui.iconButton(a,R.drawable.i_back,"Indietro",Ui.TEXT);titleRow.addView(back);titleRow.addView(Ui.heading(a,old==null?"Registra rifornimento":"Modifica rifornimento",21),new LinearLayout.LayoutParams(0,-2,1));body.addView(titleRow);
         LinearLayout vehicle=Ui.card(a);vehicle.addView(Ui.text(a,"Automobile",12,Ui.MUTED));vehicle.addView(Ui.heading(a,Ui.shortVehicle(Prefs.carModel(a)),16),Ui.wide(a,4));body.addView(vehicle,Ui.wide(a,10));
+        Button scan=Ui.button(a,"Scansiona scontrino",Ui.OUTLINED);if(old==null){body.addView(scan,Ui.wide(a,10));body.addView(Ui.text(a,"Lettura offline · controlla i dati prima di salvarli",12,Ui.MUTED),Ui.wide(a,4));}
         int[] supported=Prefs.supportedFuels(a);List<Integer> fuels=new ArrayList<Integer>();for(int f:supported)fuels.add(f);if(old!=null&&!fuels.contains(old.fuel))fuels.add(old.fuel);
         String[] names=new String[fuels.size()];for(int i=0;i<names.length;i++)names[i]=fuels.get(i)<0?"Non registrato":Fuel.NAMES[fuels.get(i)];
         Spinner spinner=new Spinner(a);ArrayAdapter<String> adapter=new ArrayAdapter<String>(a,android.R.layout.simple_spinner_item,names);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);spinner.setAdapter(adapter);spinner.setSelection(Math.max(0,fuels.indexOf(old==null?Prefs.fuel(a):old.fuel)));body.addView(Ui.heading(a,"Carburante",15),Ui.wide(a,12));body.addView(spinner,Ui.wide(a,4));
@@ -47,6 +48,28 @@ final class RefuelEditor {
         if(old==null)body.addView(Ui.text(a,"Per un rifornimento di oggi il livello del carburante scelto diventa 100% se confermi il pieno; altrimenti va aggiornato. Le altre alimentazioni restano invariate.",12,Ui.MUTED),Ui.wide(a,5));
         Button save=Ui.button(a,"Salva rifornimento",Ui.FILLED);Ui.icon(save,R.drawable.i_check);body.addView(save,Ui.wide(a,16));Button cancel=Ui.button(a,"Annulla",Ui.TEXT_ONLY);body.addView(cancel,Ui.wide(a,4));
         ScrollView scroll=new ScrollView(a);scroll.setFillViewport(true);scroll.setBackgroundColor(Ui.SURFACE);scroll.addView(body);Dialog dialog=new Dialog(a,Ui.light?android.R.style.Theme_Material_Light_NoActionBar:android.R.style.Theme_Material_NoActionBar);dialog.setContentView(scroll);cancel.setOnClickListener(v->dialog.dismiss());back.setOnClickListener(v->dialog.dismiss());
+        if(old==null)scan.setOnClickListener(v->{
+            ReceiptCapture.Callback received=raw->{if(!dialog.isShowing()||a.isFinishing()||a.isDestroyed())return;
+                LinearLayout review=Ui.column(a);review.setPadding(Ui.dp(a,16),0,Ui.dp(a,16),Ui.dp(a,8));
+                review.addView(Ui.text(a,"Controlla il testo riconosciuto. Verranno proposti soltanto i dati leggibili.",14,Ui.MUTED));
+                EditText content=new EditText(a);content.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);content.setMinLines(4);content.setMaxLines(10);content.setText(raw);content.setHint("Incolla o correggi il testo dello scontrino");review.addView(content,Ui.wide(a,8));
+                AlertDialog textDialog=new AlertDialog.Builder(a).setTitle("Testo scontrino").setView(review).setNegativeButton("Annulla",null).setPositiveButton("Analizza",null).create();
+                textDialog.setOnShowListener(d->textDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b->{
+                    ReceiptParser.Result r=ReceiptParser.parse(content.getText().toString());
+                    if(r.conflict){new AlertDialog.Builder(a).setTitle("Dati da verificare").setMessage(r.warning+"\nCorreggi il testo oppure inserisci i valori manualmente.").setPositiveButton("OK",null).show();return;}
+                    if(r.fuel>=0&&!fuels.contains(r.fuel)){new AlertDialog.Builder(a).setTitle("Carburante diverso").setMessage("Lo scontrino non corrisponde alle alimentazioni di questo veicolo.").setPositiveButton("OK",null).show();return;}
+                    int targetFuel=r.fuel>=0?r.fuel:fuels.get(spinner.getSelectedItemPosition());
+                    if(!r.unit.isEmpty()&&(targetFuel==3)!=r.unit.equals("kg")){new AlertDialog.Builder(a).setTitle("Verifica l'unità").setMessage("La quantità dello scontrino non corrisponde al carburante selezionato.").setPositiveButton("OK",null).show();return;}
+                    String proposal=(Double.isFinite(r.total)?"Importo: "+Fuel.e2(r.total)+" €\n":"")+(Double.isFinite(r.quantity)?"Quantità: "+r.quantity+" "+r.unit+"\n":"")+(Double.isFinite(r.price)?"Prezzo letto: "+Fuel.p3(r.price)+" € per unità\n":"")+(r.fuel>=0?"Carburante: "+Fuel.NAMES[r.fuel]+"\n":"")+(r.date>0?"Data: "+fmt.format(new Date(r.date))+"\n":"")+(r.odometer>=0?"Contachilometri: "+r.odometer+" km\n":"")+(r.station.isEmpty()?"":"Distributore: "+r.station+"\n")+(r.warning.isEmpty()?"":"\n"+r.warning);
+                    new AlertDialog.Builder(a).setTitle("Dati da importare").setMessage(proposal.isEmpty()?"Nessun dato rilevato":proposal).setNegativeButton("Indietro",null).setPositiveButton("Compila modulo",(dd,nn)->{
+                        if(!dialog.isShowing())return;
+                        if(r.fuel>=0)spinner.setSelection(fuels.indexOf(r.fuel));if(Double.isFinite(r.total))amount.setText(Fuel.e2(r.total));if(Double.isFinite(r.quantity))qty.setText(Double.toString(r.quantity));
+                        if(r.odometer>=0)km.setText(Integer.toString(r.odometer));if(!r.station.isEmpty())station.setText(r.station);if(r.date>0){time[0]=r.date;date.setText(fmt.format(new Date(time[0])));}textDialog.dismiss();
+                    }).show();
+                }));textDialog.show();
+            };
+            new AlertDialog.Builder(a).setTitle("Importa scontrino").setItems(new String[]{"Scatta foto","Scegli dalla galleria","Incolla testo"},(d,n)->{if(n==2)received.received("");else ReceiptCapture.launch(a,n==0,received);}).setNegativeButton("Annulla",null).show();
+        });
         save.setOnClickListener(v->{try{double e=number(amount),q=qty.getText().toString().trim().isEmpty()?Double.NaN:number(qty);int od=km.getText().toString().trim().isEmpty()?-1:Integer.parseInt(km.getText().toString().trim());int f=fuels.get(spinner.getSelectedItemPosition());int driven=measured.getVisibility()==View.VISIBLE&&!fuelDistance.getText().toString().trim().isEmpty()?Integer.parseInt(fuelDistance.getText().toString().trim()):-1;History.Entry entry=new History.Entry(time[0],e,f,q,od,full.isChecked(),station.getText().toString().trim(),driven);if(!History.validEntry(entry)||(!Double.isNaN(q)&&f<0)){Toast.makeText(a,"Controlla importo (max 500 €), quantità, carburante, km e nome distributore (max 80 byte).",Toast.LENGTH_LONG).show();return;}if(callback.save(entry))dialog.dismiss();else Toast.makeText(a,"Salvataggio non riuscito",Toast.LENGTH_SHORT).show();}catch(RuntimeException ex){Toast.makeText(a,"Controlla i valori numerici.",Toast.LENGTH_SHORT).show();}});dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setStatusBarColor(Ui.SURFACE);dialog.getWindow().setNavigationBarColor(Ui.SURFACE);}
     }
 }

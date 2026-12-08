@@ -136,3 +136,7 @@ Consumi reali per singola alimentazione con km espliciti tra pieni, registrazion
 
 ### 1.76.1 — revisione visuale minimal
 Tema comune neutro, accenti selezionabili e indicatori condivisi. La migrazione architetturale ufficiale Material 3 resta nel percorso 1.90. Prossima tappa funzionale 1.77.
+
+
+### 1.79 — scontrini (beta)
+OCR locale Tesseract4Android e modello italiano, importazione foto/testo, verifica dei campi e del totale, anteprima prima di compilare il modulo. Nessun salvataggio automatico, nessun invio al cloud. Integrazione e licenze native, dimensione APK, precisione su scontrini reali e test Android ancora da validare. Apprendimento cruscotti e OCR contachilometri separato restano aperti.

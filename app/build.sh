@@ -22,6 +22,8 @@ modules=(brouter-util brouter-codec brouter-expressions brouter-mapaccess broute
 : > build/brouter-sources.txt
 for module in "${modules[@]}"; do find "$BROUTER_SOURCE/$module/src/main/java" -name '*.java' >> build/brouter-sources.txt; done
 javac -nowarn -encoding UTF-8 --release 11 -d build/classes @build/brouter-sources.txt
+# OCR runtime and Italian model: required for this release; fail before publishing if unavailable.
+bash tools/prepare_ocr.sh build/ocr
 # Always embed the changelog belonging to the version actually being packaged.
 VERSION=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml | head -n 1)
 test -n "$VERSION"
@@ -35,8 +37,9 @@ javac -nowarn -encoding UTF-8 --release 8 -classpath "$JAR:build/classes" -d bui
 D8=${D8:-$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -type f -name d8 | sort -V | tail -1)}
 test -x "$D8"
 jar cf build/classes.jar -C build/classes .
-"$D8" --min-api 26 --lib "$JAR" --output build/dex build/classes.jar
+"$D8" --min-api 26 --lib "$JAR" --output build/dex build/classes.jar build/ocr/classes.jar
 (cd build/dex && zip -q ../unsigned.apk classes*.dex)
+(cd build/ocr/native && zip -qr ../../unsigned.apk lib)
 zipalign -f 4 build/unsigned.apk build/aligned.apk
 # Gli aggiornamenti si installano solo se firmati con la stessa chiave: non va mai rigenerata.
 [ -f debug.keystore ] || { echo "Manca debug.keystore: ripristinalo dallo zip dei sorgenti"; exit 1; }
