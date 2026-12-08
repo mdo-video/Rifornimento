@@ -143,3 +143,6 @@ OCR locale Tesseract4Android e modello italiano, importazione foto/testo, verifi
 
 ### 1.79.1 — contachilometri da fotografia (beta)
 Riutilizzo OCR locale, ricerca testo sparso e secondo tentativo se necessario, riconoscimento di km interi o etichette ODO, esclusione dei campi esplicitamente parziali/autonomia, correzione e confronto con storico alla data del rifornimento. Nessun aggiornamento dello storico prima del salvataggio esplicito. Test parser aggiunti, lettura reale display a segmenti ancora da validare. Apprendimento cruscotto e combinazione automatica con la foto dei livelli restano aperti.
+
+### 1.79.2 — fotografia unica e memoria geometrica (beta)
+OCR del quadro nella schermata livelli (anche Qubo bifuel); chilometraggio confermato separatamente e riutilizzabile nel registro, autonomia con etichetta esplicita solo applicabile al monocarburante. Calibrazione per veicolo/variante/alimentazione dei rilevamenti orizzontali, confronto geometrico con nuova foto e rifiuto delle associazioni ambigue. Non è un modello addestrato, non ricicla percentuali, non crea rifornimenti. Verifiche Android, qualità OCR e memoria di lancette/CNG ancora aperte.

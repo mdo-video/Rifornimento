@@ -4,7 +4,7 @@ import android.graphics.*;
 import android.view.*;
 import java.util.*;
 final class GaugeSelection extends View {
-    interface Listener{void onEstimate(int percent);void onHint(String text);}
+    interface Listener{void onEstimate(int percent);void onHint(String text);default void onRegion(GaugeReader.Hit hit){}}
     private final Bitmap image; private final Listener listener;
     private final DashboardVision.Kind kind;
     private final int[] ax=new int[4],ay=new int[4];private int analogStep;
@@ -88,6 +88,7 @@ final class GaugeSelection extends View {
                 int percent=GaugeReader.estimateLine(rgb,w,h,startX,startY,x,y);
                 startX=startY=-1;invalidate();
                 if(percent>=0){manual=false;listener.onEstimate(percent);}
+
                 else listener.onHint("Lettura incerta. Riprova toccando gli estremi interni della barra o usa il cursore.");
                 performClick();return true;
             }
@@ -96,7 +97,7 @@ final class GaugeSelection extends View {
             for(GaugeReader.Hit h:hits){float x=(e.getX()-tx)/scale();double yy=ty+h.y(Math.max(h.left,Math.min(h.right,x)))*scale();
                 double dx=Math.max(0,Math.max(tx+h.left*scale()-e.getX(),e.getX()-tx-h.right*scale())),dy=Math.abs(yy-e.getY());
                 double d=Math.hypot(dx,dy);if(d<distance&&d<Ui.dp(getContext(),36)){best=h;distance=d;}}
-            if(best!=null)listener.onEstimate(best.percent);
+            if(best!=null){listener.onEstimate(best.percent);listener.onRegion(best);}
             performClick();
         }return true;
     }

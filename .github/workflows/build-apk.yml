@@ -106,10 +106,11 @@ jobs:
       - name: Test lettura indicatore
         run: |
           mkdir -p /tmp/gauge-test
-          javac -encoding UTF-8 -d /tmp/gauge-test "$PROJ/src/com/mdovideo/rifornimento/GaugeReader.java" "$PROJ/tests/GaugeTest.java" "$PROJ/src/com/mdovideo/rifornimento/DashboardVision.java" "$PROJ/tests/DashboardVisionTest.java" "$PROJ/src/com/mdovideo/rifornimento/NeedleVision.java" "$PROJ/tests/NeedleVisionTest.java"
+          javac -encoding UTF-8 -d /tmp/gauge-test "$PROJ/src/com/mdovideo/rifornimento/GaugeReader.java" "$PROJ/tests/GaugeTest.java" "$PROJ/src/com/mdovideo/rifornimento/DashboardVision.java" "$PROJ/tests/DashboardVisionTest.java" "$PROJ/src/com/mdovideo/rifornimento/NeedleVision.java" "$PROJ/tests/NeedleVisionTest.java" "$PROJ/src/com/mdovideo/rifornimento/GaugeCalibration.java" "$PROJ/tests/GaugeCalibrationTest.java"
           java -cp /tmp/gauge-test com.mdovideo.rifornimento.GaugeTest
           java -cp /tmp/gauge-test com.mdovideo.rifornimento.DashboardVisionTest
           java -cp /tmp/gauge-test com.mdovideo.rifornimento.NeedleVisionTest
+          java -cp /tmp/gauge-test com.mdovideo.rifornimento.GaugeCalibrationTest
       - name: Test logiche viaggio
         run: |
           mkdir -p /tmp/trip-test

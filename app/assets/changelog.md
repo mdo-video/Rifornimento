@@ -1,6 +1,5 @@
-# Rifornimento 1.79.1 — Contachilometri da fotografia (beta)
+# Rifornimento 1.79.2 — Una foto per il cruscotto
 
-- Registra rifornimento > Leggi km dal cruscotto: fotocamera o galleria, OCR locale con modalità testo sparso e secondo tentativo quando necessario.
-- Riconoscimento di valori interi in km o etichette ODO; gestione separatori delle migliaia, esclusione di autonomia, parziali, velocità e intervalli di manutenzione esplicitamente identificati. Più candidati richiedono scelta; valore sempre modificabile.
-- Avviso in caso di incongruenza con lo storico alla data del rifornimento. Nessun salvataggio automatico; foto elaborate localmente e file temporanei eliminati dal flusso esistente.
-- Test Java del parser inclusi nella CI. Non è un lettore dedicato a tutti i display a sette segmenti: riconoscimento su foto reali e Android ancora da verificare. Nessuna nuova libreria o modifica ai calcoli e alle letture serbatoi.
+- Foto dei livelli: lettura OCR locale aggiuntiva dei km totali e dell'autonomia quando etichettata esplicitamente; dati separati e modificabili. Su bifuel l'autonomia non viene attribuita automaticamente a un serbatoio. Conferma esplicita del chilometraggio, controllo rispetto allo storico, riuso su richiesta nel registro rifornimenti senza creare spese fittizie.
+- Memoria geometrica per veicolo, variante e carburante per indicatori orizzontali rilevati: dopo la conferma, associazione soltanto a un nuovo candidato compatibile e non ambiguo. Possibilità di cancellare la calibrazione. Non salva immagini o vecchie percentuali; non è addestramento neurale. Lancette e CNG conservano i lettori dedicati.
+- Test Java per calibrazione, cambio inquadratura e ambiguità inseriti in CI. Compilazione e prova su Android da verificare; OCR su display reali non garantito. Nessuna nuova dipendenza.

@@ -16,6 +16,15 @@ final class OdometerReader {
         Result(Set<Integer> values,boolean labelled){candidates=Collections.unmodifiableList(new ArrayList<>(values));explicit=labelled;}
         int unique(){return candidates.size()==1?candidates.get(0):-1;}
     }
+    /** Only explicit range labels; unlabelled km never become a range. */
+    static int range(String raw){
+        if(raw==null)return -1;
+        Set<Integer> values=new LinkedHashSet<>();
+        Pattern pattern=Pattern.compile("(?i)\\b(?:autonomia|range|distance\\s+to\\s+empty|dte)\\s*[:=]?\\s*(\\d{1,4})\\s*km\\b");
+        Matcher matcher=pattern.matcher(raw.substring(0,Math.min(raw.length(),20000)));
+        while(matcher.find()){int n=Integer.parseInt(matcher.group(1));if(n<=3000)values.add(n);}
+        return values.size()==1?values.iterator().next():-1;
+    }
     private static void add(Set<Integer> out,String number){
         try{int n=Integer.parseInt(number.replace(" ","").replace(".","").replace("\u00a0",""));if(n>=0&&n<=3000000)out.add(n);}catch(NumberFormatException ignored){}
     }
