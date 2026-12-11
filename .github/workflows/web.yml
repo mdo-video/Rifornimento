@@ -8,6 +8,7 @@ on:
     - cron: '15 8,14,20 * * *'
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -16,6 +17,8 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      PAGES_ARTIFACT: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -40,5 +43,23 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
+          name: ${{ env.PAGES_ARTIFACT }}
+      - name: Verifica disponibilita artifact Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 15); do
+            if count=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" -f name="$PAGES_ARTIFACT" --jq '[.artifacts[] | select(.expired == false)] | length'); then
+              echo "Tentativo $i: $count artifact disponibili ($PAGES_ARTIFACT)"
+              if [ "$count" = 1 ]; then exit 0; fi
+              if [ "$count" -gt 1 ]; then echo 'Artifact duplicato'; exit 1; fi
+            fi
+            sleep 5
+          done
+          echo 'Artifact non disponibile dopo la verifica: avviare una nuova esecuzione.'
+          exit 1
       - uses: actions/deploy-pages@v4
         id: deploy
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
