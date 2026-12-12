@@ -8,7 +8,7 @@ import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import java.io.*;
 public final class GaugePhotoProvider extends ContentProvider {
-    static final String AUTH="com.mdovideo.rifornimento.gaugephoto";
+    static final String AUTH="com.mdovideo.rifornimento.fluidpreview.gaugephoto";
     static final Uri URI=Uri.parse("content://"+AUTH+"/capture.jpg");
     static final Uri RECEIPT_URI=Uri.parse("content://"+AUTH+"/receipt.jpg");
     static File file(android.content.Context c){return new File(c.getCacheDir(),"gauge-capture.jpg");}

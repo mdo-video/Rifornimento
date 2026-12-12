@@ -60,8 +60,9 @@ class FluidPreviewActivity : ComponentActivity() {
     override fun onResume() { super.onResume(); revision++ }
 
     private data class Tank(val label:String,val level:Int,val range:Int)
-    private data class Snapshot(val vehicle:String,val fuel:String,val range:String,val tanks:List<Tank>,val expense:String)
+    private data class Snapshot(val vehicle:String,val fuel:String,val range:String,val tanks:List<Tank>,val expense:String,val demo:Boolean=false)
     private fun snapshot(): Snapshot {
+        if(!Prefs.setupDone(this))return Snapshot("Fiat Panda · esempio","Benzina","320 km",listOf(Tank("Benzina",62,320)),"86,50 €",true)
         val fuels=Prefs.supportedFuels(this)
         val range=if(fuels.size>1) Prefs.combinedRange(this) else Prefs.rangeKm(this)
         val display=if(range<0) "— km" else (if(fuels.size>1&&!Prefs.completeRange(this)) "≥ " else "")+range+" km"
@@ -79,7 +80,7 @@ class FluidPreviewActivity : ComponentActivity() {
                 Row(Modifier.fillMaxWidth().padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     listOf("Home","Storico","Viaggi","Altro").forEachIndexed { index,label ->
                         Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable {
-                            when(index){0->Unit;1->open(HistoryActivity::class.java);2->open(TripActivity::class.java);else->finish()}
+                            when(index){0->Unit;1->open(HistoryActivity::class.java);2->open(TripActivity::class.java);else->open(SettingsActivity::class.java)}
                         }.heightIn(min=56.dp).padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                             Icon(listOf(Icons.Default.Home,Icons.Default.DateRange,Icons.Default.Place,Icons.Default.Settings)[index],null,tint=if(index==0)cs.primary else cs.onSurfaceVariant)
                             Text(label,style=MaterialTheme.typography.labelSmall)
@@ -91,7 +92,7 @@ class FluidPreviewActivity : ComponentActivity() {
             Box(Modifier.fillMaxSize().padding(pad),contentAlignment=Alignment.TopCenter) {
                 Column(Modifier.widthIn(max=640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp,16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Text("Rifornimento",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
-                    Text("Anteprima Fluid · dati reali",style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
+                    Text(if(data.demo) "Anteprima Fluid · dati di esempio" else "Anteprima Fluid · dati separati",style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
                     FluidEngine.Panel(Modifier.fillMaxWidth().clickable { open(GarageActivity::class.java) },radius=18.dp) {
                         Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -139,7 +140,7 @@ class FluidPreviewActivity : ComponentActivity() {
                     Button(onClick={
                         startActivity(Intent(this@FluidPreviewActivity,MainActivity::class.java).putExtra("widget_action","refuel"))
                     },modifier=Modifier.fillMaxWidth()) { Icon(Icons.Default.Add,null); Spacer(Modifier.width(6.dp)); Text("Registra rifornimento") }
-                    OutlinedButton(onClick={open(MainActivity::class.java)},modifier=Modifier.fillMaxWidth()) { Text("Apri Home classica e distributori") }
+                    OutlinedButton(onClick={open(MainActivity::class.java)},modifier=Modifier.fillMaxWidth()) { Text(if(data.demo) "Configura auto di prova" else "Apri Home classica e distributori") }
                 }
             }
         }

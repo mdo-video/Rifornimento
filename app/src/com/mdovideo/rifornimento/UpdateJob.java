@@ -22,6 +22,7 @@ public class UpdateJob extends JobService {
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("auto_updates",Context.MODE_PRIVATE);}
 
     static void schedule(Context c){
+        if(c.getPackageName().endsWith(".fluidpreview"))return;
         try {
             JobScheduler js=(JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
             if(js==null)return;
@@ -117,6 +118,7 @@ public class UpdateJob extends JobService {
     }
 
     static synchronized Updater.Info check(Context c) throws java.io.IOException {
+        if(c.getPackageName().endsWith(".fluidpreview"))throw new java.io.IOException("Anteprima separata: aggiorna da GitHub Fluid Preview.");
         if(Thread.currentThread().isInterrupted())throw new java.io.IOException("Controllo sospeso");
         prefs(c).edit().putLong("last_attempt",System.currentTimeMillis()).apply();
         // Retry delivery if notification permissions were previously unavailable.

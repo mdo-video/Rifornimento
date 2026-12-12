@@ -7,7 +7,7 @@ on:
       - '.github/workflows/web.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -168,8 +168,27 @@ jobs:
           test "$PROJ" = app
           BROUTER_SOURCE="$GITHUB_WORKSPACE/_brouter" bash app/tools/prepare_fluid.sh
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
-      - name: Compile hybrid Android app (debug only)
+      - name: Recover persistent preview signing key
+        run: |
+          K=$(unzip -Z1 Rifornimento-1_13-sorgenti.zip | awk '/(^|\/)debug[.]keystore$/ {print; exit}')
+          test -n "$K"
+          unzip -p Rifornimento-1_13-sorgenti.zip "$K" > app/debug.keystore
+          keytool -list -keystore app/debug.keystore -storepass android -alias androiddebugkey >/dev/null
+      - name: Compile isolated preview APK
         run: gradle -p app assembleDebug --no-daemon
+      - name: Verify and publish preview only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
+          test -n "$APK"
+          cp "$APK" Rifornimento-Fluid.apk
+          AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          "$AAPT" dump badging Rifornimento-Fluid.apk | grep -q "package: name='com.mdovideo.rifornimento.fluidpreview'"
+          apksigner verify Rifornimento-Fluid.apk
+          TAG="fluid-preview-$GITHUB_RUN_NUMBER"
+          gh release create "$TAG" Rifornimento-Fluid.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "Rifornimento Fluid Preview $GITHUB_RUN_NUMBER" --notes "Anteprima separata, non modifica i dati della versione stabile. Dati di esempio al primo avvio. Solo per test grafici."
       - uses: actions/upload-artifact@v4
         with:
           name: Rifornimento-Fluid-Compose-experimental

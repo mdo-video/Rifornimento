@@ -7,11 +7,11 @@ android {
     namespace = "com.mdovideo.rifornimento"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.mdovideo.rifornimento"
+        applicationId = "com.mdovideo.rifornimento.fluidpreview"
         minSdk = 26
         targetSdk = 34
-        versionCode = 143
-        versionName = "1.84-fluid-dev"
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "168").toInt()
+        versionName = "1.84-fluid-preview"
     }
     sourceSets {
         getByName("main") {
@@ -25,6 +25,17 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
+    signingConfigs {
+        getByName("debug") {
+            val existing = file("debug.keystore")
+            if (existing.isFile) {
+                storeFile = existing
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
     buildTypes { getByName("debug") { isMinifyEnabled = false } }
 }
 dependencies {
