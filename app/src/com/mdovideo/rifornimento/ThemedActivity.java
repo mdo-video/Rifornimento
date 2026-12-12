@@ -1,8 +1,8 @@
 package com.mdovideo.rifornimento;
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.os.Bundle;
 /** Apply native widget and dialog theme before layout inflation; refresh resumed screens after a theme change. */
-public abstract class ThemedActivity extends Activity {
+public abstract class ThemedActivity extends ComponentActivity {
     private boolean appliedLight;
     private int appliedAccent;
     Ui.Page layoutPage;

@@ -1044,34 +1044,15 @@ public class MainActivity extends ThemedActivity {
             vehiclePane.addView(hero,Ui.wide(this,4));
         }
         int range=dual?Prefs.combinedRange(this):Prefs.rangeKm(this);
-        LinearLayout fuelHero=Ui.hero(this);
-        LinearLayout rangeRow=Ui.row(this);
-        boolean ringVisible=!dual && getResources().getConfiguration().screenWidthDp>=340 && getResources().getConfiguration().fontScale<=1.2f;
-        if(ringVisible){
-            View gauge=Ui.fuelRing(this,Prefs.fillLevelFor(this,fuel));
-            rangeRow.addView(gauge,new LinearLayout.LayoutParams(Ui.dp(this,124),Ui.dp(this,124)));
-            View line=new View(this);line.setBackgroundColor(Ui.OUTLINE_VARIANT);LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(Ui.dp(this,1),Ui.dp(this,82));divider.leftMargin=Ui.dp(this,8);rangeRow.addView(line,divider);
-        }
-        LinearLayout rangeText=Ui.column(this);rangeText.setPadding(Ui.dp(this,12),0,0,0);
-        rangeText.addView(Ui.text(this,"Autonomia "+(dual?"complessiva ":"")+"stimata",14,Ui.MUTED));
-        TextView rangeValue=Ui.value(this,range<0?"— km":(dual&&!Prefs.completeRange(this)?"≥ ":"")+range+" km",true);
-        rangeValue.setTextSize(expanded?40:32);
-        rangeText.addView(rangeValue,Ui.wide(this,4));
-        rangeText.addView(Ui.text(this,dual?"Due alimentazioni":Fuel.NAMES[fuel],13,Ui.MUTED),Ui.wide(this,4));
-        rangeRow.addView(rangeText,new LinearLayout.LayoutParams(0,-2,1));fuelHero.addView(rangeRow);
-        statePane.addView(fuelHero,Ui.wide(this,expanded?2:12));
-        LinearLayout tanks=Ui.column(this);
-        for(int f:Prefs.supportedFuels(this)){
-            int level=Prefs.fillLevelFor(this,f),r=Prefs.rangeFor(this,f);
-            LinearLayout tile=Ui.column(this);
-            LinearLayout label=Ui.row(this);ImageView glyph=new ImageView(this);glyph.setImageResource(R.drawable.i_fuel);glyph.setColorFilter(Ui.TEXT);label.addView(glyph,new LinearLayout.LayoutParams(Ui.dp(this,20),Ui.dp(this,20)));TextView fuelName=Ui.heading(this,Fuel.NAMES[f],14);fuelName.setPadding(Ui.dp(this,8),0,0,0);label.addView(fuelName,new LinearLayout.LayoutParams(0,-2,1));label.addView(Ui.heading(this,level<0?"—":level+"%",16));tile.addView(label);
-            if(level>=0){View bar=Ui.meter(this,level,level<=15?Ui.WARNING:Ui.ACCENT);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.dp(this,8));lp.topMargin=Ui.dp(this,8);tile.addView(bar,lp);}
-            if(dual)tile.addView(Ui.text(this,r<0?"Da configurare":"≈ "+r+" km",12,Ui.MUTED),Ui.wide(this,4));
-            final int selected=f;tile.setMinimumHeight(Ui.dp(this,48));tile.setFocusable(true);tile.setContentDescription(Fuel.NAMES[f]+", aggiorna livello");Ui.clickable(tile);tile.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));tile.setOnClickListener(v->{if(selected==Prefs.fuel(this))levelDialog();else VehicleParameters.pickLevel(this,selected,()->render());});tanks.addView(tile,Ui.wide(this,dual&&tanks.getChildCount()>0?8:0));
-        }
-        if(!ringVisible)fuelHero.addView(tanks,Ui.wide(this,12));
-        Button photoLevel=Ui.button(this,dual?"Leggi indicatore "+Fuel.NAMES[fuel]+" da foto":"Aggiorna livello · anche da foto",Ui.TEXT_ONLY);
-        photoLevel.setOnClickListener(v->levelDialog());fuelHero.addView(photoLevel,Ui.wide(this,2));
+        int[] fuels=Prefs.supportedFuels(this);
+        int[] levels=new int[fuels.length],ranges=new int[fuels.length];
+        String[] labels=new String[fuels.length];
+        for(int i=0;i<fuels.length;i++){levels[i]=Prefs.fillLevelFor(this,fuels[i]);ranges[i]=Prefs.rangeFor(this,fuels[i]);labels[i]=Fuel.NAMES[fuels[i]];}
+        String display=range<0?"— km":(dual&&!Prefs.completeRange(this)?"≥ ":"")+range+" km";
+        statePane.addView(FluidCompose.hero(this,display,labels,levels,ranges,()->levelDialog(),index->{
+            int selected=fuels[index];
+            if(selected==Prefs.fuel(this))levelDialog();else VehicleParameters.pickLevel(this,selected,()->render());
+        }),Ui.wide(this,expanded?2:12));
         if(dual&&!Prefs.completeRange(this))statePane.addView(Ui.text(this,"Autonomia parziale: completa i dati dei serbatoi nel Garage.",12,Ui.MUTED),Ui.wide(this,4));
         if(range==0)statePane.addView(Ui.text(this,"Autonomia esaurita secondo i livelli indicati.",13,Ui.DANGER),Ui.wide(this,4));
         Button log=Ui.button(this,"Registra rifornimento",Ui.FILLED);Ui.icon(log,R.drawable.i_fuel);log.setOnClickListener(v->recordRefuel());
@@ -1079,12 +1060,9 @@ public class MainActivity extends ThemedActivity {
             statePane.addView(log,Ui.wide(this,12));
             col.addView(Ui.heading(this,"Accesso rapido",18),Ui.wide(this,18));
         }else { col.addView(log,Ui.wide(this,12));col.addView(Ui.heading(this,"Accesso rapido",17),Ui.wide(this,16)); }
-        LinearLayout shortcuts=Ui.row(this);
-        LinearLayout trip=Ui.shortcut(this,R.drawable.i_route,"Viaggio",v->{Intent intent=new Intent(this,TripActivity.class);attachTripLocation(intent);startActivity(intent);});
-        LinearLayout stats=Ui.shortcut(this,R.drawable.i_trend,"Statistiche",v->{Intent i=new Intent(this,HistoryActivity.class);i.putExtra("open_statistics",true);startActivity(i);});
-        LinearLayout garage=Ui.shortcut(this,R.drawable.i_car,"Garage",v->startActivity(new Intent(this,GarageActivity.class)));
-        for(View tile:new View[]{trip,stats,garage}){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(shortcuts.getChildCount()>0)lp.leftMargin=Ui.dp(this,8);shortcuts.addView(tile,lp);}
-        col.addView(shortcuts,Ui.wide(this,12));
+        col.addView(FluidCompose.actions(this,()->{Intent intent=new Intent(this,TripActivity.class);attachTripLocation(intent);startActivity(intent);},
+            ()->{Intent intent=new Intent(this,HistoryActivity.class);intent.putExtra("open_statistics",true);startActivity(intent);},
+            ()->startActivity(new Intent(this,GarageActivity.class))),Ui.wide(this,12));
         // Compact secondary content: keep the mockup's vehicle controls as the Home focus.
         LinearLayout expenses=Ui.card(this);
         List<History.Entry> entries=Prefs.history(this);double month=History.month(entries,System.currentTimeMillis(),0);

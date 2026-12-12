@@ -163,8 +163,31 @@ jobs:
           else
             echo "::warning::Indice CarImages non disponibile; ricerca per sezioni Wikipedia attiva"
           fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: SDK Gradle
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"'
       - name: Compila
         run: BROUTER_SOURCE="$GITHUB_WORKSPACE/_brouter" bash "$PROJ/build.sh"
+      - name: Verifica compatibilità con release precedente
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/stable-previous
+          gh release download v1.84 --pattern Rifornimento.apk --dir /tmp/stable-previous
+          OLD=$(apksigner verify --print-certs /tmp/stable-previous/Rifornimento.apk | grep 'certificate SHA-256 digest' | sort)
+          NEW=$(apksigner verify --print-certs "$PROJ/build/Rifornimento.apk" | grep 'certificate SHA-256 digest' | sort)
+          test -n "$OLD"
+          test "$OLD" = "$NEW"
+          AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='144' versionName='1.85'"
+          echo "Firma, package e versione compatibili"
       - name: Pubblica cataloghi aggiornabili (beta)
         env:
           GH_TOKEN: ${{ github.token }}
