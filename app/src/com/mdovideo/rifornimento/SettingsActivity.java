@@ -78,6 +78,9 @@ public class SettingsActivity extends ThemedActivity {
         
         LinearLayout[] panes=Ui.split(root,.5f);LinearLayout left=panes[0],right=panes[1];
         VehicleParameters.fillKnown(this);
+        android.widget.Button fluidPreview=Ui.button(this,"Anteprima MDO Fluid (sperimentale)",Ui.TONAL);
+        fluidPreview.setOnClickListener(v->startActivity(new android.content.Intent(this,FluidPreviewActivity.class)));
+        left.addView(fluidPreview,Ui.wide(this,6));
         LinearLayout carGroup=group(left,"Automobile","Auto attiva e gestione del garage",R.drawable.i_car);
         vehicleGroup(carGroup);
         LinearLayout appearance=group(right,"Aspetto","Tema e colori",R.drawable.i_settings);

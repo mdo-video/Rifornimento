@@ -1,13 +1,13 @@
-name: release
+name: Fluid Compose experimental
 on:
   push:
-    branches: [main, master]
+    branches: [fluid-compose]
     paths-ignore:
       - 'web/**'
       - '.github/workflows/web.yml'
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -35,13 +35,6 @@ jobs:
           fi
           [ -n "$B" ] || { echo "build.sh non trovato"; exit 1; }
           echo "PROJ=$(dirname "$B")" >> "$GITHUB_ENV"
-      - name: Ripristina firma esistente
-        run: |
-          if [ ! -f "$PROJ/debug.keystore" ]; then
-            K=$(unzip -Z1 Rifornimento-1_13-sorgenti.zip | awk '/(^|\/)debug[.]keystore$/ {print; exit}')
-            test -n "$K"
-            unzip -p Rifornimento-1_13-sorgenti.zip "$K" > "$PROJ/debug.keystore"
-          fi
       - name: Strumenti Android
         run: sudo apt-get update && sudo apt-get install -y openjdk-21-jdk-headless aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
       - name: Verifica icone condivise
@@ -163,64 +156,22 @@ jobs:
           else
             echo "::warning::Indice CarImages non disponibile; ricerca per sezioni Wikipedia attiva"
           fi
-      - name: Compila
-        run: BROUTER_SOURCE="$GITHUB_WORKSPACE/_brouter" bash "$PROJ/build.sh"
-      - name: Pubblica cataloghi aggiornabili (beta)
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Prepare Gradle dependencies
         run: |
-          set -euo pipefail
-          if [ ! -s "$PROJ/assets/aci2026.tsv" ] || [ ! -s "$PROJ/assets/aci2026-coverage.txt" ]; then
-            echo "::error::Archivio ACI non disponibile: pubblicazione catalogo non verificata"
-            exit 1
-          fi
-          TMP=$(mktemp -d)
-          trap 'rm -rf "$TMP"' EXIT
-          cp "$PROJ/assets/"{tanks.tsv,tanks-license.txt,aci2026.tsv,aci2026-coverage.txt} "$TMP/"
-          # Validate first. A release without an asset is a recoverable initial state,
-          # not a reason to skip publication forever.
-          python3 app/tools/check_catalog_update.py "$TMP"
-          if gh release view catalog-2026-v2 --json assets > "$TMP/release.json" 2>/dev/null; then
-            if python3 -c 'import json,sys;sys.exit(0 if any(a["name"]=="catalogs.zip" for a in json.load(open(sys.argv[1]))["assets"]) else 1)' "$TMP/release.json"; then
-              mkdir "$TMP/previous"
-              gh release download catalog-2026-v2 --pattern catalogs.zip --dir "$TMP/previous"
-              if ! python3 app/tools/check_catalog_update.py "$TMP" "$TMP/previous/catalogs.zip"; then
-                echo "::warning::Catalogo precedente conservato: copertura inferiore"
-                exit 0
-              fi
-            else
-              echo "Release esistente priva del file: inizializzo catalogs.zip"
-            fi
-          else
-            gh release create catalog-2026-v2 --target "$GITHUB_SHA" --prerelease --latest=false --title "Cataloghi Rifornimento 2026 v2 (beta)" --notes "Dati tecnici ODbL con attribuzione inclusa; ACI tabelle annuali convenzionali 2026. Copertura parziale."
-          fi
-          (cd "$TMP" && zip -q catalogs.zip tanks.tsv tanks-license.txt aci2026.tsv aci2026-coverage.txt)
-          gh release upload catalog-2026-v2 "$TMP/catalogs.zip" --clobber
-          mkdir "$TMP/verify"
-          gh release download catalog-2026-v2 --pattern catalogs.zip --dir "$TMP/verify"
-          cmp "$TMP/catalogs.zip" "$TMP/verify/catalogs.zip"
-          echo "Cataloghi online verificati"
-      - name: Legge la versione dal manifest
-        id: ver
-        run: |
-          V=$(grep -o 'versionName="[^"]*"' "$PROJ/AndroidManifest.xml" | head -1 | cut -d'"' -f2)
-          echo "tag=v$V" >> "$GITHUB_OUTPUT"
-      - name: Pubblica la release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.ver.outputs.tag }}
-        run: |
-          NOTES="app/changelog/$TAG.md"
-          python3 app/tools/update_manifest.py "$TAG" "$PROJ/build/Rifornimento.apk" "$NOTES" "$PROJ/build/update.json"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            if [ -f "$NOTES" ]; then
-              gh release edit "$TAG" --notes-file "$NOTES"
-            fi
-            gh release upload "$TAG" "$PROJ/build/Rifornimento.apk" "$PROJ/build/update.json" --clobber
-          else
-            if [ -f "$NOTES" ]; then
-              gh release create "$TAG" "$PROJ/build/Rifornimento.apk" "$PROJ/build/update.json" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --notes-file "$NOTES"
-            else
-              gh release create "$TAG" "$PROJ/build/Rifornimento.apk" "$PROJ/build/update.json" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --generate-notes
-            fi
-          fi
+          test "$PROJ" = app
+          BROUTER_SOURCE="$GITHUB_WORKSPACE/_brouter" bash app/tools/prepare_fluid.sh
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
+      - name: Compile hybrid Android app (debug only)
+        run: gradle -p app assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rifornimento-Fluid-Compose-experimental
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

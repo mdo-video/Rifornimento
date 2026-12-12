@@ -1,0 +1,4 @@
+# Migrazione sperimentale MDO Fluid
+Ramo isolato fluid-compose. Build debug, nessuna release/OTA. La firma stabile non viene utilizzata: non installare sopra l'app in uso e non disinstallare l'app stabile per provarla.
+La Home sperimentale è accessibile da Impostazioni, legge Prefs/History/Garage esistenti, riusa schermate Java. Il file FluidEngine.kt deriva dalla versione Acqua e33f06c735f23721c8ed22131ab0972aa78f80f6, con adattamento del package e rilevamento tema/gradiente neutro. È una copia iniziale, non ancora una dipendenza condivisa. Nessuna onda statica.
+Verifiche richieste: build Gradle, test Java esistenti, prova su emulatore, screenshot, parità delle azioni Home; in seguito libreria condivisa e migrazione delle altre schermate. Il motore Java, BRouter, OCR, dati e firma di produzione restano invariati sul ramo principale.
