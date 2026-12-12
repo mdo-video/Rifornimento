@@ -93,7 +93,7 @@ public class HistoryActivity extends ThemedActivity {
         double month=History.month(entries,now,0);
         int known=0;for(History.Entry e:entries)if(e.time>0)known++;
         LinearLayout metrics=Ui.hero(this);metrics.addView(Ui.text(this,"Spesa questo mese",14,Ui.MUTED));metrics.addView(Ui.value(this,Fuel.e2(month)+" €",true),Ui.wide(this,6));metrics.addView(Ui.text(this,known==0?"Nessuna data disponibile":"Importi con data",13,Ui.MUTED));Ui.rule(metrics,14);
-        metrics.addView(Ui.heading(this,Fuel.e2(History.sum(entries))+" €",20),Ui.wide(this,10));metrics.addView(Ui.text(this,"Totale registrato · "+entries.size()+" rifornimenti",13,Ui.MUTED));c.addView(metrics,Ui.wide(this,12));
+        LinearLayout summary=Ui.row(this);LinearLayout total=Ui.column(this);total.addView(Ui.heading(this,Fuel.e2(History.sum(entries))+" €",22));total.addView(Ui.text(this,"Totale registrato",12,Ui.MUTED));summary.addView(total,new LinearLayout.LayoutParams(0,-2,1));LinearLayout count=Ui.column(this);count.addView(Ui.heading(this,String.valueOf(entries.size()),22));count.addView(Ui.text(this,"Rifornimenti",12,Ui.MUTED));summary.addView(count,new LinearLayout.LayoutParams(0,-2,1));metrics.addView(summary,Ui.wide(this,10));c.addView(metrics,Ui.wide(this,12));
         android.widget.Button add=Ui.button(this,"Registra rifornimento",Ui.FILLED);Ui.icon(add,R.drawable.i_add);add.setOnClickListener(v->{String car=Garage.active(this);RefuelEditor.show(this,null,e->{boolean ok=Prefs.recordRefuel(this,car,e);if(ok)build();return ok;});});c.addView(add,Ui.wide(this,12));
         consumptionCard(c,entries);
         if(!entries.isEmpty()){android.widget.Button export=Ui.button(this,"Esporta registro CSV",Ui.TEXT_ONLY);Ui.icon(export,R.drawable.i_download);export.setOnClickListener(v->exportHistory(entries));c.addView(export,Ui.wide(this,8));}
@@ -135,7 +135,7 @@ public class HistoryActivity extends ThemedActivity {
             row.addView(left,new LinearLayout.LayoutParams(0,-2,1));
             TextView price=Ui.text(this,Fuel.e2(e.euros)+" €",18,Ui.TEXT);price.setTypeface(Ui.medium());row.addView(price);
             row.setFocusable(true);Ui.clickable(row);row.setOnClickListener(v->showEntry(index,e));
-            Ui.rule(records,0);records.addView(row,Ui.wide(this,0));
+            records.addView(row,Ui.wide(this,8));
         }
         if(entries.size()>shown){android.widget.Button more=Ui.button(this,"Mostra altri",Ui.OUTLINED);more.setOnClickListener(new View.OnClickListener(){public void onClick(View v){shown+=30;build();}});records.addView(more,Ui.wide(this,8));}
         page.setNavigation(1);

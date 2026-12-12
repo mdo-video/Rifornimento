@@ -43,10 +43,10 @@ public class SettingsActivity extends ThemedActivity {
     private LinearLayout group(LinearLayout root,final String title,final String subtitle,int icon){
         final LinearLayout body=Ui.column(this);boolean open=expanded.contains(title);body.setVisibility(open?View.VISIBLE:View.GONE);
         body.setPadding(Ui.dp(this,12),Ui.dp(this,4),Ui.dp(this,4),Ui.dp(this,10));
-        android.graphics.drawable.GradientDrawable bg=Ui.shape(this,Ui.CONTAINER,12);body.setBackground(bg);
+        android.graphics.drawable.GradientDrawable bg=Ui.glass(this,Ui.CONTAINER,20);body.setBackground(bg);
         final android.widget.TextView arrow=Ui.text(this,open?"▴":"▾",20,Ui.MUTED);
         LinearLayout header=Ui.settingRow(this,icon,title,subtitle,0,arrow,null);
-        header.setBackground(Ui.ripple(Ui.shape(this,Ui.CONTAINER,14),Ui.shape(this,android.graphics.Color.WHITE,14)));header.setMinimumHeight(Ui.dp(this,64));header.setPadding(Ui.dp(this,12),Ui.dp(this,8),Ui.dp(this,12),Ui.dp(this,8));
+        header.setBackground(Ui.ripple(Ui.glass(this,Ui.CONTAINER,20),Ui.shape(this,android.graphics.Color.WHITE,20)));header.setMinimumHeight(Ui.dp(this,64));header.setPadding(Ui.dp(this,12),Ui.dp(this,8),Ui.dp(this,12),Ui.dp(this,8));
         if(header.getChildCount()>1&&header.getChildAt(1) instanceof LinearLayout){
             LinearLayout mid=(LinearLayout)header.getChildAt(1);if(mid.getChildCount()>0&&mid.getChildAt(0) instanceof android.widget.TextView)((android.widget.TextView)mid.getChildAt(0)).setTextSize(17);
         }
@@ -63,7 +63,7 @@ public class SettingsActivity extends ThemedActivity {
             for(int j=0;j<body.getChildCount();j++){
                 View child=body.getChildAt(j);
                 if(child instanceof LinearLayout&&((LinearLayout)child).getOrientation()==LinearLayout.HORIZONTAL){LinearLayout row=(LinearLayout)child;Ui.plainRow(row);
-                    if(row.getChildCount()>0&&row.getChildAt(0) instanceof android.widget.ImageView){android.widget.ImageView icon=(android.widget.ImageView)row.getChildAt(0);icon.setBackground(null);icon.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this,24),Ui.dp(this,24)));}
+                    if(row.getChildCount()>0&&row.getChildAt(0) instanceof android.widget.ImageView){android.widget.ImageView icon=(android.widget.ImageView)row.getChildAt(0);icon.setBackground(Ui.shape(this,Ui.PRIMARY_CONTAINER,12));icon.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this,36),Ui.dp(this,36)));}
                 }
             }
         }
@@ -87,7 +87,7 @@ public class SettingsActivity extends ThemedActivity {
             });
         }),Ui.wide(this,4));
         appearance.addView(Ui.settingRow(this,R.drawable.i_settings,"Colore di accento",Appearance.accentLabel(this),0,null,v->{
-            Ui.choiceSheet(this,"Colore di accento","Le superfici rimangono neutre in tutti i temi.",new String[]{"Verde menta","Blu","Lavanda"},null,null,Appearance.accent(this),(d,n)->{
+            Ui.choiceSheet(this,"Colore di accento","Personalizza gli accenti del design MDO Fluid.",new String[]{"Verde menta","Blu","Lavanda"},null,null,Appearance.accent(this),(d,n)->{
                 if(Appearance.accent(this)!=n){Appearance.setAccent(this,n);recreate();}
             });
         }),Ui.wide(this,4));

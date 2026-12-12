@@ -93,7 +93,7 @@ public class TripActivity extends ThemedActivity {
         Ui.Page page=Ui.page(this,"Pianifica viaggio",false);
         LinearLayout[] panes=Ui.split(page.content,.43f);
         LinearLayout c=panes[0],plan=panes[1];
-        tripForm=Ui.card(this);c.addView(tripForm);
+        tripForm=Ui.hero(this);c.addView(tripForm);
         tripForm.addView(Ui.heading(this,"Itinerario",17));
         origin=new EditText(this);origin.setSingleLine(true);origin.setHint("Posizione attuale");
         if(getIntent().getBooleanExtra("widget_trip",false)){origin.setText(FuelWidgets.lastTripOrigin(this));round=FuelWidgets.lastTripRound(this);}
@@ -137,8 +137,8 @@ public class TripActivity extends ThemedActivity {
     }
     private LinearLayout addressRow(String label,EditText input,int icon){
         LinearLayout row=Ui.row(this);row.setMinimumHeight(Ui.dp(this,70));
-        ImageView image=new ImageView(this);image.setImageResource(icon);image.setColorFilter(Ui.TEXT);
-        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(Ui.dp(this,24),Ui.dp(this,24));ip.rightMargin=Ui.dp(this,14);row.addView(image,ip);
+        ImageView image=new ImageView(this);image.setImageResource(icon);image.setColorFilter(Ui.ACCENT);image.setScaleType(ImageView.ScaleType.CENTER);image.setBackground(Ui.shape(this,Ui.PRIMARY_CONTAINER,12));
+        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(Ui.dp(this,38),Ui.dp(this,38));ip.rightMargin=Ui.dp(this,14);row.addView(image,ip);
         LinearLayout text=Ui.column(this);text.addView(Ui.text(this,label,13,Ui.MUTED));
         input.setBackground(null);input.setPadding(0,Ui.dp(this,5),0,Ui.dp(this,6));input.setTextSize(19);input.setTextColor(Ui.TEXT);input.setHintTextColor(Ui.TEXT);input.setMinHeight(Ui.dp(this,44));input.setMinimumHeight(Ui.dp(this,44));
         input.setContentDescription(label);text.addView(input,new LinearLayout.LayoutParams(-1,-2));row.addView(text,new LinearLayout.LayoutParams(0,-2,1));return row;

@@ -198,7 +198,7 @@ final class Ui {
 
         p.bar = row(a);
         p.bar.setPadding(dp(a, 4), dp(a, 2), dp(a, 4), dp(a, 2));
-        p.bar.setMinimumHeight(dp(a, 56));
+        p.bar.setMinimumHeight(dp(a, 62));
         if (back) {
             ImageButton b = iconButton(a, R.drawable.i_back, "Indietro", TEXT);
             b.setOnClickListener(new View.OnClickListener() {
@@ -208,8 +208,8 @@ final class Ui {
             });
             p.bar.addView(b);
         }
-        p.title = text(a, title, back ? 21 : 26, TEXT);
-        p.title.setTypeface(medium());
+        p.title = text(a, title, back ? 23 : 30, TEXT);
+        p.title.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
         p.title.setSingleLine(true);
         p.title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         p.title.setPadding(dp(a, back ? 4 : 12), 0, dp(a, 8), 0);
@@ -218,7 +218,7 @@ final class Ui {
 
         ScrollView scroll = new AdaptiveScroll(a);
         p.content = column(a);
-        p.content.setPadding(dp(a, 16), dp(a, 8), dp(a, 16), dp(a, 20));
+        p.content.setPadding(dp(a, 16), dp(a, 10), dp(a, 16), dp(a, 24));
         scroll.setClipToPadding(false);
         scroll.setFillViewport(true);
         scroll.addView(p.content);
@@ -226,7 +226,7 @@ final class Ui {
 
         p.bottom = row(a);
         p.bottom.setBackgroundColor(SURFACE);
-        p.bottom.setPadding(dp(a, 12), dp(a, 4), dp(a, 12), dp(a, 8));
+        p.bottom.setPadding(dp(a, 12), dp(a, 7), dp(a, 12), dp(a, 9));
         p.bottom.setVisibility(View.GONE);
         column.addView(p.bottom, new LinearLayout.LayoutParams(-1, -2));
 
@@ -257,8 +257,8 @@ final class Ui {
             image.setColorFilter(i==tab?ACCENT:MUTED);
             image.setScaleType(ImageView.ScaleType.CENTER);
             
-            item.addView(image,new LinearLayout.LayoutParams(dp(a,64),dp(a,32)));
-            TextView label=text(a,names[i],12,i==tab?ACCENT:TEXT);if(i==tab)label.setTypeface(medium());label.setPadding(0,dp(a,4),0,0);
+            item.addView(image,new LinearLayout.LayoutParams(dp(a,28),dp(a,26)));
+            TextView label=text(a,names[i],11,i==tab?ACCENT:MUTED);if(i==tab)label.setTypeface(medium());label.setPadding(0,dp(a,4),0,0);
             label.setMaxLines(2);label.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
             label.setGravity(Gravity.CENTER);
             item.addView(label,new LinearLayout.LayoutParams(-1,-2));
@@ -334,6 +334,30 @@ final class Ui {
     static TextView heading(Context c,String title,int sp){TextView v=text(c,title,sp,TEXT);v.setTypeface(medium());return v;}
     static TextView value(Context c,String value,boolean primary){TextView v=text(c,value,primary?38:24,TEXT);v.setTypeface(medium());return v;}
     static LinearLayout hero(Context c){LinearLayout l=card(c);l.setPadding(dp(c,16),dp(c,16),dp(c,16),dp(c,16));GradientDrawable fill=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{HERO,blend(HERO,ACCENT,light?.08f:.13f)});fill.setCornerRadius(dp(c,24));fill.setStroke(dp(c,1),OUTLINE_VARIANT);l.setBackground(fill);return l;}
+    /** Read-only gauge: unknown levels show an empty track, never a fake percentage. */
+    static View fuelRing(Context c,int percent){
+        final int value=percent<0?-1:Math.min(100,percent);
+        final int track=OUTLINE_VARIANT,color=value>=0&&value<=15?WARNING:ACCENT,textColor=TEXT,muted=MUTED;
+        View ring=new View(c){
+            final android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            final android.graphics.RectF arc=new android.graphics.RectF();
+            @Override protected void onDraw(android.graphics.Canvas canvas){
+                super.onDraw(canvas);
+                float x=getWidth()/2f,y=getHeight()/2f,stroke=dp(c,8),r=Math.min(x,y)-stroke;
+                if(r<=0)return;
+                arc.set(x-r,y-r,x+r,y+r);
+                p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(stroke);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                p.setColor(track);canvas.drawCircle(x,y,r,p);
+                if(value>0){p.setColor(color);canvas.drawArc(arc,-90,360f*value/100f,false,p);}
+                p.setStyle(android.graphics.Paint.Style.FILL);p.setTextAlign(android.graphics.Paint.Align.CENTER);
+                p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextSize(25*c.getResources().getDisplayMetrics().scaledDensity);
+                p.setColor(textColor);canvas.drawText(value<0?"—":value+"%",x,y+dp(c,1),p);
+                p.setTextSize(11*c.getResources().getDisplayMetrics().scaledDensity);p.setColor(muted);canvas.drawText("Serbatoio",x,y+dp(c,18),p);
+            }
+        };
+        ring.setContentDescription(percent<0?"Livello non impostato":"Serbatoio "+value+" per cento");
+        return ring;
+    }
     // Shared determinate fuel indicator: round track with exact symmetric insets.
     static View meter(Context c,int percent,int color){
         final int value=Math.max(0,Math.min(100,percent)),track=OUTLINE_VARIANT;
@@ -390,7 +414,7 @@ final class Ui {
 
     static LinearLayout card(Context c) {
         LinearLayout l = column(c);
-        int p = dp(c, 12);
+        int p = dp(c, 14);
         l.setPadding(p, p, p, p);
         l.setBackground(glass(c, CONTAINER, 20));
         return l;
@@ -408,7 +432,7 @@ final class Ui {
     static void clickable(View v) {
         Context c = v.getContext();
         v.setClickable(true);
-        v.setBackground(ripple(shape(c, CONTAINER, 16), shape(c, Color.WHITE, 16)));
+        v.setBackground(ripple(glass(c, CONTAINER, 20), shape(c, Color.WHITE, 20)));
     }
 
     // ---------- Pulsanti, chip, icone ----------
@@ -604,13 +628,13 @@ final class Ui {
         }
         ImageView i = new ImageView(c);
         i.setImageResource(icon);
-        i.setColorFilter(tint == DANGER ? DANGER : MUTED);
+        i.setColorFilter(tint == DANGER ? DANGER : ACCENT);
         i.setScaleType(ImageView.ScaleType.CENTER);
-        if(tint==DANGER)i.setBackground(shape(c,DANGER_BG,16));
-        r.addView(i, new LinearLayout.LayoutParams(dp(c, tint==DANGER?32:28), dp(c, tint==DANGER?32:28)));
+        i.setBackground(shape(c,tint==DANGER?DANGER_BG:PRIMARY_CONTAINER,12));
+        r.addView(i, new LinearLayout.LayoutParams(dp(c,38), dp(c,38)));
         LinearLayout mid = column(c);
         mid.setPadding(dp(c, 12), 0, dp(c, 8), 0);
-        TextView h = text(c, headline, 15, tint == DANGER ? DANGER : TEXT);
+        TextView h = text(c, headline, 16, tint == DANGER ? DANGER : TEXT);
         h.setTypeface(medium());mid.addView(h);
         if (supporting != null && supporting.length() > 0) {
             TextView sp = text(c, supporting, 13, MUTED);
