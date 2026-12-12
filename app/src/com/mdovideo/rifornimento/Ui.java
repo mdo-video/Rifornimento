@@ -257,14 +257,18 @@ final class Ui {
             image.setColorFilter(i==tab?ACCENT:MUTED);
             image.setScaleType(ImageView.ScaleType.CENTER);
             
-            item.addView(image,new LinearLayout.LayoutParams(dp(a,28),dp(a,26)));
+            FrameLayout iconWell=new FrameLayout(a);
+            if(i==tab)iconWell.setBackground(shape(a,PRIMARY_CONTAINER,16));
+            FrameLayout.LayoutParams glyphParams=new FrameLayout.LayoutParams(dp(a,24),dp(a,24),Gravity.CENTER);
+            iconWell.addView(image,glyphParams);
+            item.addView(iconWell,new LinearLayout.LayoutParams(dp(a,52),dp(a,30)));
             TextView label=text(a,names[i],11,i==tab?ACCENT:MUTED);if(i==tab)label.setTypeface(medium());label.setPadding(0,dp(a,4),0,0);
             label.setMaxLines(2);label.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
             label.setGravity(Gravity.CENTER);
             item.addView(label,new LinearLayout.LayoutParams(-1,-2));
             item.setContentDescription(names[i]+(i==tab?", selezionato":""));
             item.setFocusable(true);item.setSelected(i==tab);
-            item.setBackground(ripple(i==tab?shape(a,PRIMARY_CONTAINER,20):null,shape(a,Color.WHITE,20)));
+            item.setBackground(ripple(null,shape(a,Color.WHITE,20)));
             item.setOnClickListener(new View.OnClickListener(){public void onClick(View view){
                 if(dest==tab)return;
                 Class<?> target=dest==0?MainActivity.class:dest==1?HistoryActivity.class:dest==2?TripActivity.class:SettingsActivity.class;
@@ -333,7 +337,7 @@ final class Ui {
     static LinearLayout recommended(Context c){LinearLayout l=card(c);GradientDrawable bg=shape(c,CONTAINER,24);bg.setStroke(dp(c,1),SUCCESS_BORDER);l.setBackground(bg);return l;}
     static TextView heading(Context c,String title,int sp){TextView v=text(c,title,sp,TEXT);v.setTypeface(medium());return v;}
     static TextView value(Context c,String value,boolean primary){TextView v=text(c,value,primary?38:24,TEXT);v.setTypeface(medium());return v;}
-    static LinearLayout hero(Context c){LinearLayout l=card(c);l.setPadding(dp(c,16),dp(c,16),dp(c,16),dp(c,16));GradientDrawable fill=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{HERO,blend(HERO,ACCENT,light?.08f:.13f)});fill.setCornerRadius(dp(c,24));fill.setStroke(dp(c,1),OUTLINE_VARIANT);l.setBackground(fill);return l;}
+    static LinearLayout hero(Context c){LinearLayout l=card(c);l.setPadding(dp(c,16),dp(c,16),dp(c,16),dp(c,16));l.setBackground(FluidEngine.panel(c,HERO,SURFACE,ACCENT,OUTLINE_VARIANT,24,light,true));return l;}
     /** Read-only gauge: unknown levels show an empty track, never a fake percentage. */
     static View fuelRing(Context c,int percent){
         final int value=percent<0?-1:Math.min(100,percent);
@@ -348,7 +352,7 @@ final class Ui {
                 arc.set(x-r,y-r,x+r,y+r);
                 p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(stroke);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
                 p.setColor(track);canvas.drawCircle(x,y,r,p);
-                if(value>0){p.setColor(color);canvas.drawArc(arc,-90,360f*value/100f,false,p);}
+                if(value>0){p.setColor(color);p.setShader(FluidEngine.progressGradient(getWidth(),getHeight(),color,light));canvas.drawArc(arc,-90,360f*value/100f,false,p);p.setShader(null);}
                 p.setStyle(android.graphics.Paint.Style.FILL);p.setTextAlign(android.graphics.Paint.Align.CENTER);
                 p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextSize(25*c.getResources().getDisplayMetrics().scaledDensity);
                 p.setColor(textColor);canvas.drawText(value<0?"—":value+"%",x,y+dp(c,1),p);
@@ -376,7 +380,7 @@ final class Ui {
                     if(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL)bounds.set(right-amount,top,right,bottom);
                     else bounds.set(left,top,left+amount,bottom);
                     float r=Math.min(radius,amount/2f);
-                    paint.setColor(color);canvas.drawRoundRect(bounds,r,r,paint);
+                    paint.setColor(color);paint.setShader(FluidEngine.progressGradient(right-left,bottom-top,color,light));canvas.drawRoundRect(bounds,r,r,paint);paint.setShader(null);
                 }
             }
         };
@@ -406,7 +410,7 @@ final class Ui {
     }
 
     // MDO Fluid 1.0: soft borders, opaque surfaces for predictable performance.
-    static GradientDrawable glass(Context c,int color,int radiusDp){GradientDrawable g=shape(c,color,radiusDp);g.setStroke(dp(c,1),OUTLINE_VARIANT);return g;}
+    static GradientDrawable glass(Context c,int color,int radiusDp){return FluidEngine.panel(c,color,SURFACE,ACCENT,OUTLINE_VARIANT,radiusDp,light,false);}
 
     static Drawable ripple(Drawable content, Drawable mask) {
         return new RippleDrawable(ColorStateList.valueOf(light?0x19000000:0x26FFFFFF), content, mask);
@@ -421,7 +425,7 @@ final class Ui {
     }
 
     static LinearLayout shortcut(Context c,int icon,String title,View.OnClickListener action){
-        LinearLayout tile=column(c);tile.setGravity(Gravity.CENTER);tile.setMinimumHeight(dp(c,72));
+        LinearLayout tile=column(c);tile.setGravity(Gravity.CENTER);tile.setMinimumHeight(dp(c,68));
         tile.setPadding(dp(c,4),dp(c,10),dp(c,4),dp(c,10));
         ImageView glyph=new ImageView(c);glyph.setImageResource(icon);glyph.setColorFilter(ACCENT);
         tile.addView(glyph,new LinearLayout.LayoutParams(dp(c,24),dp(c,24)));

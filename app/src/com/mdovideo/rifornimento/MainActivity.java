@@ -1046,9 +1046,11 @@ public class MainActivity extends ThemedActivity {
         int range=dual?Prefs.combinedRange(this):Prefs.rangeKm(this);
         LinearLayout fuelHero=Ui.hero(this);
         LinearLayout rangeRow=Ui.row(this);
-        if(!dual && getResources().getConfiguration().screenWidthDp>=340 && getResources().getConfiguration().fontScale<=1.2f){
+        boolean ringVisible=!dual && getResources().getConfiguration().screenWidthDp>=340 && getResources().getConfiguration().fontScale<=1.2f;
+        if(ringVisible){
             View gauge=Ui.fuelRing(this,Prefs.fillLevelFor(this,fuel));
-            rangeRow.addView(gauge,new LinearLayout.LayoutParams(Ui.dp(this,112),Ui.dp(this,112)));
+            rangeRow.addView(gauge,new LinearLayout.LayoutParams(Ui.dp(this,124),Ui.dp(this,124)));
+            View line=new View(this);line.setBackgroundColor(Ui.OUTLINE_VARIANT);LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(Ui.dp(this,1),Ui.dp(this,82));divider.leftMargin=Ui.dp(this,8);rangeRow.addView(line,divider);
         }
         LinearLayout rangeText=Ui.column(this);rangeText.setPadding(Ui.dp(this,12),0,0,0);
         rangeText.addView(Ui.text(this,"Autonomia "+(dual?"complessiva ":"")+"stimata",14,Ui.MUTED));
@@ -1067,8 +1069,8 @@ public class MainActivity extends ThemedActivity {
             if(dual)tile.addView(Ui.text(this,r<0?"Da configurare":"≈ "+r+" km",12,Ui.MUTED),Ui.wide(this,4));
             final int selected=f;tile.setMinimumHeight(Ui.dp(this,48));tile.setFocusable(true);tile.setContentDescription(Fuel.NAMES[f]+", aggiorna livello");Ui.clickable(tile);tile.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12));tile.setOnClickListener(v->{if(selected==Prefs.fuel(this))levelDialog();else VehicleParameters.pickLevel(this,selected,()->render());});tanks.addView(tile,Ui.wide(this,dual&&tanks.getChildCount()>0?8:0));
         }
-        fuelHero.addView(tanks,Ui.wide(this,12));
-        Button photoLevel=Ui.button(this,dual?"Leggi indicatore "+Fuel.NAMES[fuel]+" da foto":"Leggi livello da foto",Ui.TEXT_ONLY);
+        if(!ringVisible)fuelHero.addView(tanks,Ui.wide(this,12));
+        Button photoLevel=Ui.button(this,dual?"Leggi indicatore "+Fuel.NAMES[fuel]+" da foto":"Aggiorna livello · anche da foto",Ui.TEXT_ONLY);
         photoLevel.setOnClickListener(v->levelDialog());fuelHero.addView(photoLevel,Ui.wide(this,2));
         if(dual&&!Prefs.completeRange(this))statePane.addView(Ui.text(this,"Autonomia parziale: completa i dati dei serbatoi nel Garage.",12,Ui.MUTED),Ui.wide(this,4));
         if(range==0)statePane.addView(Ui.text(this,"Autonomia esaurita secondo i livelli indicati.",13,Ui.DANGER),Ui.wide(this,4));
@@ -1086,11 +1088,9 @@ public class MainActivity extends ThemedActivity {
         // Compact secondary content: keep the mockup's vehicle controls as the Home focus.
         LinearLayout expenses=Ui.card(this);
         List<History.Entry> entries=Prefs.history(this);double month=History.month(entries,System.currentTimeMillis(),0);
-        expenses.addView(Ui.text(this,"Spesa carburante · questo mese",13,Ui.MUTED));
-        LinearLayout expenseRow=Ui.row(this);
-        expenseRow.addView(Ui.heading(this,Fuel.e2(month)+" €",24),new LinearLayout.LayoutParams(0,-2,1));
-        Button history=Ui.button(this,"Storico",Ui.TEXT_ONLY);history.setOnClickListener(v->startActivity(new Intent(this,HistoryActivity.class)));expenseRow.addView(history);
-        expenses.addView(expenseRow,Ui.wide(this,3));col.addView(expenses,Ui.wide(this,12));
+        LinearLayout summary=Ui.settingRow(this,R.drawable.i_trend,"Spesa questo mese","Apri lo storico",0,
+            Ui.heading(this,Fuel.e2(month)+" €",20),v->startActivity(new Intent(this,HistoryActivity.class)));
+        expenses.addView(summary);col.addView(expenses,Ui.wide(this,12));
         right.addView(Ui.heading(this,"Dove rifornirti",18),Ui.wide(this,expanded?18:4));
         double budget=Prefs.budget(this);String basis=isFullTank()?"Pieno":Fuel.e2(budget)+" € di budget";
         LinearLayout scope=Ui.row(this);scope.addView(Ui.text(this,Fuel.NAMES[fuel]+" · "+basis,14,Ui.MUTED),new LinearLayout.LayoutParams(0,-2,1));Button edit=Ui.button(this,"Modifica",Ui.TEXT_ONLY);edit.setOnClickListener(v->openComparison());scope.addView(edit,new LinearLayout.LayoutParams(-2,-2));right.addView(scope);
