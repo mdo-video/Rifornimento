@@ -50,9 +50,10 @@ object FluidCompose {
             Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val circle=labels.size==1 && maxWidth>=230.dp && LocalDensity.current.fontScale<=1.2f
+                    val ringSize=(maxWidth*.37f).coerceIn(76.dp,144.dp)
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         if(circle) {
-                            val size=(maxWidth*.37f).coerceIn(76.dp,144.dp)
+                            val size=ringSize
                             FluidEngine.Ring((levels[0]/100f).coerceIn(0f,1f),Modifier.size(size).clickable { edit.accept(0) }) {
                                 Column(horizontalAlignment=Alignment.CenterHorizontally) {
                                     Icon(painterResource(R.drawable.i_fuel),null,tint=cs.primary,modifier=Modifier.size(20.dp))
