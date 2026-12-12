@@ -1,4 +1,4 @@
-package com.mdovideo.rifornimento.fluid
+package com.mdovideo.fluid
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -29,7 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /** Render-driven primitives. Static gradients only, native text/layout and accessibility. */
-internal object FluidEngine {
+object FluidEngine {
     @Composable
     fun Panel(modifier: Modifier = Modifier, radius: Dp = 22.dp, hero: Boolean = false,
               content: @Composable BoxScope.() -> Unit) {
@@ -76,7 +76,7 @@ internal object FluidEngine {
                         -90f,360f*amount,false,Offset(inset,inset),extent,style=Stroke(stroke,cap=StrokeCap.Round))
                 }
             }
-            content()
+            CompositionLocalProvider(LocalContentColor provides cs.onSurface) { content() }
         }
     }
 

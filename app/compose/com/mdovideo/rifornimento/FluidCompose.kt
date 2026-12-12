@@ -23,7 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.mdovideo.rifornimento.fluid.FluidEngine
+import com.mdovideo.fluid.FluidEngine
 
 /** Compose islands inside the existing activities; all actions call the original Java handlers. */
 object FluidCompose {
