@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,7 +39,9 @@ object FluidCompose {
             surfaceContainer=Color(Ui.CONTAINER),onSurface=Color(Ui.TEXT),onBackground=Color(Ui.TEXT),
             onSurfaceVariant=Color(Ui.MUTED),outlineVariant=Color(Ui.OUTLINE_VARIANT)
         )
-        MaterialTheme(colorScheme=cs,shapes=Shapes(large=RoundedCornerShape(20.dp),extraLarge=RoundedCornerShape(28.dp)),content=content)
+        MaterialTheme(colorScheme=cs,shapes=Shapes(large=RoundedCornerShape(20.dp),extraLarge=RoundedCornerShape(28.dp))) {
+            CompositionLocalProvider(LocalContentColor provides cs.onSurface) { content() }
+        }
     }
     private fun view(context:Context, content:@Composable ()->Unit):View = ComposeView(context).apply {
         setContent { Theme { content() } }
@@ -47,17 +50,17 @@ object FluidCompose {
                         photo:Runnable, edit:IntConsumer):View = view(context) {
         val cs=MaterialTheme.colorScheme
         FluidEngine.Panel(Modifier.fillMaxWidth(),radius=24.dp,hero=true) {
-            Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val circle=labels.size==1 && maxWidth>=230.dp && LocalDensity.current.fontScale<=1.2f
-                    val ringSize=(maxWidth*.37f).coerceIn(76.dp,144.dp)
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(12.dp)) {
+                val circle=labels.size==1 && maxWidth>=230.dp && LocalDensity.current.fontScale<=1.2f
+                val ringSize=(maxWidth*.37f).coerceIn(76.dp,144.dp)
+                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         if(circle) {
                             val size=ringSize
                             FluidEngine.Ring((levels[0]/100f).coerceIn(0f,1f),Modifier.size(size).clickable { edit.accept(0) }) {
                                 Column(horizontalAlignment=Alignment.CenterHorizontally) {
                                     Icon(painterResource(R.drawable.i_fuel),null,tint=cs.primary,modifier=Modifier.size(20.dp))
-                                    Text(if(levels[0]<0)"—" else "${levels[0]}%",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                                    Text(if(levels[0]<0)"—" else "${levels[0]}%",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=cs.onSurface)
                                     Text(labels[0],style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant)
                                 }
                             }
@@ -65,27 +68,24 @@ object FluidCompose {
                         }
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                             Text(if(labels.size>1)"Autonomia complessiva" else "Autonomia stimata",style=MaterialTheme.typography.labelMedium,color=cs.onSurfaceVariant)
-                            Text(range,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
+                            Text(range,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=cs.onSurface)
                             if(circle && levels[0]>=0) FluidEngine.Meter(levels[0]/100f,Modifier.fillMaxWidth())
                             if(circle && levels[0] in 0..15) Text("Riserva",color=Color(Ui.WARNING),style=MaterialTheme.typography.labelMedium)
                         }
                     }
-                    if(!circle) {
-                        // Levels stay separately editable for dual-fuel vehicles.
-                    }
-                }
-                if(labels.size!=1 || LocalDensity.current.fontScale>1.2f) labels.forEachIndexed { index,label ->
+                if(!circle) labels.forEachIndexed { index,label ->
                     FluidEngine.Panel(Modifier.fillMaxWidth().clickable { edit.accept(index) },radius=16.dp) {
                         Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Row { Text(label,Modifier.weight(1f),fontWeight=FontWeight.Medium);Text(if(levels[index]<0)"—" else "${levels[index]}%") }
+                            Row { Text(label,Modifier.weight(1f),fontWeight=FontWeight.Medium,color=cs.onSurface);Text(if(levels[index]<0)"—" else "${levels[index]}%",color=cs.onSurface) }
                             if(levels[index]>=0) FluidEngine.Meter(levels[index]/100f,Modifier.fillMaxWidth())
                             Text(if(ranges[index]<0)"Da configurare" else "≈ ${ranges[index]} km",style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant)
                             if(levels[index] in 0..15) Text("Riserva",color=Color(Ui.WARNING),style=MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
-                TextButton(onClick={photo.run()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
-                    Text("Aggiorna livello · anche da foto",textAlign=TextAlign.Center)
+                TextButton(onClick={photo.run()},modifier=Modifier.fillMaxWidth().heightIn(min=44.dp),contentPadding=PaddingValues(horizontal=8.dp,vertical=4.dp)) {
+                    Text("Aggiorna livello · anche da foto",textAlign=TextAlign.Center,color=cs.primary)
+                }
                 }
             }
         }

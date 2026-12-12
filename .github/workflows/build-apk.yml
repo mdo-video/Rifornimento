@@ -180,13 +180,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/stable-previous
-          gh release download v1.84 --pattern Rifornimento.apk --dir /tmp/stable-previous
+          gh release download v1.85 --pattern Rifornimento.apk --dir /tmp/stable-previous
           OLD=$(apksigner verify --print-certs /tmp/stable-previous/Rifornimento.apk | grep 'certificate SHA-256 digest' | sort)
           NEW=$(apksigner verify --print-certs "$PROJ/build/Rifornimento.apk" | grep 'certificate SHA-256 digest' | sort)
           test -n "$OLD"
           test "$OLD" = "$NEW"
           AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
-          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='144' versionName='1.85'"
+          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='145' versionName='1.86'"
           echo "Firma, package e versione compatibili"
       - name: Pubblica cataloghi aggiornabili (beta)
         env:
