@@ -67,17 +67,17 @@ final class Ui {
         light=Appearance.isLight(c);
         // Neutral surfaces: changing the accent never recolors the whole screen.
         if(light){
-            SURFACE=Color.parseColor("#F8F9F8");CONTAINER=Color.parseColor("#EEF0EF");CONTAINER_HIGH=Color.parseColor("#E5E8E6");CONTAINER_HIGHEST=Color.parseColor("#DDE1DE");
+            SURFACE=Color.parseColor("#F3F7F4");CONTAINER=Color.parseColor("#FFFFFF");CONTAINER_HIGH=Color.parseColor("#E7F0EA");CONTAINER_HIGHEST=Color.parseColor("#DCE9DF");
             TEXT=Color.parseColor("#1B1E1C");MUTED=Color.parseColor("#525954");OUTLINE=Color.parseColor("#68716B");OUTLINE_VARIANT=Color.parseColor("#D1D7D3");
             SUCCESS=Color.parseColor("#236B40");SUCCESS_BORDER=Color.parseColor("#528C65");SUCCESS_BG=Color.parseColor("#E1F1E5");WARNING=Color.parseColor("#865000");WARNING_BG=Color.parseColor("#F7E7CE");DANGER=Color.parseColor("#B3261E");DANGER_BG=Color.parseColor("#F9DEDC");
         }else{
-            SURFACE=Color.parseColor("#121414");CONTAINER=Color.parseColor("#222625");CONTAINER_HIGH=Color.parseColor("#292D2C");CONTAINER_HIGHEST=Color.parseColor("#353A38");
-            TEXT=Color.parseColor("#F0F3F0");MUTED=Color.parseColor("#B7BEB9");OUTLINE=Color.parseColor("#89918B");OUTLINE_VARIANT=Color.parseColor("#3A413C");
+            SURFACE=Color.parseColor("#0C1915");CONTAINER=Color.parseColor("#172A23");CONTAINER_HIGH=Color.parseColor("#20382D");CONTAINER_HIGHEST=Color.parseColor("#294437");
+            TEXT=Color.parseColor("#F1F6F3");MUTED=Color.parseColor("#B4C7BC");OUTLINE=Color.parseColor("#89918B");OUTLINE_VARIANT=Color.parseColor("#304A3D");
             SUCCESS=Color.parseColor("#81C995");SUCCESS_BORDER=Color.parseColor("#477B58");SUCCESS_BG=Color.parseColor("#1F4A33");WARNING=Color.parseColor("#F5B971");WARNING_BG=Color.parseColor("#4A3A22");DANGER=Color.parseColor("#FFB4AB");DANGER_BG=Color.parseColor("#5C2B27");
         }
         int accent=Appearance.accent(c);
-        String[] day={"#24683F","#305DA8","#6545A4"};
-        String[] night={"#99E5AB","#A8C7FA","#D0BCFF"};
+        String[] day={"#176B45","#305DA8","#6545A4"};
+        String[] night={"#65D6A0","#A8C7FA","#D0BCFF"};
         String[] onNight={"#103D22","#062E6F","#381E72"};
         ACCENT=Color.parseColor((light?day:night)[accent]);
         ON_ACCENT=light?Color.WHITE:Color.parseColor(onNight[accent]);
@@ -238,8 +238,8 @@ final class Ui {
     static void navigation(final Activity a, LinearLayout parent, int selected) {navigation(a,parent,selected,false);}
     private static void navigation(final Activity a, LinearLayout parent, int selected,boolean rail) {
         LinearLayout panel=column(a);
-        panel.setBackground(shape(a,SURFACE,rail?16:0));
-        panel.setPadding(dp(a,rail?4:10),dp(a,rail?12:6),dp(a,rail?4:10),dp(a,rail?12:8));
+        panel.setBackground(glass(a,CONTAINER,rail?22:26));
+        panel.setPadding(dp(a,rail?4:5),dp(a,rail?12:5),dp(a,rail?4:5),dp(a,rail?12:5));
         LinearLayout nav=rail?column(a):row(a);nav.setGravity(Gravity.CENTER);
         panel.addView(nav,new LinearLayout.LayoutParams(-1,-2));
         a.getWindow().setNavigationBarColor(light&&android.os.Build.VERSION.SDK_INT<26?Color.BLACK:SURFACE);
@@ -254,9 +254,9 @@ final class Ui {
             item.setPadding(0,dp(a,3),0,dp(a,3));
             ImageView image=new ImageView(a);
             image.setImageResource(icons[i]);
-            image.setColorFilter(i==tab?ON_ACCENT:TEXT);
+            image.setColorFilter(i==tab?ACCENT:MUTED);
             image.setScaleType(ImageView.ScaleType.CENTER);
-            if(i==tab)image.setBackground(shape(a,NAV_ACTIVE,18));
+            
             item.addView(image,new LinearLayout.LayoutParams(dp(a,64),dp(a,32)));
             TextView label=text(a,names[i],12,i==tab?ACCENT:TEXT);if(i==tab)label.setTypeface(medium());label.setPadding(0,dp(a,4),0,0);
             label.setMaxLines(2);label.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
@@ -264,7 +264,7 @@ final class Ui {
             item.addView(label,new LinearLayout.LayoutParams(-1,-2));
             item.setContentDescription(names[i]+(i==tab?", selezionato":""));
             item.setFocusable(true);item.setSelected(i==tab);
-            item.setBackground(ripple(null,shape(a,Color.WHITE,16)));
+            item.setBackground(ripple(i==tab?shape(a,PRIMARY_CONTAINER,20):null,shape(a,Color.WHITE,20)));
             item.setOnClickListener(new View.OnClickListener(){public void onClick(View view){
                 if(dest==tab)return;
                 Class<?> target=dest==0?MainActivity.class:dest==1?HistoryActivity.class:dest==2?TripActivity.class:SettingsActivity.class;
@@ -333,7 +333,7 @@ final class Ui {
     static LinearLayout recommended(Context c){LinearLayout l=card(c);GradientDrawable bg=shape(c,CONTAINER,24);bg.setStroke(dp(c,1),SUCCESS_BORDER);l.setBackground(bg);return l;}
     static TextView heading(Context c,String title,int sp){TextView v=text(c,title,sp,TEXT);v.setTypeface(medium());return v;}
     static TextView value(Context c,String value,boolean primary){TextView v=text(c,value,primary?38:24,TEXT);v.setTypeface(medium());return v;}
-    static LinearLayout hero(Context c){LinearLayout l=card(c);l.setPadding(dp(c,16),dp(c,16),dp(c,16),dp(c,16));l.setBackground(shape(c,HERO,24));return l;}
+    static LinearLayout hero(Context c){LinearLayout l=card(c);l.setPadding(dp(c,16),dp(c,16),dp(c,16),dp(c,16));GradientDrawable fill=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{HERO,blend(HERO,ACCENT,light?.08f:.13f)});fill.setCornerRadius(dp(c,24));fill.setStroke(dp(c,1),OUTLINE_VARIANT);l.setBackground(fill);return l;}
     // Shared determinate fuel indicator: round track with exact symmetric insets.
     static View meter(Context c,int percent,int color){
         final int value=Math.max(0,Math.min(100,percent)),track=OUTLINE_VARIANT;
@@ -381,6 +381,9 @@ final class Ui {
         return g;
     }
 
+    // MDO Fluid 1.0: soft borders, opaque surfaces for predictable performance.
+    static GradientDrawable glass(Context c,int color,int radiusDp){GradientDrawable g=shape(c,color,radiusDp);g.setStroke(dp(c,1),OUTLINE_VARIANT);return g;}
+
     static Drawable ripple(Drawable content, Drawable mask) {
         return new RippleDrawable(ColorStateList.valueOf(light?0x19000000:0x26FFFFFF), content, mask);
     }
@@ -389,7 +392,7 @@ final class Ui {
         LinearLayout l = column(c);
         int p = dp(c, 12);
         l.setPadding(p, p, p, p);
-        l.setBackground(shape(c, CONTAINER, 14));
+        l.setBackground(glass(c, CONTAINER, 20));
         return l;
     }
 
@@ -399,7 +402,7 @@ final class Ui {
         ImageView glyph=new ImageView(c);glyph.setImageResource(icon);glyph.setColorFilter(ACCENT);
         tile.addView(glyph,new LinearLayout.LayoutParams(dp(c,24),dp(c,24)));
         TextView label=text(c,title,12,TEXT);label.setGravity(Gravity.CENTER);tile.addView(label,wide(c,6));
-        tile.setBackground(ripple(shape(c,CONTAINER,14),shape(c,Color.WHITE,14)));
+        tile.setBackground(ripple(glass(c,CONTAINER,18),shape(c,Color.WHITE,18)));
         tile.setFocusable(true);tile.setContentDescription(title);tile.setOnClickListener(action);return tile;
     }
     static void clickable(View v) {
