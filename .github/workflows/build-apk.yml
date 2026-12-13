@@ -51,6 +51,11 @@ jobs:
           mkdir -p /tmp/action-tests
           javac -encoding UTF-8 -d /tmp/action-tests "$PROJ/src/com/mdovideo/rifornimento/ActionGeometry.java" "$PROJ/tests/ActionGeometryTest.java"
           java -cp /tmp/action-tests com.mdovideo.rifornimento.ActionGeometryTest
+      - name: Test parser OBD
+        run: |
+          mkdir -p /tmp/obd-test
+          javac -encoding UTF-8 -d /tmp/obd-test "$PROJ/src/com/mdovideo/rifornimento/ObdData.java" "$PROJ/tests/ObdDataTest.java"
+          java -cp /tmp/obd-test com.mdovideo.rifornimento.ObdDataTest
       - name: Test logiche Java
         run: |
           mkdir -p /tmp/rifornimento-tests
@@ -190,7 +195,7 @@ jobs:
           test -n "$OLD"
           test "$OLD" = "$NEW"
           AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
-          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='147' versionName='1.88'"
+          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='148' versionName='1.89'"
           echo "Firma, package e versione compatibili"
       - name: Pubblica cataloghi aggiornabili (beta)
         env:

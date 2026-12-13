@@ -126,6 +126,9 @@ public class GarageActivity extends ThemedActivity {
         if(dual&&!Prefs.completeRange(this))state.addView(Ui.text(this,"Stima parziale: alcuni dati non sono disponibili.",12,Ui.MUTED),Ui.wide(this,4));
         if(combined==0)state.addView(Ui.text(this,"Autonomia esaurita secondo i dati inseriti.",13,Ui.DANGER),Ui.wide(this,4));
         left.addView(state);
+        LinearLayout obd=Ui.card(this);
+        row(obd,R.drawable.i_car,"Diagnostica OBD","ELM327 · verifica dati della centralina",()->startActivity(new Intent(this,ObdActivity.class)));
+        left.addView(obd);
         Ui.section(left,dual?"Serbatoi":"Serbatoio");
         LinearLayout tanks=Ui.card(this);
         tanks.addView(Ui.text(this,"Tocca un serbatoio per aggiornare il livello.",13,Ui.MUTED));
