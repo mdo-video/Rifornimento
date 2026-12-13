@@ -57,7 +57,7 @@ object FluidCompose {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         if(circle) {
                             val size=ringSize
-                            FluidEngine.Ring((levels[0]/100f).coerceIn(0f,1f),Modifier.size(size).clickable { edit.accept(0) }) {
+                            FluidEngine.Ring((levels[0]/100f).coerceIn(0f,1f),Modifier.size(size).clickable(role=Role.Button,onClickLabel="Modifica livello " + labels[0]) { edit.accept(0) }) {
                                 Column(horizontalAlignment=Alignment.CenterHorizontally) {
                                     Icon(painterResource(R.drawable.i_fuel),null,tint=cs.primary,modifier=Modifier.size(20.dp))
                                     Text(if(levels[0]<0)"—" else "${levels[0]}%",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=cs.onSurface)
@@ -74,7 +74,7 @@ object FluidCompose {
                         }
                     }
                 if(!circle) labels.forEachIndexed { index,label ->
-                    FluidEngine.Panel(Modifier.fillMaxWidth().clickable { edit.accept(index) },radius=16.dp) {
+                    FluidEngine.Panel(Modifier.fillMaxWidth().clickable(role=Role.Button,onClickLabel="Modifica livello " + label) { edit.accept(index) },radius=16.dp) {
                         Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                             Row { Text(label,Modifier.weight(1f),fontWeight=FontWeight.Medium,color=cs.onSurface);Text(if(levels[index]<0)"—" else "${levels[index]}%",color=cs.onSurface) }
                             if(levels[index]>=0) FluidEngine.Meter(levels[index]/100f,Modifier.fillMaxWidth())
@@ -92,10 +92,18 @@ object FluidCompose {
     }
     @JvmStatic fun actions(context:Context,trip:Runnable,stats:Runnable,garage:Runnable):View = view(context) {
         val cs=MaterialTheme.colorScheme
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            listOf(Triple("Viaggio",R.drawable.i_route,trip),Triple("Statistiche",R.drawable.i_trend,stats),Triple("Garage",R.drawable.i_car,garage)).forEach { (name,icon,action) ->
-                FluidEngine.ActionTile(name,Modifier.weight(1f),{action.run()}) {
-                    Icon(painterResource(icon),null,tint=cs.onSurfaceVariant,modifier=Modifier.size(22.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = if(maxWidth < 270.dp || LocalDensity.current.fontScale > 1.3f) 2 else 3
+            val actions = listOf(Triple("Viaggio",R.drawable.i_route,trip),Triple("Statistiche",R.drawable.i_trend,stats),Triple("Garage",R.drawable.i_car,garage))
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                actions.chunked(columns).forEach { group ->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        group.forEach { (name,icon,action) ->
+                            FluidEngine.ActionTile(name,Modifier.weight(1f),{action.run()}) {
+                                Icon(painterResource(icon),null,tint=cs.onSurfaceVariant,modifier=Modifier.size(22.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -111,11 +119,11 @@ object FluidCompose {
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(21.dp)).clickable(role=Role.Tab){change.accept(index)}
                         .semantics{selected=active}.heightIn(min=56.dp).padding(vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally,
                         verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                        Box(Modifier.width(52.dp).height(28.dp).clip(RoundedCornerShape(16.dp))
+                        Box(Modifier.widthIn(max=52.dp).fillMaxWidth().height(28.dp).clip(RoundedCornerShape(16.dp))
                             .background(if(active)cs.primaryContainer else Color.Transparent),contentAlignment=Alignment.Center) {
                             Icon(painterResource(icons[index]),null,tint=tint,modifier=Modifier.size(23.dp))
                         }
-                        Text(label,style=MaterialTheme.typography.labelSmall,color=tint,fontWeight=if(active)FontWeight.SemiBold else FontWeight.Normal,textAlign=TextAlign.Center)
+                        Text(label,modifier=Modifier.fillMaxWidth(),style=MaterialTheme.typography.labelSmall,color=tint,fontWeight=if(active)FontWeight.SemiBold else FontWeight.Normal,textAlign=TextAlign.Center)
                     }
                 }
             }
