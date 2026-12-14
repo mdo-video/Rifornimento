@@ -10,8 +10,8 @@ android {
         applicationId = "com.mdovideo.rifornimento"
         minSdk = 26
         targetSdk = 34
-        versionCode = 149
-        versionName = "1.90"
+        versionCode = 150
+        versionName = "1.91"
     }
     sourceSets {
         getByName("main") {

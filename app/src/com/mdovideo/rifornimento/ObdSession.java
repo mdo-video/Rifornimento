@@ -17,17 +17,22 @@ final class ObdSession implements Closeable {
         final Map<Integer,Double> values=new LinkedHashMap<>();
         final Set<Integer> supported=new LinkedHashSet<>();
     }
-    Result read()throws IOException {
+    interface Progress { void stage(ObdStatus.Stage stage); }
+    Result read(Progress progress)throws IOException {
         ScheduledFuture<?> deadline=timer.schedule(()->close(),45,TimeUnit.SECONDS);
         try{
+            progress.stage(ObdStatus.Stage.CONNECTING);
             socket.connect();
+            progress.stage(ObdStatus.Stage.ADAPTER);
             for(String cmd:new String[]{"ATZ","ATE0","ATL0","ATS0","ATH0","ATSP0"}){
                 String response=command(cmd);
                 if(!cmd.equals("ATZ")&&!response.toUpperCase(Locale.ROOT).contains("OK"))
                     throw new IOException("Inizializzazione ELM327 non riuscita: "+cmd);
             }
+            progress.stage(ObdStatus.Stage.WAIT_ECU);
             byte[] b0=ObdData.payload(command("0100"),0,4);
             if(b0==null)throw new IOException("Centralina senza risposta OBD valida. Verifica quadro acceso e adattatore.");
+            progress.stage(ObdStatus.Stage.ECU);
             byte[] b20=ObdData.supports(b0,0,0x20)?ObdData.payload(command("0120"),0x20,4):null;
             byte[] b40=ObdData.supports(b20,0x20,0x40)?ObdData.payload(command("0140"),0x40,4):null;
             Result result=new Result();

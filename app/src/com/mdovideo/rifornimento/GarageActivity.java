@@ -127,7 +127,7 @@ public class GarageActivity extends ThemedActivity {
         if(combined==0)state.addView(Ui.text(this,"Autonomia esaurita secondo i dati inseriti.",13,Ui.DANGER),Ui.wide(this,4));
         left.addView(state);
         LinearLayout obd=Ui.card(this);
-        row(obd,R.drawable.i_car,"Diagnostica OBD","ELM327 · "+(ObdAutoService.MANUAL.equals(ObdAutoService.mode(this,id))?"manuale":ObdAutoService.VISIBLE.equals(ObdAutoService.mode(this,id))?"solo app aperta":"auto-connessione"),()->startActivity(new Intent(this,ObdActivity.class)));
+        row(obd,R.drawable.i_car,"Diagnostica OBD",ObdAutoService.summary(this,id),()->startActivity(new Intent(this,ObdActivity.class)));
         left.addView(obd);
         Ui.section(left,dual?"Serbatoi":"Serbatoio");
         LinearLayout tanks=Ui.card(this);

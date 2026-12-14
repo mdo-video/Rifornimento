@@ -14,6 +14,7 @@ public class ObdActivity extends ThemedActivity {
     private String vehicleId;
     private final Handler refresh=new Handler(Looper.getMainLooper());
     private ObdAutoService.State displayed;
+    private boolean initialSuggestionShown;
     private final Runnable observe=new Runnable(){public void run(){ObdAutoService.State s=ObdAutoService.state(ObdActivity.this,vehicleId);if(s!=displayed){displayed=s;readState();build();}refresh.postDelayed(this,800);}};
     private boolean running;
     private ObdSession.Result result;
@@ -22,12 +23,26 @@ public class ObdActivity extends ThemedActivity {
     private android.content.SharedPreferences links(){return getSharedPreferences("obd_device_links",MODE_PRIVATE);}
     private String address(){return links().getString(vehicleId,"");}
     @Override protected void onCreate(Bundle b){super.onCreate(b);vehicleId=Garage.active(this);build();}
-    @Override protected void onResume(){super.onResume();if(vehicleId!=null){readState();build();refresh.removeCallbacks(observe);refresh.post(observe);}}
+    @Override protected void onResume(){super.onResume();if(vehicleId!=null){readState();build();refresh.removeCallbacks(observe);refresh.post(observe);suggest();}}
     @Override protected void onStop(){refresh.removeCallbacks(observe);super.onStop();}
-    private void readState(){ObdAutoService.State s=ObdAutoService.state(this,vehicleId);if(s!=null){running=s.busy;result=s.data;resultAt=s.at;message=s.message;}else{running=false;result=null;resultAt=0;}}
+    private void readState(){ObdAutoService.State s=ObdAutoService.state(this,vehicleId);if(s!=null){running=s.busy;result=s.data;resultAt=s.at;message=s.message;}else{running=false;result=null;resultAt=0;message=address().isEmpty()?"Seleziona il modulo già abbinato al telefono.":"Modulo associato, collegamento non attivo.";}}
     private boolean permitted(){return Build.VERSION.SDK_INT<31||checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED;}
     private BluetoothAdapter adapter(){BluetoothManager m=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);return m==null?null:m.getAdapter();}
     private void pair(){startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));}
+    private void bindDevice(BluetoothDevice d){
+        String mac=d.getAddress();
+        links().edit().putString(vehicleId,mac).apply();result=null;message="Modulo associato al profilo. Avvio collegamento…";
+        if(ObdAutoService.MANUAL.equals(ObdAutoService.mode(this,vehicleId)))ObdAutoService.readNow(this);else ObdAutoService.sync(this);
+        build();
+    }
+    private void suggest(){
+        if(initialSuggestionShown||!permitted()||!address().isEmpty())return;
+        initialSuggestionShown=true;
+        BluetoothAdapter a=adapter();if(a==null||!a.isEnabled())return;
+        List<BluetoothDevice> matches=new ArrayList<>();
+        try{for(BluetoothDevice d:a.getBondedDevices())if(ObdStatus.likelyAdapter(d.getName()))matches.add(d);}catch(SecurityException e){return;}
+        if(matches.size()==1){BluetoothDevice d=matches.get(0);new AlertDialog.Builder(this).setTitle("Modulo OBD già abbinato").setMessage(d.getName()+" · "+d.getAddress()+"\nUsarlo per "+Garage.title(this,vehicleId)+"?").setPositiveButton("Collega",(dialog,i)->bindDevice(d)).setNegativeButton("Non ora",null).show();}
+    }
     private void choose(){
         if(!permitted()){requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},REQUEST_BT);return;}
         BluetoothAdapter a=adapter();
@@ -37,11 +52,10 @@ public class ObdActivity extends ThemedActivity {
         devices.sort(Comparator.comparing(d->String.valueOf(d.getName())));
         String[] names=new String[devices.size()];for(int i=0;i<names.length;i++){BluetoothDevice d=devices.get(i);names[i]=(d.getName()==null?"Dispositivo Bluetooth":d.getName())+" · "+d.getAddress();}
         new AlertDialog.Builder(this).setTitle("Seleziona il tuo ELM327").setItems(names,(dialog,i)->{
-            String mac=devices.get(i).getAddress();
-            links().edit().putString(vehicleId,mac).apply();result=null;message="Modulo associato al profilo.";ObdAutoService.sync(this);build();
+            bindDevice(devices.get(i));
         }).setNegativeButton("Annulla",null).show();
     }
-    @Override public void onRequestPermissionsResult(int r,String[] p,int[] grants){super.onRequestPermissionsResult(r,p,grants);if(r==REQUEST_BT&&permitted())choose();}
+    @Override public void onRequestPermissionsResult(int r,String[] p,int[] grants){super.onRequestPermissionsResult(r,p,grants);if(r==REQUEST_BT){if(permitted())choose();else{message="Consenti Dispositivi nelle vicinanze per collegare il modulo.";build();}}}
     private void scan(){
         if(running)return;if(!permitted()||address().isEmpty()){choose();return;}
         if(!vehicleId.equals(Garage.active(this)))return;
@@ -69,10 +83,19 @@ public class ObdActivity extends ThemedActivity {
         Ui.Page p=Ui.page(this,"Diagnostica OBD",true);layoutPage=p;LinearLayout c=p.content;
         LinearLayout h=Ui.hero(this);h.addView(Ui.heading(this,Garage.title(this,vehicleId),20));h.addView(Ui.text(this,"ELM327 · Bluetooth Classic · sola lettura",13,Ui.MUTED),Ui.wide(this,6));
         h.addView(Ui.text(this,address().isEmpty()?"Modulo da associare":"Modulo associato · "+address(),13,Ui.MUTED),Ui.wide(this,4));
+        ObdAutoService.State status=ObdAutoService.state(this,vehicleId);
+        ObdStatus.Stage stage=status==null?ObdStatus.Stage.IDLE:status.stage;
+        LinearLayout indicator=Ui.row(this);
+        int tint=stage==ObdStatus.Stage.ERROR?Ui.DANGER:stage==ObdStatus.Stage.ECU||stage==ObdStatus.Stage.READ_OK?Ui.ACCENT:Ui.MUTED;
+        android.view.View dot=new android.view.View(this);dot.setBackground(Ui.shape(this,tint,6));
+        indicator.addView(dot,new LinearLayout.LayoutParams(Ui.dp(this,10),Ui.dp(this,10)));
+        TextView stateLabel=Ui.heading(this,ObdAutoService.summary(this,vehicleId),18);stateLabel.setPadding(Ui.dp(this,10),0,0,0);indicator.addView(stateLabel,new LinearLayout.LayoutParams(0,-2,1));
+        h.addView(indicator,Ui.wide(this,12));
         h.addView(Ui.text(this,message,14,Ui.TEXT),Ui.wide(this,8));
+        if(result!=null&&resultAt>0)h.addView(Ui.text(this,"Ultima lettura: "+android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(System.currentTimeMillis()-(SystemClock.elapsedRealtime()-resultAt))),12,Ui.MUTED),Ui.wide(this,4));
         if(running){ProgressBar progress=new ProgressBar(this);h.addView(progress,new LinearLayout.LayoutParams(Ui.dp(this,32),Ui.dp(this,32)));}
         button(h,"Modalità: "+modeLabel(),Ui.OUTLINED,()->chooseMode(),true);
-        button(h,"Leggi dati centralina",Ui.FILLED,()->scan(),!running);
+        button(h,address().isEmpty()?"Collega modulo già abbinato":"Collega e leggi ora",Ui.FILLED,()->scan(),!running);
         button(h,"Seleziona modulo associato",Ui.OUTLINED,()->choose(),!running);
         button(h,"Impostazioni Bluetooth",Ui.TEXT_ONLY,()->pair(),!running);c.addView(h);
         if(result!=null){
