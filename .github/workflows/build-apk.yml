@@ -6,11 +6,15 @@ on:
       - 'web/**'
       - '.github/workflows/web.yml'
   workflow_dispatch:
+concurrency:
+  group: rifornimento-apk-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - name: Prepara i sorgenti
@@ -42,8 +46,40 @@ jobs:
             test -n "$K"
             unzip -p Rifornimento-1_13-sorgenti.zip "$K" > "$PROJ/debug.keystore"
           fi
-      - name: Strumenti Android
-        run: sudo apt-get update && sudo apt-get install -y openjdk-21-jdk-headless aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Strumenti Android dal runner (senza apt)
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:?Android SDK assente}"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$MANAGER"
+          if [ ! -s "$SDK/platforms/android-36/android.jar" ]; then
+            timeout --kill-after=10s 180s "$MANAGER" "platforms;android-36"
+          fi
+          TOOL_DIR=""
+          while IFS= read -r dir; do
+            if [ -x "$dir/apksigner" ] && [ -x "$dir/aapt" ] && [ -x "$dir/zipalign" ]; then
+              TOOL_DIR="$dir"
+              break
+            fi
+          done < <(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -Vr)
+          if [ -z "$TOOL_DIR" ]; then
+            timeout --kill-after=10s 120s "$MANAGER" "build-tools;35.0.0"
+            TOOL_DIR="$SDK/build-tools/35.0.0"
+          fi
+          test -x "$TOOL_DIR/apksigner"
+          test -x "$TOOL_DIR/aapt"
+          test -x "$TOOL_DIR/zipalign"
+          test -s "$SDK/platforms/android-36/android.jar"
+          echo "$TOOL_DIR" >> "$GITHUB_PATH"
+          echo "ANDROID_TEST_JAR=$SDK/platforms/android-36/android.jar" >> "$GITHUB_ENV"
+          echo "Android SDK pronto: $TOOL_DIR"
+          java -version
       - name: Verifica icone condivise
         run: python3 "$PROJ/tests/test_icons.py"
       - name: Test geometria azioni
@@ -117,10 +153,10 @@ jobs:
       - name: Test archivio capacità serbatoi
         run: |
           mkdir -p /tmp/tank-test
-          javac -encoding UTF-8 -classpath /usr/lib/android-sdk/platforms/android-23/android.jar -d /tmp/tank-test "$PROJ/src/com/mdovideo/rifornimento/VehicleCatalog.java" "$PROJ/src/com/mdovideo/rifornimento/TankCatalog.java" "$PROJ/src/com/mdovideo/rifornimento/CatalogFiles.java" "$PROJ/tests/TankTest.java"
-          java -cp /tmp/tank-test:/usr/lib/android-sdk/platforms/android-23/android.jar com.mdovideo.rifornimento.TankTest "$PROJ/assets/tanks.tsv"
-          javac -encoding UTF-8 -cp /tmp/tank-test:/usr/lib/android-sdk/platforms/android-23/android.jar -d /tmp/tank-test "$PROJ/tests/VehicleSearchTest.java"
-          java -cp /tmp/tank-test:/usr/lib/android-sdk/platforms/android-23/android.jar com.mdovideo.rifornimento.VehicleSearchTest "$PROJ/assets/vehicles.tsv"
+          javac -encoding UTF-8 -classpath "$ANDROID_TEST_JAR" -d /tmp/tank-test "$PROJ/src/com/mdovideo/rifornimento/VehicleCatalog.java" "$PROJ/src/com/mdovideo/rifornimento/TankCatalog.java" "$PROJ/src/com/mdovideo/rifornimento/CatalogFiles.java" "$PROJ/tests/TankTest.java"
+          java -cp /tmp/tank-test:"$ANDROID_TEST_JAR" com.mdovideo.rifornimento.TankTest "$PROJ/assets/tanks.tsv"
+          javac -encoding UTF-8 -cp /tmp/tank-test:"$ANDROID_TEST_JAR" -d /tmp/tank-test "$PROJ/tests/VehicleSearchTest.java"
+          java -cp /tmp/tank-test:"$ANDROID_TEST_JAR" com.mdovideo.rifornimento.VehicleSearchTest "$PROJ/assets/vehicles.tsv"
       - name: Test lettura indicatore
         run: |
           mkdir -p /tmp/gauge-test
@@ -144,7 +180,7 @@ jobs:
         run: |
           mkdir -p .aci-cache "$PROJ/assets"
           if [ ! -s .aci-cache/aci2026.tsv ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            if sudo apt-get install -y python3-openpyxl; then
+            if /usr/bin/python3 -c 'import openpyxl' || timeout --kill-after=10s 120s sudo apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 install -y python3-openpyxl; then
               /usr/bin/python3 app/tests/test_aci.py
               /usr/bin/python3 app/tools/build_aci.py .aci-cache || true
             fi
@@ -189,7 +225,7 @@ jobs:
         with:
           gradle-version: "8.11.1"
       - name: SDK Gradle
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"'
+        run: test -s "$ANDROID_HOME/platforms/android-36/android.jar"
       - name: Verify canonical Fluid source
         run: |
           set -euo pipefail
@@ -207,7 +243,7 @@ jobs:
           NEW=$(apksigner verify --print-certs "$PROJ/build/Rifornimento.apk" | grep 'certificate SHA-256 digest' | sort)
           test -n "$OLD"
           test "$OLD" = "$NEW"
-          AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          AAPT=$(command -v aapt)
           "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='166' versionName='1.107'"
           echo "Firma, package e versione compatibili"
       - name: Pubblica cataloghi aggiornabili (beta)
