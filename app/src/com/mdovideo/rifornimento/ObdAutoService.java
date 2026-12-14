@@ -57,6 +57,7 @@ public final class ObdAutoService extends Service {
     private boolean busy,oneShot,stopped,scheduled,explicitRead,hadLive;
     private int failures;
     private boolean fiatAttempted;
+    private long fiatLastAttempt=-1;
     private volatile boolean fiatRequested;
     private long burstStart,quietUntil,nextTickUptime;
     private boolean discovered,discoveryRunning,receiverRegistered;
@@ -100,6 +101,26 @@ public final class ObdAutoService extends Service {
         if(!fiatCalibrationEnabled(c,id))return null;
         return FiatOdometer.calibrated(fiatComparison(c,id),fiatReport(c,id),fiatReportTime(c,id));
     }
+    static final class GarageKm {
+        final int km;final long at;final String source;final boolean estimated;
+        GarageKm(int km,long at,String source,boolean estimated){this.km=km;this.at=at;this.source=source;this.estimated=estimated;}
+        String label(){return km<0?"Non registrato":String.format(Locale.ITALY,"%,d km · %s",km,source);}
+    }
+    static GarageKm garageKm(Context c,String id){
+        List<VehicleCare.Reading> readings=VehicleCare.readings(c,id);
+        VehicleCare.Reading last=readings.isEmpty()?null:readings.get(readings.size()-1);
+        int confirmed=last==null?-1:last.km;long confirmedAt=last==null?0:last.time;
+        String source="Registro";
+        String comparison=fiatComparison(c,id);
+        int dashboard=FiatOdometer.comparisonDashboard(comparison);long dashboardAt=FiatOdometer.comparisonTime(comparison);
+        if(dashboard>=confirmed&&dashboard>=0&&dashboardAt>=confirmedAt){confirmed=dashboard;confirmedAt=dashboardAt;source="Cruscotto confermato";}
+        Double estimate=fiatCalibratedKm(c,id);long readAt=fiatReportTime(c,id);
+        if(FiatOdometer.preferEstimate(estimate,readAt,confirmed,confirmedAt)){
+            return new GarageKm((int)Math.floor(estimate+1e-6),readAt,"Stima OBD calibrata",true);
+        }
+        return new GarageKm(confirmed,confirmedAt,source,false);
+    }
+    static String fiatLastAttempt(Context c,String id){return links(c).getString(fiatKey(c,id)+":last_attempt","");}
     static String fiatPreviousComparison(Context c,String id){return links(c).getString(fiatKey(c,id)+":comparison_previous","");}
     static boolean saveFiatComparison(Context c,String id,int dashboard,String report,long at){
         if(!id.equals(Garage.active(c))||dashboard<0||dashboard>3000000||FiatOdometer.reportKm(report)==null||at<=0||!report.equals(fiatReport(c,id))||at!=fiatReportTime(c,id))return false;
@@ -182,7 +203,7 @@ public final class ObdAutoService extends Service {
         if(!permitted(this)||a.isEmpty()||(!manualRequest&&(MANUAL.equals(m)||waitingPresence(this,id)))){stopMonitor("Modulo non configurato");return START_NOT_STICKY;}
         boolean changed=!id.equals(vehicle)||!a.equals(mac)||stopped;
         if(changed){
-            flushSnapshot();cancelProbe();vehicle=id;mac=a;failures=0;idleSince=0;stopped=false;sessionSnapshot=null;persistedAt=0;hadLive=false;explicitRead=false;burstStart=quietUntil=0;missedScans=0;discovered=false;fiatAttempted=false;fiatRequested=links(this).getBoolean("fiat_test_requested:"+id,false);links(this).edit().remove("fiat_test_requested:"+id).apply();
+            flushSnapshot();cancelProbe();vehicle=id;mac=a;failures=0;idleSince=0;stopped=false;sessionSnapshot=null;persistedAt=0;hadLive=false;explicitRead=false;burstStart=quietUntil=0;missedScans=0;discovered=false;fiatAttempted=false;fiatLastAttempt=-1;fiatRequested=links(this).getBoolean("fiat_test_requested:"+id,false);links(this).edit().remove("fiat_test_requested:"+id).apply();
         }
         if(manualRequest){explicitRead=true;quietUntil=0;burstStart=SystemClock.elapsedRealtime();}
         oneShot=MANUAL.equals(m);
@@ -266,7 +287,7 @@ public final class ObdAutoService extends Service {
         final boolean reuse;
         synchronized(lock){reuse=socket!=null&&socket.isOpen();}
         if(!reuse){flushSnapshot();sessionSnapshot=null;persistedAt=0;fuelGuard.reset();obdRange.reset();phase=ObdStatus.Stage.CONNECTING;publish("Apertura collegamento Bluetooth…",true,true,null,0);}
-        final boolean canTest=fiatEligible(this)&&(!fiatAttempted||fiatRequested);
+        final boolean canTest=fiatEligible(this)&&FiatOdometer.dueAtStop(!fiatAttempted,fiatRequested,fiatCalibrationEnabled(this,vehicle)&&FiatOdometer.calibrationOffset(fiatComparison(this,vehicle))!=null,fiatLastAttempt,SystemClock.elapsedRealtime());
         final String reportKey=fiatKey(this,vehicle);
         worker.execute(()->{
             ObdSession local=null;ObdSession.Result result=null;
@@ -288,7 +309,12 @@ public final class ObdAutoService extends Service {
             final ObdSession.Result data=result;
             final ObdStatus.Stage reachedStage=reached[0];
             final String tested=fiatReport;
-            h.post(()->{if(token!=generation||stopped)return;if(tested!=null&&valid()&&reportKey.equals(fiatKey(this,vehicle))){fiatAttempted=true;fiatRequested=false;links(this).edit().putString(reportKey,tested).putLong(reportKey+":time",System.currentTimeMillis()).apply();}complete(token,data,reachedStage);});
+            h.post(()->{if(token!=generation||stopped)return;if(tested!=null&&valid()&&reportKey.equals(fiatKey(this,vehicle))){fiatAttempted=true;fiatLastAttempt=SystemClock.elapsedRealtime();fiatRequested=false;
+                // Keep the last successful sample on a transient timeout; do not make it look newer.
+                android.content.SharedPreferences.Editor edit=links(this).edit();
+                if(FiatOdometer.reportKm(tested)!=null||FiatOdometer.reportKm(fiatReport(this,vehicle))==null)
+                    edit.putString(reportKey,tested).putLong(reportKey+":time",System.currentTimeMillis());
+                edit.putString(reportKey+":last_attempt",tested).apply();}complete(token,data,reachedStage);});
         });
     }
     private void complete(int token,ObdSession.Result data,ObdStatus.Stage reached){

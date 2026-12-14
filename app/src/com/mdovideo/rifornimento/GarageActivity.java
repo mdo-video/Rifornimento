@@ -13,7 +13,7 @@ import java.util.*;
 public class GarageActivity extends ThemedActivity {
     private final android.os.Handler obdUi=new android.os.Handler(android.os.Looper.getMainLooper());
     private String obdKey="";
-    private final Runnable obdTick=new Runnable(){public void run(){String id=Garage.active(GarageActivity.this);String key=id+"|"+Prefs.fillLevel(GarageActivity.this)+"|"+VehicleCare.odometer(GarageActivity.this,id)+"|"+ObdAutoService.summary(GarageActivity.this,id);if(!key.equals(obdKey)){obdKey=key;build();}obdUi.postDelayed(this,1500L);}};
+    private final Runnable obdTick=new Runnable(){public void run(){String id=Garage.active(GarageActivity.this);String key=id+"|"+Prefs.fillLevel(GarageActivity.this)+"|"+ObdAutoService.garageKm(GarageActivity.this,id).label()+"|"+ObdAutoService.garageKm(GarageActivity.this,id).at+"|"+ObdAutoService.summary(GarageActivity.this,id);if(!key.equals(obdKey)){obdKey=key;build();}obdUi.postDelayed(this,1500L);}};
     @Override protected void onCreate(Bundle b){super.onCreate(b);}
     @Override protected void onPause(){obdUi.removeCallbacks(obdTick);super.onPause();}
     @Override protected void onResume(){
@@ -190,9 +190,9 @@ public class GarageActivity extends ThemedActivity {
         left.addView(technical,Ui.wide(this,10));
         Ui.section(right,"Utilizzo");
         LinearLayout usage=Ui.card(this);
-        int km=VehicleCare.odometer(this,id);
-        row(usage,R.drawable.i_trend,"Chilometraggio",km>=0?String.format(Locale.ITALY,"%,d km",km):"Non registrato",()->record(id));
-        if(km>=0)row(usage,R.drawable.i_history,"Registro chilometraggio","Letture precedenti",()->readings(id));
+        ObdAutoService.GarageKm km=ObdAutoService.garageKm(this,id);
+        row(usage,R.drawable.i_trend,"Chilometraggio",km.label(),()->mileage(id));
+        if(km.km>=0||VehicleCare.odometer(this,id)>=0)row(usage,R.drawable.i_history,"Registro chilometraggio","Letture precedenti e ultima stima",()->readings(id));
         Ui.rule(usage,0);
         List<History.Entry> entries=Prefs.history(this);double month=History.month(entries,System.currentTimeMillis(),0);
         row(usage,R.drawable.i_euro,"Spese carburante",Fuel.e2(month)+" € questo mese · Apri storico",()->startActivity(new Intent(this,HistoryActivity.class)));
@@ -235,6 +235,38 @@ public class GarageActivity extends ThemedActivity {
         dialog.setButton(DialogInterface.BUTTON_NEUTRAL,"Rimuovi",(di,w)->{if(VehicleCare.setDue(this,id,kind,""))build();else error("Data non rimossa");});
         dialog.show();
     }
+    private void mileage(final String id){
+        if(!id.equals(Garage.active(this)))return;
+        ObdAutoService.GarageKm km=ObdAutoService.garageKm(this,id);
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(Ui.dp(this,20),Ui.dp(this,8),Ui.dp(this,20),0);
+        panel.addView(Ui.heading(this,km.label(),21));
+        if(km.at>0)panel.addView(Ui.text(this,"Ultima rilevazione: "+new SimpleDateFormat("dd/MM HH:mm:ss",Locale.ITALY).format(new Date(km.at)),13,Ui.MUTED),Ui.wide(this,6));
+        boolean fiat=ObdAutoService.fiatEligible(this);
+        if(fiat){
+            Double raw=FiatOdometer.reportKm(ObdAutoService.fiatReport(this,id));
+            Double offset=FiatOdometer.calibrationOffset(ObdAutoService.fiatComparison(this,id));
+            if(raw!=null)panel.addView(Ui.text(this,String.format(Locale.ITALY,"Dato OBD grezzo: %,.1f km",raw),14,Ui.MUTED));
+            if(offset!=null)panel.addView(Ui.text(this,String.format(Locale.ITALY,"Correzione software: %,+.1f km",offset),14,Ui.MUTED));
+            Switch enabled=new Switch(this);enabled.setText("Correzione OBD automatica");enabled.setChecked(ObdAutoService.fiatCalibrationEnabled(this,id));panel.addView(enabled,Ui.wide(this,8));
+            enabled.setOnCheckedChangeListener((b,on)->{ObdAutoService.setFiatCalibrationEnabled(this,id,on);build();});
+            panel.addView(Ui.text(this,"La stima si aggiorna durante le soste con OBD collegato. Non è una lettura diretta del quadro e non sostituisce le letture confermate nel registro.",12,Ui.MUTED),Ui.wide(this,8));
+        }
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Chilometraggio").setView(panel).setNegativeButton("Chiudi",null).setPositiveButton("Inserisci da cruscotto",(d,w)->record(id)).create();
+        if(fiat)dialog.setButton(DialogInterface.BUTTON_NEUTRAL,"Calibra / rileva OBD",(d,w)->new AlertDialog.Builder(this).setTitle("Rilevazione OBD").setMessage("Ad auto ferma, rileva il contatore oppure confronta una lettura recente con il cruscotto.").setPositiveButton("Rileva ora",(dd,ww)->{
+            if(ObdAutoService.address(this,id).isEmpty()||!ObdAutoService.permitted(this)){startActivity(new Intent(this,ObdActivity.class));return;}
+            ObdAutoService.requestFiatTest(this);Toast.makeText(this,"Rilevazione richiesta ad auto ferma.",Toast.LENGTH_LONG).show();
+        }).setNeutralButton("Confronta",(dd,ww)->calibrateMileage(id)).setNegativeButton("Annulla",null).show());
+        dialog.show();
+    }
+    private void calibrateMileage(final String id){
+        String report=ObdAutoService.fiatReport(this,id);long at=ObdAutoService.fiatReportTime(this,id),age=System.currentTimeMillis()-at;
+        if(FiatOdometer.reportKm(report)==null||at<=0||age<0||age>300000L){error("Serve una nuova rilevazione OBD ad auto ferma, entro cinque minuti.");return;}
+        Ui.askNumber(this,"Calibra chilometraggio","Inserisci il totale effettivo del cruscotto. L'app calcola la differenza per questa auto.","km","",VehicleCare.MAX_KM,value->{
+            if(value!=Math.floor(value)||!ObdAutoService.saveFiatComparison(this,id,(int)value,report,at)){error("Confronto non valido o scaduto.");return;}
+            ObdAutoService.setFiatCalibrationEnabled(this,id,true);
+            build();
+        });
+    }
     private void record(final String id){
         int km=VehicleCare.odometer(this,id);
         Ui.askNumber(this,"Chilometraggio","Inserisci il totale indicato sul contachilometri, non la distanza del singolo viaggio.","km",km<0?"":Integer.toString(km),VehicleCare.MAX_KM,value->{
@@ -244,6 +276,8 @@ public class GarageActivity extends ThemedActivity {
     private void readings(final String id){
         List<VehicleCare.Reading> values=VehicleCare.readings(this,id);
         StringBuilder b=new StringBuilder();SimpleDateFormat fmt=new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.ITALY);
+        ObdAutoService.GarageKm current=ObdAutoService.garageKm(this,id);
+        if(current.estimated||"Cruscotto confermato".equals(current.source))b.append("Ultimo dato: ").append(current.label()).append("\n").append(fmt.format(new Date(current.at))).append("\n\nRegistro letture:\n");
         for(int i=values.size()-1;i>=Math.max(0,values.size()-30);i--){VehicleCare.Reading r=values.get(i);b.append(fmt.format(new Date(r.time))).append(" · ").append(String.format(Locale.ITALY,"%,d km",r.km)).append('\n');}
         new AlertDialog.Builder(this).setTitle("Ultime letture").setMessage(b.toString()).setNegativeButton("Chiudi",null).setNeutralButton("Correggi ultima",(d,w)->new AlertDialog.Builder(this).setTitle("Rimuovere l'ultima lettura?").setMessage("Le letture precedenti rimangono salvate.").setNegativeButton("Annulla",null).setPositiveButton("Rimuovi",(dd,ww)->{if(VehicleCare.undo(this,id))build();else error("Lettura non rimossa");}).show()).show();
     }

@@ -43,7 +43,7 @@ final class FiatOdometer {
         return a[2].startsWith("CAN 29 bit · 622001")&&b[2].startsWith("CAN 29 bit · 622001")||
                a[2].startsWith("CAN 11 bit (variante sperimentale) · 622001")&&b[2].startsWith("CAN 11 bit (variante sperimentale) · 622001");
     }
-    /** Display-only calibration from a dashboard reading, never an ECU or Garage write. */
+    /** Estimated calibration from a dashboard reading, never an ECU write. */
     static Double calibrated(String comparison,String report,long readAt){
         if(comparison==null||report==null||readAt<=0||!report.startsWith("FIAT|"))return null;
         String[] parts=comparison.split(";",3);
@@ -63,6 +63,24 @@ final class FiatOdometer {
         if(p.length!=3||!p[2].startsWith("FIAT|"))return null;
         try{int dash=Integer.parseInt(p[0]);long at=Long.parseLong(p[1]);Double raw=reportKm(p[2]);return dash>=0&&dash<=3000000&&at>0&&raw!=null?dash-raw:null;}
         catch(NumberFormatException e){return null;}
+    }
+    /** Prefer a fresh enough calibrated estimate, never silently replace a newer or larger confirmed total. */
+    static boolean preferEstimate(Double estimate,long readAt,int confirmed,long confirmedAt){
+        return estimate!=null&&Double.isFinite(estimate)&&estimate>=0&&estimate<=3000000&&readAt>0&&readAt>=confirmedAt&&estimate>=confirmed;
+    }
+    static int comparisonDashboard(String comparison){
+        if(comparison==null)return -1;
+        String[] p=comparison.split(";",3);
+        if(p.length!=3||reportKm(p[2])==null)return -1;
+        try{int n=Integer.parseInt(p[0]);return n>=0&&n<=3000000&&Long.parseLong(p[1])>0?n:-1;}
+        catch(NumberFormatException e){return -1;}
+    }
+    static long comparisonTime(String comparison){
+        if(comparisonDashboard(comparison)<0)return 0;
+        return Long.parseLong(comparison.split(";",3)[1]);
+    }
+    static boolean dueAtStop(boolean initial,boolean requested,boolean calibrated,long lastAttempt,long now){
+        return initial||requested||(calibrated&&(lastAttempt<0||now-lastAttempt>=60000L));
     }
     static double gap(int dashboard,double candidate){return dashboard-candidate;}
     static String response(String raw){

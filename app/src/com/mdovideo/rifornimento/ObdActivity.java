@@ -180,7 +180,7 @@ public class ObdActivity extends ThemedActivity {
         if(ObdAutoService.fiatEligible(this)){
             Ui.section(c,"Contachilometri Fiat · verifica sperimentale");
             LinearLayout test=Ui.card(this);
-            test.addView(Ui.text(this,"Lettura in sola lettura, ad auto ferma. DID 2001: candidato sperimentale Fiat, non validato sulla Panda. Non è il chilometraggio del quadro strumenti. La calibrazione è una stima e non aggiorna il Garage automaticamente.",13,Ui.MUTED),Ui.wide(this,4));
+            test.addView(Ui.text(this,"Lettura in sola lettura, ad auto ferma. DID 2001: candidato sperimentale Fiat, non validato sulla Panda. Non è il chilometraggio del quadro strumenti. La stima calibrata appare anche in Garage → Utilizzo → Chilometraggio, senza sovrascrivere il registro.",13,Ui.MUTED),Ui.wide(this,4));
             fiatEstimate=Ui.heading(this,"Stima non disponibile",24);test.addView(fiatEstimate,Ui.wide(this,8));
             Switch calibration=new Switch(this);calibration.setText("Applica correzione al valore OBD");calibration.setChecked(ObdAutoService.fiatCalibrationEnabled(this,vehicleId));
             calibration.setOnCheckedChangeListener((b,on)->{ObdAutoService.setFiatCalibrationEnabled(this,vehicleId,on);updateFiat();});test.addView(calibration,Ui.wide(this,6));
@@ -236,7 +236,7 @@ public class ObdActivity extends ThemedActivity {
                             double db=FiatOdometer.reportKm(before[2]);int dd=dash-Integer.parseInt(before[0]);double delta=km-db;
                             if(dd>0&&delta>=0)display+=String.format(Locale.ITALY,"\nDall'ultima prova: quadro +%,d km · OBD +%,.1f km\nLa concordanza delle variazioni non certifica il totale.",dd,delta);
                         }
-                        display+="\nLa correzione è solo software: il dato grezzo e il Garage restano invariati.";
+                        display+="\nLa correzione è solo software: il dato grezzo e le letture del registro restano invariati.";
                     }
                 }
             }catch(RuntimeException ignored){}
