@@ -150,7 +150,7 @@ public final class ObdAutoService extends Service {
         if(token!=generation||stopped)return;
         busy=false;
         if(!valid()){stopMonitor("Monitoraggio sospeso");return;}
-        if(data==null||data.values.isEmpty()){failed(ObdStatus.failure(reached));return;}
+        if(data==null||(data.values.isEmpty()&&data.raw.isEmpty())){failed(ObdStatus.failure(reached));return;}
         phase=ObdStatus.Stage.READ_OK;
         failures=0;
         syncVehicle(data);
@@ -167,14 +167,17 @@ public final class ObdAutoService extends Service {
     private void syncVehicle(ObdSession.Result data){
         if(!vehicle.equals(Garage.active(this))||!mac.equals(address(this,vehicle)))return;
         int[] fuels=Prefs.supportedFuels(this);
-        Integer level=ObdMetrics.fuelPercent(data.values.get(0x2F));
+        long now=SystemClock.elapsedRealtime();
+        Long levelAt=data.sampled.get(0x2F),kmAt=data.sampled.get(0xA6);
+        Integer level=levelAt!=null&&now-levelAt<30000?ObdMetrics.fuelPercent(data.values.get(0x2F)):null;
         if(fuels.length==1&&level!=null&&level!=Prefs.fillLevelFor(this,fuels[0]))Prefs.setFillLevelFor(this,fuels[0],level);
         int old=VehicleCare.odometer(this,vehicle);
-        Integer km=ObdMetrics.odometer(data.values.get(0xA6),old);
+        Integer km=kmAt!=null&&now-kmAt<30000?ObdMetrics.odometer(data.values.get(0xA6),old):null;
         if(km!=null&&km!=old)VehicleCare.record(this,vehicle,km,System.currentTimeMillis());
     }
     private void failed(String reason){
         busy=false;failures++;phase=ObdStatus.Stage.ERROR;
+        synchronized(lock){if(socket!=null)socket.close();socket=null;}
         long now=SystemClock.elapsedRealtime();if(idleSince==0)idleSince=now;
         if(oneShot){publish(reason,false,false,null,0);finish();return;}
         if(now-idleSince>=ObdRetry.MAX_IDLE_MS){stopMonitor("Monitoraggio sospeso dopo inattività");return;}

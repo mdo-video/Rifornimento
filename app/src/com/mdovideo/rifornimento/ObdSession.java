@@ -15,6 +15,8 @@ final class ObdSession implements Closeable {
     private final Map<Integer,Long> sampled=new LinkedHashMap<>();
     private boolean ready;
     private long slowAt;
+    private int rawCursor;
+    private final Map<Integer,String> raw=new LinkedHashMap<>();
     private final BluetoothSocket socket;
     private final ScheduledExecutorService timer=Executors.newSingleThreadScheduledExecutor();
     private volatile boolean closed=false;
@@ -23,6 +25,7 @@ final class ObdSession implements Closeable {
         final Map<Integer,Double> values=new LinkedHashMap<>();
         final Set<Integer> supported=new LinkedHashSet<>();
         final Map<Integer,Long> sampled=new LinkedHashMap<>();
+        final Map<Integer,String> raw=new LinkedHashMap<>();
     }
     interface Progress { void stage(ObdStatus.Stage stage); }
     boolean isOpen(){return !closed&&ready;}
@@ -46,7 +49,8 @@ final class ObdSession implements Closeable {
                 ready=true;progress.stage(ObdStatus.Stage.ECU);
             }
             long now=SystemClock.elapsedRealtime();
-            boolean slow=slowAt==0||now-slowAt>=15000L;
+            boolean hasFast=false;for(int pid:supported)if(ObdMetrics.fast(pid))hasFast=true;
+            boolean slow=!hasFast||slowAt==0||now-slowAt>=15000L;
             int received=0;
             for(ObdMetrics.Metric m:ObdMetrics.ALL){
                 if(!supported.contains(m.pid)||(!slow&&!ObdMetrics.fast(m.pid)))continue;
@@ -54,14 +58,21 @@ final class ObdSession implements Closeable {
                 if(v!=null){values.put(m.pid,v);sampled.put(m.pid,SystemClock.elapsedRealtime());received++;}
                 else{values.remove(m.pid);sampled.remove(m.pid);}
             }
-            if(slow)slowAt=now;
-            if(received==0)throw new IOException("Nessuna risposta valida al campione");
-            Result r=new Result();r.supported.addAll(supported);r.values.putAll(values);r.sampled.putAll(sampled);return r;
+            if(slow)slowAt=SystemClock.elapsedRealtime();
+            List<Integer> unknown=new ArrayList<>();for(int pid:supported)if(ObdMetrics.get(pid)==null)unknown.add(pid);
+            if(!unknown.isEmpty()){
+                int pid=unknown.get(rawCursor++%unknown.size());
+                String value=ObdData.rawPayload(command(String.format(Locale.ROOT,"01%02X",pid)),pid);
+                if(value!=null){raw.put(pid,value);sampled.put(pid,SystemClock.elapsedRealtime());received++;}else{raw.remove(pid);sampled.remove(pid);}
+            }
+            if(received==0&&values.isEmpty()&&raw.isEmpty())throw new IOException("Nessuna risposta valida al campione");
+            Result r=new Result();r.supported.addAll(supported);r.values.putAll(values);r.sampled.putAll(sampled);r.raw.putAll(raw);return r;
         }catch(IOException|RuntimeException e){close();throw e;}
         finally{deadline.cancel(false);}
     }
+    private boolean allowedDeclared(String cmd){return cmd.matches("01[0-9A-F]{2}")&&supported.contains(Integer.parseInt(cmd.substring(2),16));}
     private String command(String cmd)throws IOException{
-        if(closed||!ALLOWED.contains(cmd))throw new IOException("Sessione chiusa o comando non consentito");
+        if(closed||!ALLOWED.contains(cmd)&&!allowedDeclared(cmd))throw new IOException("Sessione chiusa o comando non consentito");
         ScheduledFuture<?> limit=timer.schedule(()->close(),9,TimeUnit.SECONDS);
         try{
             OutputStream out=socket.getOutputStream();out.write((cmd+"\r").getBytes(java.nio.charset.StandardCharsets.US_ASCII));out.flush();

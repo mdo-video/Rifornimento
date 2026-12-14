@@ -14,6 +14,9 @@ public class ObdMetricsTest {
         check(ObdData.decode(0x21,"41210064")==100.0);
         check(ObdData.decode(0x31,"41310064")==100.0);
         check(ObdData.decode(0xA6,"41A60000")==null);
+        check("0102".equals(ObdData.rawPayload("41 12 01 02",0x12)));
+        check(ObdData.rawPayload("411201\r411202",0x12)==null);
+        check(ObdData.rawPayload("NO DATA",0x12)==null);
         System.out.println("OBD live metric tests passed");
     }
 }

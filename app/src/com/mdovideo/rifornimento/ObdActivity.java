@@ -17,6 +17,7 @@ public class ObdActivity extends ThemedActivity {
     private boolean initialSuggestionShown;
     private final Runnable observe=new Runnable(){public void run(){ObdAutoService.State s=ObdAutoService.state(ObdActivity.this,vehicleId);if(s!=displayed){ObdAutoService.State before=displayed;displayed=s;readState();if(before==null||s==null||before.stage!=s.stage||before.monitor!=s.monitor||!sameTopology(before.data,s.data))build();else updateLive();}refresh.postDelayed(this,500);}};
     private final Map<Integer,TextView> metricViews=new LinkedHashMap<>();
+    private final Map<Integer,TextView> rawViews=new LinkedHashMap<>();
     private TextView liveMessage,liveTime,liveStatus;
     private static boolean sameTopology(ObdSession.Result a,ObdSession.Result b){return a==null?b==null:b!=null&&a.supported.equals(b.supported);}
     private boolean running;
@@ -77,7 +78,7 @@ public class ObdActivity extends ThemedActivity {
     private void build(){
         if(vehicleId==null)return;
         int scroll=0;if(layoutPage!=null&&layoutPage.content.getParent() instanceof ScrollView)scroll=((ScrollView)layoutPage.content.getParent()).getScrollY();
-        metricViews.clear();liveMessage=null;liveTime=null;liveStatus=null;
+        metricViews.clear();rawViews.clear();liveMessage=null;liveTime=null;liveStatus=null;
         Ui.Page p=Ui.page(this,"Diagnostica OBD",true);layoutPage=p;LinearLayout c=p.content;
         final int restore=scroll;if(c.getParent() instanceof ScrollView){ScrollView sv=(ScrollView)c.getParent();sv.post(()->sv.scrollTo(0,restore));}
         LinearLayout h=Ui.hero(this);h.addView(Ui.heading(this,Garage.title(this,vehicleId),20));h.addView(Ui.text(this,"ELM327 · Bluetooth Classic · sola lettura",13,Ui.MUTED),Ui.wide(this,6));
@@ -107,8 +108,13 @@ public class ObdActivity extends ThemedActivity {
                 metric(values,m.pid,m.label,m.unit,m.decimals);
                 if(m.pid==0x2F)values.addView(Ui.text(this,Prefs.supportedFuels(this).length==1?"Sincronizzazione automatica con Garage, Home e autonomia.":"Doppia alimentazione: serbatoio non identificabile dal PID standard; nessuna sovrascrittura.",12,Ui.MUTED),Ui.wide(this,4));
             }
-            List<String> unknown=new ArrayList<>();for(int pid:result.supported)if(ObdMetrics.get(pid)==null)unknown.add(String.format(Locale.ROOT,"%02X",pid));
-            if(!unknown.isEmpty()){LinearLayout other=Ui.card(this);other.addView(Ui.heading(this,"Altri PID dichiarati",16));other.addView(Ui.text(this,String.join(" · ",unknown)+" — decodifica non ancora disponibile",13,Ui.MUTED),Ui.wide(this,4));c.addView(other,Ui.wide(this,8));}
+            List<Integer> unknown=new ArrayList<>();for(int pid:result.supported)if(ObdMetrics.get(pid)==null)unknown.add(pid);
+            if(!unknown.isEmpty()){
+                Ui.section(c,"Altri parametri OBD");
+                LinearLayout other=Ui.card(this);other.addView(Ui.text(this,"Dati grezzi dei PID dichiarati, letti a rotazione. Nessuna interpretazione inventata.",13,Ui.MUTED));
+                for(int pid:unknown){Ui.rule(other,8);other.addView(Ui.text(this,String.format(Locale.ROOT,"PID 01 %02X",pid),12,Ui.MUTED),Ui.wide(this,8));TextView v=Ui.heading(this,"In attesa",15);rawViews.put(pid,v);other.addView(v,Ui.wide(this,4));}
+                c.addView(other,Ui.wide(this,8));
+            }
         }
         updateLive();
         LinearLayout info=Ui.card(this);info.addView(Ui.heading(this,"Prima prova",17));info.addView(Ui.text(this,"Con auto ferma e quadro acceso, collega il modulo e abbinalo al telefono. Non usare durante la guida. La modalità automatica mantiene il collegamento durante la lettura e aggiorna i dati continuamente. Il livello e il contachilometri totale, se supportato, vengono sincronizzati senza conferma. Dopo 30 minuti di inattività si sospende: riapri l’app per riattivarla. Scollega il modulo quando non serve: alcuni adattatori economici rimangono alimentati anche a motore spento.",14,Ui.MUTED),Ui.wide(this,6));c.addView(info);
@@ -129,6 +135,10 @@ public class ObdActivity extends ThemedActivity {
             String text=v==null?(result.supported.contains(pid)?"Risposta non disponibile":"Non supportato dalla centralina"):String.format(Locale.ITALY,"%,."+m.decimals+"f",v).trim()+(m.unit.isEmpty()?"":" "+m.unit);
             Long at=result.sampled.get(pid);if(v!=null&&(!live||at==null||SystemClock.elapsedRealtime()-at>60000))text+=" · ultimo dato";
             e.getValue().setText(text);
+        }
+        for(Map.Entry<Integer,TextView> e:rawViews.entrySet()){
+            String raw=result.raw.get(e.getKey());Long at=result.sampled.get(e.getKey());
+            e.getValue().setText(raw==null?"In attesa / risposta non decodificabile":"HEX "+raw+(!live||at==null||SystemClock.elapsedRealtime()-at>60000?" · ultimo dato":""));
         }
     }
 }

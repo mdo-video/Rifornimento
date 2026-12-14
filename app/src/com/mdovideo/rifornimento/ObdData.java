@@ -17,6 +17,18 @@ final class ObdData {
         }
         return found;
     }
+    static String rawPayload(String raw,int pid){
+        if(raw==null)return null;
+        String found=null,prefix=String.format(Locale.ROOT,"41%02X",pid);
+        for(String line:raw.toUpperCase(Locale.ROOT).split("[\\r\\n]+")){
+            String s=line.replaceAll("\\s","").replace(">","");
+            if(!s.startsWith(prefix)||!s.matches("[0-9A-F]+")||s.length()<6||s.length()>132||s.length()%2!=0)continue;
+            String value=s.substring(4);
+            if(found!=null&&!found.equals(value))return null;
+            found=value;
+        }
+        return found;
+    }
     static boolean supports(byte[] bitmap,int base,int pid){
         int bit=pid-base-1;
         return bitmap!=null&&bitmap.length==4&&bit>=0&&bit<32&&((bitmap[bit/8]&255)&(128>>(bit%8)))!=0;
