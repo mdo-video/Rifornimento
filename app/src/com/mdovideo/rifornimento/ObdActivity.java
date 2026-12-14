@@ -17,7 +17,7 @@ public class ObdActivity extends ThemedActivity {
     private final Handler refresh=new Handler(Looper.getMainLooper());
     private ObdAutoService.State displayed;
     private boolean initialSuggestionShown;
-    private final Runnable observe=new Runnable(){public void run(){ObdAutoService.State s=ObdAutoService.state(ObdActivity.this,vehicleId);if(s!=displayed){ObdAutoService.State before=displayed;displayed=s;readState();if(before==null||s==null||before.stage!=s.stage||before.monitor!=s.monitor||!sameTopology(before.data,s.data))build();else updateLive();}refresh.postDelayed(this,500);}};
+    private final Runnable observe=new Runnable(){public void run(){ObdAutoService.State s=ObdAutoService.state(ObdActivity.this,vehicleId);if(s!=displayed){ObdAutoService.State before=displayed;displayed=s;readState();if(before==null||s==null||before.stage!=s.stage||before.monitor!=s.monitor||!sameTopology(before.data,s.data))build();else updateLive();}else updateCountdown();refresh.postDelayed(this,500);}};
     private final Map<Integer,TextView> metricViews=new LinkedHashMap<>();
     private final Map<Integer,TextView> rawViews=new LinkedHashMap<>();
     private TextView liveMessage,liveTime,liveStatus;
@@ -177,9 +177,14 @@ public class ObdActivity extends ThemedActivity {
         Ui.rule(p,8);p.addView(Ui.text(this,label,13,Ui.MUTED),Ui.wide(this,8));
         TextView v=Ui.heading(this,"—",22);metricViews.put(pid,v);p.addView(v,Ui.wide(this,4));
     }
+    private void updateCountdown(){
+        if(liveMessage==null)return;
+        String next=ObdAutoService.connectionMessage(this,vehicleId,message);
+        if(!next.contentEquals(liveMessage.getText()))liveMessage.setText(next);
+    }
     private void updateLive(){
         if(liveStatus!=null)liveStatus.setText(ObdAutoService.summary(this,vehicleId));
-        if(liveMessage!=null)liveMessage.setText(message);
+        updateCountdown();
         ObdAutoService.State state=ObdAutoService.state(this,vehicleId);
         boolean live=state!=null&&state.monitor&&state.stage==ObdStatus.Stage.READ_OK;
         if(liveTime!=null){

@@ -55,7 +55,7 @@ public final class ObdAutoService extends Service {
     private String vehicle="",mac="";
     private boolean busy,oneShot,stopped,scheduled,explicitRead,hadLive;
     private int failures;
-    private long burstStart,quietUntil;
+    private long burstStart,quietUntil,nextTickUptime;
     private boolean discovered,discoveryRunning,receiverRegistered;
     private int missedScans;
     private final Runnable discoveryTimeout=()->endDiscovery(false);
@@ -72,7 +72,7 @@ public final class ObdAutoService extends Service {
     private final ObdFuelGuard fuelGuard=new ObdFuelGuard();
     private ObdStatus.Stage phase=ObdStatus.Stage.IDLE;
     private long idleSince;
-    private final Runnable tick=()->{scheduled=false;seek();};
+    private final Runnable tick=()->{scheduled=false;nextTickUptime=0;seek();};
     static SharedPreferences links(Context c){return c.getSharedPreferences("obd_device_links",Context.MODE_PRIVATE);}
     static String address(Context c,String id){return links(c).getString(id,"");}
     static String mode(Context c,String id){String m=links(c).getString("mode:"+id,AUTO);return VISIBLE.equals(m)||MANUAL.equals(m)?m:AUTO;}
@@ -85,6 +85,14 @@ public final class ObdAutoService extends Service {
         State s=state(c,id);if(waitingPresence(c,id)&&(s==null||!s.monitor))return "In attesa del Bluetooth auto";return s==null?"Associato · non collegato":s.stage==ObdStatus.Stage.READ_OK&&s.monitor?"Centralina collegata · LIVE":ObdStatus.label(s.stage);
     }
     static boolean scanPermitted(Context c){return Build.VERSION.SDK_INT>=31?c.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)==PackageManager.PERMISSION_GRANTED:c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
+    static String connectionMessage(Context c,String id,String fallback){
+        ObdAutoService service=current;
+        if(service==null||service.stopped||service.busy||!service.scheduled||
+            service.phase!=ObdStatus.Stage.ERROR||service.burstStart<=0||
+            !service.vehicle.equals(id)||!service.mac.equals(address(c,id)))return fallback;
+        long remaining=ObdRetry.remainingSeconds(service.nextTickUptime,SystemClock.uptimeMillis());
+        return remaining>0?"Modulo rilevato · nuovo tentativo tra "+remaining+" s":"Avvio nuovo tentativo…";
+    }
     static boolean visible(){return visibleCount>0;}
     static void presenceChanged(Context c,boolean here){
         String id=Garage.active(c);
@@ -315,16 +323,16 @@ public final class ObdAutoService extends Service {
                 if(triggered){stopMonitor("Connessione non riuscita · collega manualmente");return;}
                 phase=ObdStatus.Stage.ERROR;publish("Connessione non riuscita · collega manualmente se necessario",false,true,null,0);schedule(ObdRetry.COOLDOWN_MS);return;
             }
-            publish("Modulo rilevato · nuovo tentativo tra 30 s",false,true,null,0);schedule(ObdRetry.RETRY_MS);return;
+            publish("Modulo rilevato · riconnessione programmata",false,true,null,0);schedule(ObdRetry.RETRY_MS);return;
         }
         // No evidence of presence: no alert, no repeated connection burst.
         phase=ObdStatus.Stage.IDLE;
         publish("In attesa del modulo OBD",false,true,null,0);
         schedule(scanPermitted(this)?ObdRetry.DISCOVERY_PAUSE_MS:ObdRetry.COMPATIBILITY_MS);
     }
-    private void schedule(long delay){h.removeCallbacks(tick);scheduled=true;h.postDelayed(tick,delay);}
+    private void schedule(long delay){h.removeCallbacks(tick);scheduled=true;nextTickUptime=SystemClock.uptimeMillis()+Math.max(0,delay);h.postAtTime(tick,nextTickUptime);}
     private void cancelProbe(){
-        h.removeCallbacks(tick);scheduled=false;stopDiscovery();
+        h.removeCallbacks(tick);scheduled=false;nextTickUptime=0;stopDiscovery();
         synchronized(lock){generation++;if(socket!=null)socket.close();socket=null;}
         busy=false;
     }
