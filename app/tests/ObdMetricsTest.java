@@ -17,6 +17,13 @@ public class ObdMetricsTest {
         check("0102".equals(ObdData.rawPayload("41 12 01 02",0x12)));
         check(ObdData.rawPayload("411201\r411202",0x12)==null);
         check(ObdData.rawPayload("NO DATA",0x12)==null);
+        check(Math.abs(ObdData.decode(0x45,"414510")-6.2745098)<0.0001);
+        check(Math.abs(ObdData.decode(0x49,"414932")-19.607843)<0.0001);
+        check(Math.abs(ObdData.decode(0x4A,"414A32")-19.607843)<0.0001);
+        check(ObdData.decode(0x49,"41493200")==null);
+        check(ObdData.readiness("0007A1A1").contains("Componenti: completato"));
+        check(ObdData.readiness("00110000").contains("Mancate accensioni: non completato"));
+        check(ObdData.readiness("0007")==null);
         System.out.println("OBD live metric tests passed");
     }
 }

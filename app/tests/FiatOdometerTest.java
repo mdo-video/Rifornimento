@@ -12,6 +12,11 @@ public class FiatOdometerTest {
         check(FiatOdometer.decode("6220010CCB14\r6220010CCB15")==null);
         check(FiatOdometer.decode("6220010CCB1400")==null);
         check(FiatOdometer.decode("NO DATA")==null);
+        check(FiatOdometer.reportKm("FIAT|74130.0|CAN 29 bit · 6220010B4FB4")==74130.0);
+        check(FiatOdometer.gap(83872,74130.0)==9742.0);
+        check(FiatOdometer.reportKm("NO|0|NO DATA")==null);
+        check(FiatOdometer.sameSource("FIAT|74130.0|CAN 29 bit · 6220010B4FB4","FIAT|74140.0|CAN 29 bit · 6220010B5018"));
+        check(!FiatOdometer.sameSource("FIAT|74130.0|CAN 29 bit · 6220010B4FB4","STANDARD|83872|01 A6"));
         System.out.println("Fiat odometer experimental decoder tests passed");
     }
 }

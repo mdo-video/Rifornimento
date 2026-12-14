@@ -20,7 +20,7 @@ public class ObdActivity extends ThemedActivity {
     private final Runnable observe=new Runnable(){public void run(){ObdAutoService.State s=ObdAutoService.state(ObdActivity.this,vehicleId);if(s!=displayed){ObdAutoService.State before=displayed;displayed=s;readState();if(before==null||s==null||before.stage!=s.stage||before.monitor!=s.monitor||!sameTopology(before.data,s.data))build();else updateLive();}else updateCountdown();updateFiat();refresh.postDelayed(this,500);}};
     private final Map<Integer,TextView> metricViews=new LinkedHashMap<>();
     private final Map<Integer,TextView> rawViews=new LinkedHashMap<>();
-    private TextView liveMessage,liveTime,liveStatus,fiatResult;
+    private TextView liveMessage,liveTime,liveStatus,fiatResult,fiatComparison;
     private static boolean sameTopology(ObdSession.Result a,ObdSession.Result b){return a==null?b==null:b!=null&&a.supported.equals(b.supported);}
     private boolean running;
     private ObdSession.Result result;
@@ -126,7 +126,7 @@ public class ObdActivity extends ThemedActivity {
     private void build(){
         if(vehicleId==null)return;
         int scroll=0;if(layoutPage!=null&&layoutPage.content.getParent() instanceof ScrollView)scroll=((ScrollView)layoutPage.content.getParent()).getScrollY();
-        metricViews.clear();rawViews.clear();liveMessage=null;liveTime=null;liveStatus=null;fiatResult=null;
+        metricViews.clear();rawViews.clear();liveMessage=null;liveTime=null;liveStatus=null;fiatResult=null;fiatComparison=null;
         Ui.Page p=Ui.page(this,"Diagnostica OBD",true);layoutPage=p;LinearLayout c=p.content;
         final int restore=scroll;if(c.getParent() instanceof ScrollView){ScrollView sv=(ScrollView)c.getParent();sv.post(()->sv.scrollTo(0,restore));}
         LinearLayout h=Ui.hero(this);h.addView(Ui.heading(this,Garage.title(this,vehicleId),20));h.addView(Ui.text(this,"ELM327 · Bluetooth Classic · sola lettura",13,Ui.MUTED),Ui.wide(this,6));
@@ -160,22 +160,25 @@ public class ObdActivity extends ThemedActivity {
                 if(!result.supported.contains(m.pid)&&m.pid!=0x2F&&m.pid!=0xA6)continue;
                 if(!group.equals(m.group)){group=m.group;Ui.section(c,group);values=Ui.card(this);c.addView(values,Ui.wide(this,4));}
                 metric(values,m.pid,m.label,m.unit,m.decimals);
+                if(m.pid>=0x45&&m.pid<=0x4C||m.pid==0x5A)values.addView(Ui.text(this,"Valore del sensore, non percentuale fisica del pedale.",12,Ui.MUTED),Ui.wide(this,3));
                 if(m.pid==0x2F)values.addView(Ui.text(this,Prefs.supportedFuels(this).length==1?"Sincronizzazione automatica con Garage, Home e autonomia.":"Doppia alimentazione: serbatoio non identificabile dal PID standard; nessuna sovrascrittura.",12,Ui.MUTED),Ui.wide(this,4));
             }
             List<Integer> unknown=new ArrayList<>();for(int pid:result.supported)if(ObdMetrics.get(pid)==null)unknown.add(pid);
             if(!unknown.isEmpty()){
                 Ui.section(c,"Altri parametri OBD");
                 LinearLayout other=Ui.card(this);other.addView(Ui.text(this,"Dati grezzi dei PID dichiarati, letti a rotazione. Nessuna interpretazione inventata.",13,Ui.MUTED));
-                for(int pid:unknown){Ui.rule(other,8);other.addView(Ui.text(this,String.format(Locale.ROOT,"PID 01 %02X",pid),12,Ui.MUTED),Ui.wide(this,8));TextView v=Ui.heading(this,"In attesa",15);rawViews.put(pid,v);other.addView(v,Ui.wide(this,4));}
+                for(int pid:unknown){Ui.rule(other,8);other.addView(Ui.text(this,pid==0x41?"Controlli diagnostici del ciclo di guida · PID 01 41":String.format(Locale.ROOT,"PID 01 %02X",pid),12,Ui.MUTED),Ui.wide(this,8));TextView v=Ui.heading(this,"In attesa",15);rawViews.put(pid,v);other.addView(v,Ui.wide(this,4));}
                 c.addView(other,Ui.wide(this,8));
             }
         }
         if(ObdAutoService.fiatEligible(this)){
             Ui.section(c,"Contachilometri Fiat · verifica sperimentale");
             LinearLayout test=Ui.card(this);
-            test.addView(Ui.text(this,"Lettura avanzata in sola lettura, ad auto ferma. Il risultato non modifica il chilometraggio del Garage finché non è verificato sul quadro.",13,Ui.MUTED),Ui.wide(this,4));
+            test.addView(Ui.text(this,"Lettura in sola lettura, ad auto ferma. DID 2001: candidato sperimentale Fiat, non validato sulla Panda. Non è il chilometraggio del quadro strumenti e non aggiorna il Garage automaticamente.",13,Ui.MUTED),Ui.wide(this,4));
             fiatResult=Ui.heading(this,"In attesa della verifica",17);test.addView(fiatResult,Ui.wide(this,8));
             button(test,"Verifica contachilometri Fiat",Ui.OUTLINED,()->{ObdAutoService.requestFiatTest(this);Toast.makeText(this,"Verifica richiesta: mantieni l’auto ferma con quadro acceso.",Toast.LENGTH_LONG).show();},!address().isEmpty());
+            button(test,"Confronta con il cruscotto",Ui.OUTLINED,()->compareFiat(),true);
+            fiatComparison=Ui.text(this,"Nessun confronto salvato",14,Ui.MUTED);test.addView(fiatComparison,Ui.wide(this,8));
             c.addView(test,Ui.wide(this,8));updateFiat();
         }
         updateLive();
@@ -193,12 +196,52 @@ public class ObdActivity extends ThemedActivity {
             String[] parts=saved.split("\\|",3);
             if(parts.length==3){
                 if("STANDARD".equals(parts[0])||"FIAT".equals(parts[0])){
-                    try{label=String.format(Locale.ITALY,"%,.1f km",Double.parseDouble(parts[1]))+" · da confrontare con il quadro\n"+parts[2];}
+                    try{label=String.format(Locale.ITALY,"%,.1f km",Double.parseDouble(parts[1]))+("FIAT".equals(parts[0])?" · contatore sperimentale":" · PID standard A6")+"\n"+parts[2];}
                     catch(NumberFormatException ignored){}
                 }else label="Non disponibile con questa prova\n"+parts[2];
             }
         }
+        long at=ObdAutoService.fiatReportTime(this,vehicleId);
+        if(at>0)label+="\nLetto: "+new java.text.SimpleDateFormat("dd/MM HH:mm:ss",Locale.ITALY).format(new Date(at));
         if(!label.contentEquals(fiatResult.getText()))fiatResult.setText(label);
+        if(fiatComparison!=null){
+            String comparison=ObdAutoService.fiatComparison(this,vehicleId),previous=ObdAutoService.fiatPreviousComparison(this,vehicleId);
+            String display="Nessun confronto salvato. Esegui una lettura ad auto ferma, poi inserisci il valore esatto del cruscotto.";
+            try{
+                String[] p=comparison.split(";",3);
+                if(p.length==3){
+                    int dash=Integer.parseInt(p[0]);Double km=FiatOdometer.reportKm(p[2]);
+                    if(km!=null){
+                        display=String.format(Locale.ITALY,"Ultimo confronto salvato (%s)\nCruscotto: %,d km\nOBD: %,.1f km\nDifferenza (quadro − OBD): %,+.1f km",new java.text.SimpleDateFormat("dd/MM HH:mm",Locale.ITALY).format(new Date(Long.parseLong(p[1]))),dash,km,FiatOdometer.gap(dash,km));
+                        String[] before=previous.split(";",3);
+                        if(before.length==3&&FiatOdometer.sameSource(before[2],p[2])){
+                            double db=FiatOdometer.reportKm(before[2]);int dd=dash-Integer.parseInt(before[0]);double delta=km-db;
+                            if(dd>0&&delta>=0)display+=String.format(Locale.ITALY,"\nDall'ultima prova: quadro +%,d km · OBD +%,.1f km\nLa concordanza delle variazioni non certifica il totale.",dd,delta);
+                        }
+                        display+="\nNessuna correzione automatica del chilometraggio.";
+                    }
+                }
+            }catch(RuntimeException ignored){}
+            if(!display.contentEquals(fiatComparison.getText()))fiatComparison.setText(display);
+        }
+    }
+    private void compareFiat(){
+        String report=ObdAutoService.fiatReport(this,vehicleId);long at=ObdAutoService.fiatReportTime(this,vehicleId);
+        long age=System.currentTimeMillis()-at;
+        if(FiatOdometer.reportKm(report)==null||at<=0||age<0||age>300000L){
+            new AlertDialog.Builder(this).setTitle("Serve una lettura recente").setMessage("Ad auto ferma e quadro acceso, premi Verifica contachilometri Fiat. Poi inserisci entro cinque minuti il numero sul cruscotto.").setPositiveButton("OK",null).show();return;
+        }
+        EditText field=new EditText(this);field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);field.setHint("Chilometri interi, senza punti");
+        String stored=ObdAutoService.fiatComparison(this,vehicleId);String[] p=stored.split(";",3);
+        if(p.length==3){field.setText(p[0]);field.selectAll();}
+        new AlertDialog.Builder(this).setTitle("Chilometri indicati dal cruscotto").setMessage("Confronto sperimentale, non modifica il Garage. Inserisci il valore letto ora ad auto ferma.").setView(field)
+            .setPositiveButton("Salva confronto",(d,w)->{
+                try{
+                    int dash=Integer.parseInt(field.getText().toString().trim());
+                    if(!ObdAutoService.saveFiatComparison(this,vehicleId,dash,report,at))throw new IllegalArgumentException();
+                    updateFiat();
+                }catch(RuntimeException e){Toast.makeText(this,"Valore non valido o lettura scaduta: ripeti la prova.",Toast.LENGTH_LONG).show();}
+            }).setNegativeButton("Annulla",null).show();
     }
     private void updateCountdown(){
         if(liveMessage==null)return;
@@ -225,7 +268,8 @@ public class ObdActivity extends ThemedActivity {
         }
         for(Map.Entry<Integer,TextView> e:rawViews.entrySet()){
             String raw=result.raw.get(e.getKey());Long at=result.sampled.get(e.getKey());
-            e.getValue().setText(raw==null?"In attesa / risposta non decodificabile":"HEX "+raw+(!live||at==null||SystemClock.elapsedRealtime()-at>60000?" · ultimo dato":""));
+            String decoded=e.getKey()==0x41?ObdData.readiness(raw):null;
+            e.getValue().setText(raw==null?"In attesa / risposta non decodificabile":(decoded==null?"":decoded+"\n")+"HEX "+raw+(!live||at==null||SystemClock.elapsedRealtime()-at>60000?" · ultimo dato":""));
         }
     }
 }

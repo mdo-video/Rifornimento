@@ -90,6 +90,22 @@ public final class ObdAutoService extends Service {
     static boolean fiatEligible(Context c){return FiatOdometer.eligible(Prefs.carModel(c),Prefs.carDetails(c));}
     private static String fiatKey(Context c,String id){return "fiat_odo:"+id+":"+Garage.profile(c,id).getString("car","")+":"+Garage.profile(c,id).getString("carDetails","");}
     static String fiatReport(Context c,String id){return links(c).getString(fiatKey(c,id),"");}
+    static long fiatReportTime(Context c,String id){return links(c).getLong(fiatKey(c,id)+":time",0L);}
+    static String fiatComparison(Context c,String id){return links(c).getString(fiatKey(c,id)+":comparison","");}
+    static String fiatPreviousComparison(Context c,String id){return links(c).getString(fiatKey(c,id)+":comparison_previous","");}
+    static boolean saveFiatComparison(Context c,String id,int dashboard,String report,long at){
+        if(!id.equals(Garage.active(c))||dashboard<0||dashboard>3000000||FiatOdometer.reportKm(report)==null||at<=0||!report.equals(fiatReport(c,id))||at!=fiatReportTime(c,id))return false;
+        long age=System.currentTimeMillis()-at;
+        if(age<0||age>300000L)return false;
+        String key=fiatKey(c,id)+":comparison";
+        String value=dashboard+";"+at+";"+report;
+        android.content.SharedPreferences store=links(c);
+        String previous=store.getString(key,"");
+        String[] p=previous.split(";",3);
+        android.content.SharedPreferences.Editor edit=store.edit();
+        if(p.length==3&&!p[1].equals(Long.toString(at)))edit.putString(key+"_previous",previous);
+        return edit.putString(key,value).commit();
+    }
     static void requestFiatTest(Context c){
         if(!fiatEligible(c)||!permitted(c)||address(c,Garage.active(c)).isEmpty())return;
         if(current!=null&&!current.stopped&&current.vehicle.equals(Garage.active(c))){current.fiatRequested=true;current.fiatAttempted=false;if(!current.busy)readNow(c);}
@@ -264,7 +280,7 @@ public final class ObdAutoService extends Service {
             final ObdSession.Result data=result;
             final ObdStatus.Stage reachedStage=reached[0];
             final String tested=fiatReport;
-            h.post(()->{if(token!=generation||stopped)return;if(tested!=null&&valid()&&reportKey.equals(fiatKey(this,vehicle))){fiatAttempted=true;fiatRequested=false;links(this).edit().putString(reportKey,tested).apply();}complete(token,data,reachedStage);});
+            h.post(()->{if(token!=generation||stopped)return;if(tested!=null&&valid()&&reportKey.equals(fiatKey(this,vehicle))){fiatAttempted=true;fiatRequested=false;links(this).edit().putString(reportKey,tested).putLong(reportKey+":time",System.currentTimeMillis()).apply();}complete(token,data,reachedStage);});
         });
     }
     private void complete(int token,ObdSession.Result data,ObdStatus.Stage reached){

@@ -33,12 +33,25 @@ final class ObdData {
         int bit=pid-base-1;
         return bitmap!=null&&bitmap.length==4&&bit>=0&&bit<32&&((bitmap[bit/8]&255)&(128>>(bit%8)))!=0;
     }
+    /** PID 41 contains readiness flags, not a DTC or scalar sensor reading. */
+    static String readiness(String hex){
+        if(hex==null||!hex.matches("[0-9A-Fa-f]{8}"))return null;
+        int b=Integer.parseInt(hex.substring(2,4),16);
+        String[] names={"Mancate accensioni","Sistema carburante","Componenti"};
+        StringBuilder out=new StringBuilder("Controlli del ciclo di guida");
+        for(int i=0;i<3;i++){
+            boolean enabled=(b&(1<<i))!=0,incomplete=(b&(1<<(i+4)))!=0;
+            out.append("\n").append(names[i]).append(": ").append(!enabled?"non abilitato / non supportato":incomplete?"non completato":"completato");
+        }
+        return out.toString();
+    }
     static Double decode(int pid,String raw){
         ObdMetrics.Metric m=ObdMetrics.get(pid);if(m==null)return null;
         byte[] p=payload(raw,pid,m.bytes);if(p==null)return null;
         int a=p[0]&255,b=p.length>1?p[1]&255:0;
         int ab=a*256+b;
         switch(pid){
+            case 0x45:case 0x47:case 0x48:case 0x49:case 0x4A:case 0x4B:case 0x4C:case 0x5A:
             case 0x2F:case 0x04:case 0x11:return a*100.0/255;
             case 0x0C:return ab/4.0;
             case 0x05:case 0x0F:case 0x46:case 0x5C:return (double)(a-40);
