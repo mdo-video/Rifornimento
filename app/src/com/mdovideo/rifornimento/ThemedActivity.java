@@ -16,9 +16,12 @@ public abstract class ThemedActivity extends ComponentActivity {
         setTheme(appliedAccent==1?(appliedLight?R.style.AppThemeLightBlue:R.style.AppThemeBlue):appliedAccent==2?(appliedLight?R.style.AppThemeLightLavender:R.style.AppThemeLavender):(appliedLight?R.style.AppThemeLight:R.style.AppTheme));
         super.onCreate(state);Ui.init(this);
     }
+    @Override protected void onStart(){super.onStart();ObdAutoService.shown();}
+    @Override protected void onStop(){ObdAutoService.hidden();super.onStop();}
     @Override protected void onResume(){
         super.onResume();
         if(appliedLight!=Appearance.isLight(this)||appliedAccent!=Appearance.accent(this)){recreate();return;}
         Ui.init(this);
+        ObdAutoService.sync(this);
     }
 }

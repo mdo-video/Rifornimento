@@ -12,8 +12,9 @@ import java.util.*;
 public class ObdActivity extends ThemedActivity {
     private static final int REQUEST_BT=91;
     private String vehicleId;
-    private volatile ObdSession session;
-    private volatile int generation;
+    private final Handler refresh=new Handler(Looper.getMainLooper());
+    private ObdAutoService.State displayed;
+    private final Runnable observe=new Runnable(){public void run(){ObdAutoService.State s=ObdAutoService.state(ObdActivity.this,vehicleId);if(s!=displayed){displayed=s;readState();build();}refresh.postDelayed(this,800);}};
     private boolean running;
     private ObdSession.Result result;
     private long resultAt;
@@ -21,8 +22,9 @@ public class ObdActivity extends ThemedActivity {
     private android.content.SharedPreferences links(){return getSharedPreferences("obd_device_links",MODE_PRIVATE);}
     private String address(){return links().getString(vehicleId,"");}
     @Override protected void onCreate(Bundle b){super.onCreate(b);vehicleId=Garage.active(this);build();}
-    @Override protected void onResume(){super.onResume();if(vehicleId!=null)build();}
-    @Override protected void onStop(){synchronized(this){generation++;ObdSession s=session;if(s!=null)s.close();session=null;}running=false;result=null;super.onStop();}
+    @Override protected void onResume(){super.onResume();if(vehicleId!=null){readState();build();refresh.removeCallbacks(observe);refresh.post(observe);}}
+    @Override protected void onStop(){refresh.removeCallbacks(observe);super.onStop();}
+    private void readState(){ObdAutoService.State s=ObdAutoService.state(this,vehicleId);if(s!=null){running=s.busy;result=s.data;resultAt=s.at;message=s.message;}else{running=false;result=null;resultAt=0;}}
     private boolean permitted(){return Build.VERSION.SDK_INT<31||checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED;}
     private BluetoothAdapter adapter(){BluetoothManager m=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);return m==null?null:m.getAdapter();}
     private void pair(){startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));}
@@ -36,33 +38,28 @@ public class ObdActivity extends ThemedActivity {
         String[] names=new String[devices.size()];for(int i=0;i<names.length;i++){BluetoothDevice d=devices.get(i);names[i]=(d.getName()==null?"Dispositivo Bluetooth":d.getName())+" · "+d.getAddress();}
         new AlertDialog.Builder(this).setTitle("Seleziona il tuo ELM327").setItems(names,(dialog,i)->{
             String mac=devices.get(i).getAddress();
-            links().edit().putString(vehicleId,mac).apply();result=null;message="Modulo associato al profilo. Esegui il test con auto ferma.";build();
+            links().edit().putString(vehicleId,mac).apply();result=null;message="Modulo associato al profilo.";ObdAutoService.sync(this);build();
         }).setNegativeButton("Annulla",null).show();
     }
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] grants){super.onRequestPermissionsResult(r,p,grants);if(r==REQUEST_BT&&permitted())choose();}
     private void scan(){
         if(running)return;if(!permitted()||address().isEmpty()){choose();return;}
         if(!vehicleId.equals(Garage.active(this)))return;
-        BluetoothAdapter a=adapter();if(a==null||!a.isEnabled()){pair();return;}
-        String mac=address();BluetoothDevice d;
-        try{d=a.getRemoteDevice(mac);if(d.getBondState()!=BluetoothDevice.BOND_BONDED){choose();return;}}catch(RuntimeException e){message="Modulo non disponibile.";build();return;}
-        final int token=++generation;running=true;result=null;message="Connessione e lettura dei parametri supportati…";build();
-        new Thread(()->{
-            ObdSession.Result got=null;String error=null;ObdSession local=null;
-            try{
-                local=new ObdSession(d);
-                synchronized(this){if(token!=generation){local.close();return;}session=local;}
-                got=local.read();
-            }catch(Exception e){error="Lettura non riuscita. Controlla quadro acceso, Bluetooth e compatibilità ELM327. "+(e.getMessage()==null?"":e.getMessage());}
-            finally{if(local!=null)local.close();synchronized(this){if(session==local)session=null;}}
-            final ObdSession.Result v=got;final String msg=error;
-            runOnUiThread(()->{if(token!=generation||isFinishing()||isDestroyed())return;running=false;result=v;resultAt=SystemClock.elapsedRealtime();message=v==null?msg:"Lettura conclusa. Dati rilevati dalla centralina; modulo disconnesso.";build();});
-        },"obd-read").start();
+        ObdAutoService.readNow(this);
     }
+    private void chooseMode(){
+        String[] modes={ObdAutoService.AUTO,ObdAutoService.VISIBLE,ObdAutoService.MANUAL};
+        String[] labels={"Automatica · anche in background","Solo con app aperta","Manuale"};
+        int selected=Arrays.asList(modes).indexOf(ObdAutoService.mode(this,vehicleId));
+        new AlertDialog.Builder(this).setTitle("Modalità di collegamento").setSingleChoiceItems(labels,selected,(d,i)->{
+            ObdAutoService.setMode(this,vehicleId,modes[i]);ObdAutoService.sync(this);d.dismiss();readState();build();
+        }).setNegativeButton("Annulla",null).show();
+    }
+    private String modeLabel(){String m=ObdAutoService.mode(this,vehicleId);return ObdAutoService.MANUAL.equals(m)?"Manuale":ObdAutoService.VISIBLE.equals(m)?"Solo con app aperta":"Automatica";}
     private void applyLevel(){
         if(!canApply())return;final int level=(int)Math.round(result.values.get(0x2F));final int fuel=Prefs.supportedFuels(this)[0];
         new AlertDialog.Builder(this).setTitle("Aggiornare il serbatoio?").setMessage("Valore OBD: "+level+"%. Verifica che corrisponda all'indicatore reale dell'auto. Non verrà registrato un rifornimento.")
-            .setPositiveButton("Applica",(d,w)->{if(canApply()){Prefs.setFillLevelFor(this,fuel,level);message="Livello aggiornato manualmente dal dato OBD.";result=null;build();}})
+            .setPositiveButton("Applica",(d,w)->{if(canApply()&&(int)Math.round(result.values.get(0x2F))==level){Prefs.setFillLevelFor(this,fuel,level);message="Livello aggiornato manualmente dal dato OBD.";result=null;build();}})
             .setNegativeButton("Annulla",null).show();
     }
     private boolean canApply(){return !running&&result!=null&&result.values.containsKey(0x2F)&&SystemClock.elapsedRealtime()-resultAt<120000&&vehicleId.equals(Garage.active(this))&&Prefs.supportedFuels(this).length==1;}
@@ -74,6 +71,7 @@ public class ObdActivity extends ThemedActivity {
         h.addView(Ui.text(this,address().isEmpty()?"Modulo da associare":"Modulo associato · "+address(),13,Ui.MUTED),Ui.wide(this,4));
         h.addView(Ui.text(this,message,14,Ui.TEXT),Ui.wide(this,8));
         if(running){ProgressBar progress=new ProgressBar(this);h.addView(progress,new LinearLayout.LayoutParams(Ui.dp(this,32),Ui.dp(this,32)));}
+        button(h,"Modalità: "+modeLabel(),Ui.OUTLINED,()->chooseMode(),true);
         button(h,"Leggi dati centralina",Ui.FILLED,()->scan(),!running);
         button(h,"Seleziona modulo associato",Ui.OUTLINED,()->choose(),!running);
         button(h,"Impostazioni Bluetooth",Ui.TEXT_ONLY,()->pair(),!running);c.addView(h);
@@ -86,7 +84,7 @@ public class ObdActivity extends ThemedActivity {
             metric(values,0x5E,"Portata carburante"," L/h",2);metric(values,0x0D,"Velocità"," km/h",0);metric(values,0x0C,"Giri motore"," rpm",0);metric(values,0x05,"Temperatura liquido"," °C",0);metric(values,0x42,"Tensione centralina"," V",2);metric(values,0x10,"Flusso aria MAF"," g/s",2);
             c.addView(values);
         }
-        LinearLayout info=Ui.card(this);info.addView(Ui.heading(this,"Prima prova",17));info.addView(Ui.text(this,"Con auto ferma e quadro acceso, collega il modulo e abbinalo al telefono. Non usare durante la guida. Scollega il modulo quando non serve: alcuni adattatori economici rimangono alimentati anche a motore spento.",14,Ui.MUTED),Ui.wide(this,6));c.addView(info);
+        LinearLayout info=Ui.card(this);info.addView(Ui.heading(this,"Prima prova",17));info.addView(Ui.text(this,"Con auto ferma e quadro acceso, collega il modulo e abbinalo al telefono. Non usare durante la guida. La modalità automatica usa una notifica Android e ripete letture brevi, con intervalli più lunghi a motore fermo. Dopo 30 minuti di inattività si sospende: riapri l’app per riattivarla. Scollega il modulo quando non serve: alcuni adattatori economici rimangono alimentati anche a motore spento.",14,Ui.MUTED),Ui.wide(this,6));c.addView(info);
     }
     private void metric(LinearLayout p,int pid,String label,String unit,int decimals){
         Ui.rule(p,8);p.addView(Ui.text(this,label,13,Ui.MUTED),Ui.wide(this,8));
