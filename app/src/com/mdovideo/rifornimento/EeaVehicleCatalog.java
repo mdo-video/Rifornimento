@@ -34,11 +34,13 @@ final class EeaVehicleCatalog {
  }
  static List<VehicleCatalog.Car> search(String text)throws Exception{
   VehicleCatalog.Query q=new VehicleCatalog.Query(text);
+  if(q.year>0&&q.year<2010)throw new IOException("EEA disponibile dal 2010. Per auto precedenti usa il catalogo locale.");
+  if(q.generation!=null)throw new IOException("Il catalogo EEA non identifica i codici di carrozzeria: usa la ricerca locale.");
   if(q.words.size()<2||q.words.size()>8)throw new IOException("Inserisci marca e modello (es. Fiat Panda 2024)");
-  String[] c=schema();
   int latest=Calendar.getInstance().get(Calendar.YEAR);
   int from=q.year>0?q.year:latest-5,to=q.year>0?q.year:latest;
   if(from<2010||to>latest)throw new IOException("Archivio EEA dal 2010: verifica anno");
+  String[] c=schema();
   StringBuilder sql=new StringBuilder("SELECT DISTINCT TOP 250 ").append(c[0]).append(" AS make,").append(c[1]).append(" AS model,").append(c[2]).append(" AS yr,").append(c[3]).append(" AS cc,").append(c[4]).append(" AS kw,").append(c[5]).append(" AS fuel FROM ").append(TABLE).append(" WHERE ").append(c[2]).append(" BETWEEN ").append(from).append(" AND ").append(to).append(" AND ").append(c[6]).append(" = 'F'");
   // Only short normalized make/model tokens; numeric technical filters are applied locally.
   for(String w:q.words){

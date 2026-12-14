@@ -350,7 +350,7 @@ public class SettingsActivity extends ThemedActivity {
     }
     private void vehicle() {
         final LinearLayout form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(Ui.dp(this,24),Ui.dp(this,12),Ui.dp(this,24),Ui.dp(this,8));
-        final android.widget.EditText query=new android.widget.EditText(this); query.setHint("Es. Fiat Panda 2014 0.9 85 CV"); query.setSingleLine(true); query.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12)); form.addView(Ui.field(this,"Marca, modello e anno",query,null),Ui.wide(this,0));
+        final android.widget.EditText query=new android.widget.EditText(this); query.setHint("Es. BMW E87 2005 o Fiat Panda 2014"); query.setSingleLine(true); query.setPadding(Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12),Ui.dp(this,12)); form.addView(Ui.field(this,"Marca, modello e anno",query,null),Ui.wide(this,0));
         final android.widget.TextView status=new android.widget.TextView(this); status.setText("Cerca marca, modello, anno, motore o potenza"); status.setPadding(0,Ui.dp(this,12),0,Ui.dp(this,8)); form.addView(status);
         final android.widget.ListView list=new android.widget.ListView(this); form.addView(list,new LinearLayout.LayoutParams(-1,Ui.dp(this,260)));
         final AlertDialog dialog=new AlertDialog.Builder(this).setTitle("La tua automobile").setView(form).setNegativeButton("Chiudi",null).setPositiveButton("Cerca online EEA",null).setNeutralButton("Manuale",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){vehicleManual(query.getText().toString());}}).create();
@@ -363,11 +363,13 @@ public class SettingsActivity extends ThemedActivity {
                 status.setText(online?"Ricerca nel catalogo europeo EEA…":"Ricerca nei cataloghi locali…");
                 pending[0]=new Runnable(){public void run(){if(!dialog.isShowing()||worker.isShutdown()||isFinishing()||isDestroyed())return; active[0]=worker.submit(new Runnable(){public void run(){
                     if(Thread.currentThread().isInterrupted())return;
-                    java.util.List<VehicleCatalog.Car> result=null;try{result=online?EeaVehicleCatalog.search(term):VehicleCatalog.search(SettingsActivity.this,term);}catch(Exception e){android.util.Log.e("VehicleCatalog",online?"Ricerca EEA fallita":"Ricerca offline fallita",e);}
-                    final java.util.List<VehicleCatalog.Car> cars=result;
+                    java.util.List<VehicleCatalog.Car> result=null;String issue="";
+                    try{result=VehicleCatalog.search(SettingsActivity.this,term);}catch(Exception e){android.util.Log.e("VehicleCatalog","Ricerca offline fallita",e);}
+                    if(online){try{java.util.List<VehicleCatalog.Car> remote=EeaVehicleCatalog.search(term);result=VehicleCatalog.merge(result==null?java.util.Collections.emptyList():result,remote);if(remote.isEmpty())issue="Nessuna variante aggiuntiva EEA.";}catch(Exception e){android.util.Log.e("VehicleCatalog","Ricerca EEA fallita",e);String msg=e.getMessage();issue=msg==null?"EEA non disponibile":msg;}}
+                    final java.util.List<VehicleCatalog.Car> cars=result;final String warning=issue;
                     ui.post(new Runnable(){public void run(){if(!dialog.isShowing()||isDestroyed()||token!=generation[0])return;
-                        if(cars==null||cars.isEmpty()){status.setText(cars==null?(online?"EEA non disponibile o ricerca troppo generica. Riprova con marca, modello e anno.":"Catalogo locale non disponibile. Prova Cerca online EEA."):(online?"Nessuna variante EEA compatibile. Puoi usare Manuale.":"Nessun risultato locale. Prova Cerca online EEA oppure Manuale."));return;}
-                        status.setText(cars.size()>=200?"Primi 200 risultati: precisa la ricerca":"Seleziona la motorizzazione ("+cars.size()+")");
+                        if(cars==null||cars.isEmpty()){status.setText(!warning.isEmpty()?warning+"\nNessun risultato locale.":cars==null?"Catalogo locale non disponibile.":"Nessun risultato locale. Prova Cerca online EEA oppure Manuale.");return;}
+                        status.setText((cars.size()>=200?"Primi 200 risultati: precisa la ricerca":"Seleziona la motorizzazione ("+cars.size()+")")+(warning.isEmpty()?"":"\n"+warning));
                         list.setAdapter(new android.widget.ArrayAdapter<VehicleCatalog.Car>(SettingsActivity.this,android.R.layout.simple_list_item_2,android.R.id.text1,cars){
                             @Override public View getView(int position,View convertView,android.view.ViewGroup parent){
                                 View row=convertView!=null?convertView:getLayoutInflater().inflate(android.R.layout.simple_list_item_2,parent,false);

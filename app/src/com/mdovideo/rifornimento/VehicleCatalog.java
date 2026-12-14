@@ -31,8 +31,42 @@ final class VehicleCatalog {
    }
   }return found;
  }
+ // Verified BMW body codes joined to the original catalog's body label and period.
+ // Codes never manufacture a trim or override year/fuel/power constraints.
+ static final class Generation {
+  final String code,family,body;final int first,last;
+  Generation(String c,String f,String b,int a,int z){code=c;family=f;body=b;first=a;last=z;}
+  boolean matches(Car car,String extra,int start,int end){
+   String n=alias(car.name),e=alias(extra);
+   if(!n.startsWith(family+" ")&&!n.equals(family))return false;
+   if(start<=0||start>last||(end>0&&end<first))return false;
+   if(code.equals("e87")&&start>=2011||code.equals("f20")&&start<2011)return false;
+   if(code.equals("e81")&&start>=2012||code.equals("f21")&&start<2012)return false;
+   if((" "+n+" "+e+" ").contains(" "+code+" "))return true;
+   // An exact model family plus source body label is required. Tank-only
+   // rows without body information are not promoted to a chassis match.
+   if(e.isEmpty())return false;
+   if(body.equals("five")){
+    return e.matches(".*\\b1 series\\b.*")&&!e.matches(".*\\b(?:3 doors|3 door|coupe|cabriolet|convertible|gran coupe|touring)\\b.*");
+   }
+   return e.contains(body);
+  }
+ }
+ static final Generation[] GENERATIONS={
+  new Generation("e87","bmw 1 series","five",2004,2011),
+  new Generation("e81","bmw 1 series","3 door",2007,2011),
+  new Generation("e82","bmw 1 series","coupe",2007,2013),
+  new Generation("e88","bmw 1 series","cabriolet",2008,2013),
+  new Generation("f20","bmw 1 series","five",2011,2019),
+  new Generation("f21","bmw 1 series","3 door",2012,2019),
+  new Generation("e90","bmw 3 series","sedan",2005,2012),
+  new Generation("e91","bmw 3 series","touring",2005,2012),
+  new Generation("e92","bmw 3 series","coupe",2006,2013),
+  new Generation("e93","bmw 3 series","cabriolet",2007,2013)
+ };
+ static Generation generation(String token){for(Generation g:GENERATIONS)if(g.code.equals(token))return g;return null;}
  static final class Query {
-  final List<String> words=new ArrayList<>();int year,cc,hp,fuel=-1;double litres;
+  final List<String> words=new ArrayList<>();int year,cc,hp,fuel=-1;double litres;Generation generation;boolean incompatible;
   Query(String input){
    String q=alias(input==null?"":input.replaceAll("(?<=\\d),(?=\\d)","."));
    java.util.regex.Matcher m=java.util.regex.Pattern.compile("\\b(\\d{2,4})\\s*(cv|hp|ps|kw|cm3|cc)\\b").matcher(q);
@@ -43,12 +77,15 @@ final class VehicleCatalog {
     if(t.isEmpty())continue;
     int n=number(t);
     if(YEAR.matcher(t).matches()&&n>=1900&&n<=2100)year=n;
+    else if(generation(t)!=null){Generation g=generation(t);if(generation!=null&&generation!=g)incompatible=true;generation=g;}
     else if(t.equals("benzina"))fuel=0;else if(t.equals("diesel"))fuel=1;else if(t.equals("gpl"))fuel=2;else if(t.equals("metano"))fuel=3;
     else if(t.matches("[0-9]\\.[0-9]{1,2}l?")){litres=Double.parseDouble(t.replace("l",""));}
     else if(!Arrays.asList("anno","motore","motorizzazione","cv","hp","ps","kw","cc","cm3").contains(t))words.add(t);
    }
+   if(generation!=null){for(String token:generation.family.split(" "))if(!words.contains(token))words.add(token);}
   }
   int score(Car c,String extra,int start,int end){
+   if(incompatible||generation!=null&&(year>0&&(year<generation.first||year>generation.last)||!generation.matches(c,extra,start,end)))return -1;
    if(year>0&&(start<=0||year<start||(end>0&&year>end)))return -1;
    if(fuel>=0&&fuel!=c.fuelIndex())return -1;
    int capacity=number(c.cc),power=number(c.power);
@@ -78,7 +115,7 @@ final class VehicleCatalog {
  }
  static String alias(String s){
   return norm(s==null?"":s).replaceAll("\\bvw\\b","volkswagen").replaceAll("\\bmercedes(?: benz)?\\b","mercedes benz")
-   .replaceAll("\\balfaromeo\\b","alfa romeo").replaceAll("\\blandrover\\b","land rover").replaceAll("\\bskoda auto\\b","skoda")
+   .replaceAll("\\bbmw serie ([1-8])\\b","bmw $1 series").replaceAll("\\balfaromeo\\b","alfa romeo").replaceAll("\\blandrover\\b","land rover").replaceAll("\\bskoda auto\\b","skoda")
    .replaceAll("\\btwin air\\b","twinair").replaceAll("\\b(tdi|t d i)\\b","tdi")
    .replaceAll("\\b(gasolio)\\b","diesel").replaceAll("\\b(petrol|gasoline)\\b","benzina").replaceAll("\\b(lpg)\\b","gpl").replaceAll("\\b(cng|methane)\\b","metano").replaceAll("\\s+"," ").trim();
  }
@@ -120,6 +157,7 @@ final class VehicleCatalog {
     Car c=new Car();c.name=r[0]+" "+r[1];c.year=q.year>0?String.valueOf(q.year):r[2]+(r[3].isEmpty()?"–":"–"+r[3]);c.cc=r[4].isEmpty()?"—":r[4];c.power=r[5].isEmpty()?"—":r[5];c.fuel=r[6];
     if(c.fuelIndex()<0)continue;
     c.score=q.score(c,r[8]+" "+r[9],start,end);if(c.score<0)continue;
+    if(q.generation!=null)c.source="Catalogo locale · "+q.generation.code.toUpperCase(Locale.ROOT);
     try{c.consumption=Double.parseDouble(r[7]);}catch(Exception ignored){}
     if(!Double.isFinite(c.consumption)||c.consumption<=0||c.consumption>50)c.consumption=0;
     String key=identity(c);Car previous=seen.get(key);

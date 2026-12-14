@@ -17,6 +17,23 @@ public class VehicleSearchTest{
   ok(a.size()==1&&a.get(0).consumption==0&&a.get(0).fuelIndex()==3);
   ok(VehicleCatalog.search(rows(sample),"Fiat Panda 2014 1242 cc").size()==1);
   if(args.length>0){List<VehicleCatalog.Car> real=VehicleCatalog.search(new FileInputStream(args[0]),"Fiat Panda 2014");ok(!real.isEmpty());System.out.println("Real catalog Panda results: "+real.size());}
+  String bmw="BMW 1 Series\t118d 6MT RWD (122 HP)\t2004\t2007\t1995\t121\tDiesel\t5.6\t1 Series (2004)\tDiesel\n"+
+  "BMW 1 Series\t118d 6MT RWD (143 HP)\t2007\t2011\t1995\t143\tDiesel\t4.7\t1 Series 3 doors (2007)\tDiesel\n"+
+  "BMW 1 Series\t118d 6MT RWD (143 HP)\t2007\t2011\t1995\t143\tDiesel\t4.7\t1 Series (2007)\tDiesel\n"+
+  "BMW 1 Series\t116d 6MT RWD (116 HP)\t2011\t2015\t1995\t116\tDiesel\t4.4\t1 Series (2011)\tDiesel\n";
+  ok(VehicleCatalog.search(rows(bmw),"bmw e87 2005").size()==1);
+  ok(VehicleCatalog.search(rows(bmw),"BMW E87 2008").size()==1);
+  ok(VehicleCatalog.search(rows(bmw),"BMW E81 2008").size()==1);
+  ok(VehicleCatalog.search(rows(bmw),"BMW E87 2015").isEmpty());
+  ok(VehicleCatalog.search(rows(bmw),"BMW E87 2005 benzina").isEmpty());
+  ok(VehicleCatalog.search(rows(bmw),"BMW Serie 1 2005").size()==1);
+  ok(VehicleCatalog.search(rows(bmw),"BMW E87 E81 2008").isEmpty());
+  ok(VehicleCatalog.search(rows(bmw),"BMW F20 2014").size()==1);
+  if(args.length>0){
+   List<VehicleCatalog.Car> e87=VehicleCatalog.search(new FileInputStream(args[0]),"bmw e87 2005");
+   ok(e87.size()>=5);for(VehicleCatalog.Car car:e87)ok(car.name.startsWith("BMW 1 Series ")&&car.year.equals("2005"));
+   System.out.println("Real catalog BMW E87 2005 results: "+e87.size());
+  }
   System.out.println("Vehicle search regression tests passed");
  }
 }
