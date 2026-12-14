@@ -1,11 +1,43 @@
 package com.mdovideo.rifornimento;
 import java.util.*;
+import java.io.*;
 import java.util.regex.*;
 import java.text.Normalizer;
 /** Conservative generation interval matching; no model-specific year defaults. */
 final class PhotoGeneration {
  static String norm(String s){return Normalizer.normalize(s==null?"":s,Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+"," ").trim().replaceAll(" +"," ");}
  static String slug(String s){return norm(s).replace(' ','-');}
+ static String family(String car){
+  String name=car==null?"":car.trim();
+  // Family aliases must preserve body derivatives (Cross, Touring, Gran Coupe).
+  name=name.replaceFirst("(?i)^BMW\\s+Serie\\s+([1-8])\\b","BMW $1 Series")
+      .replaceFirst("(?i)^BMW\\s+([1-8])\\s*[- ]?\\s*Series\\b","BMW $1 Series");
+  Matcher b=Pattern.compile("(?i)^(BMW [1-8] Series)\\s+(?:[1-8]\\d{2}[di](?:xDrive)?|M[1-8]\\d{2}[di])(?:\\s+(?:xdrive|sdrive|fwd|rwd|awd|\\d+\\s*(?:mt|at)|\\(?\\d+\\s*(?:hp|cv)\\)?))*$").matcher(name);
+  if(b.matches())return b.group(1);
+  return name.replaceFirst("(?i)\\s+\\d[.,]\\d+\\s*(?:L\\b|\\s|$).*","").trim();
+ }
+ // The first field of the bundled vehicle catalog is the source's model family,
+ // not an engine designation. Only accept an exact full-row identity, and
+ // never replace a more specific body family with a brand-only match.
+ static String catalogFamily(InputStream in,String car)throws IOException{
+  String target=norm(car),found="";
+  try(BufferedReader br=new BufferedReader(new InputStreamReader(in,"UTF-8"))){
+   String line;while((line=br.readLine())!=null){
+    if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+    String[] r=line.split("\\t",-1);if(r.length<2||!norm(r[0]+" "+r[1]).equals(target))continue;
+    String candidate=family(r[0]);
+    if(norm(candidate).split(" ").length<2)continue;
+    if(!found.isEmpty()&&!norm(found).equals(norm(candidate)))return "";
+    found=candidate;
+   }
+  }return found;
+ }
+ static String articleName(String model,String language){
+  Matcher m=Pattern.compile("(?i)^BMW ([1-8]) Series$").matcher(model);
+  return m.matches()&&"it".equals(language)?"BMW Serie "+m.group(1):model;
+ }
+ static boolean articleMatches(String model,String title){return norm(family(model)).equals(norm(family(title)));}
+
  static final String[] ORD={"first","second","third","fourth","fifth","sixth","seventh","eighth","ninth","tenth","eleventh","twelfth"};
  static final String[] IT={"prima","seconda","terza","quarta","quinta","sesta","settima","ottava","nona","decima","undicesima","dodicesima"};
  static final String[] ROM={"i","ii","iii","iv","v","vi","vii","viii","ix","x","xi","xii"};
@@ -27,7 +59,7 @@ final class PhotoGeneration {
   String n=norm(heading),m=norm(model);if(n.isEmpty()||m.isEmpty())return null;
   String family=m.substring(m.indexOf(' ')+1);
   // A dated model heading, or an explicitly named generation/series.
-  if(!(n.contains("generation")||n.contains("generazione")||n.contains("serie")||n.contains("series")||n.contains("facelift")||n.contains("restyling")||n.contains("mk")||(" "+n+" ").contains(" "+family+" ")))return null;
+  if(!(n.contains("generation")||n.contains("generazione")||n.contains("serie")||n.contains("series")||n.contains("facelift")||n.contains("restyling")||n.contains("mk")||(" "+n+" ").contains(" "+family+" ")||!bodyCode(heading).isEmpty()))return null;
   if(n.matches(".*\\b(?:sales|vendite|recall|richiami|motori|engines|motorizzazioni|motorsport|concept|awards|premi|production figures|sicurezza|safety)\\b.*"))return null;
   Matcher r=RANGE.matcher(heading);
   if(r.find()){
@@ -82,13 +114,29 @@ final class PhotoGeneration {
  }
  static List<String> categories(String model,Period p){
   LinkedHashSet<String> out=new LinkedHashSet<>();
-  String code=bodyCode(p.heading);if(!code.isEmpty())out.add(model+" ("+code+")");
+  String code=bodyCode(p.heading);if(!code.isEmpty()){out.add(model+" ("+code+")");if(model.matches("(?i)^BMW [1-8] Series$"))for(String c:bodyCodes(p.heading))out.add("BMW "+c);}
   String ordinal=category(model,p);if(!ordinal.isEmpty())out.add(ordinal);
   return new ArrayList<>(out);
  }
+ static Set<String> bodyCodes(String heading){
+  Set<String> result=new LinkedHashSet<>();
+  Matcher m=Pattern.compile("(?i)\\b([a-z]{1,3}\\d{2,4})\\b").matcher(heading==null?"":heading);
+  while(m.find()){String code=m.group(1).toUpperCase(Locale.ROOT);if(!code.matches("(?:MK|MY)\\d+"))result.add(code);}
+  return result;
+ }
  static boolean conflictingCode(Period p,String evidence){
-  String expected=bodyCode(p.heading),other=bodyCode(evidence);
-  return !expected.isEmpty()&&!other.isEmpty()&&!expected.equals(other)&&expected.replaceAll("\\d","").equals(other.replaceAll("\\d",""));
+  Set<String> expected=bodyCodes(p.heading),actual=bodyCodes(evidence);
+  for(String other:actual)if(!expected.contains(other))for(String code:expected)
+    if(code.replaceAll("\\d","").equals(other.replaceAll("\\d","")))return true;
+  return false;
+ }
+ static boolean generationModelMatch(String model,Period p,String evidence){
+  if(modelMatch(model,evidence))return true;
+  // Some Commons files name a trim and series code, not the series name.
+  // Limit this fallback to explicit BMW body codes in the chosen generation.
+  if(!model.matches("(?i)^BMW [1-8] Series$")||!modelMatch("BMW",evidence)||conflictingCode(p,evidence))return false;
+  Set<String> codes=bodyCodes(evidence);for(String code:bodyCodes(p.heading))if(codes.contains(code))return true;
+  return false;
  }
  static int colorTier(int color,String evidence){
   if(color==0)return 0;

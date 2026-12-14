@@ -26,7 +26,7 @@ final class CarPhoto {
  private static final String COMMONS="https://commons.wikimedia.org/w/api.php";
  private static final String INFO="&prop=imageinfo%7Ccategories&cllimit=40&iiprop=url%7Cextmetadata&iiurlwidth=330&iiextmetadatafilter=LicenseShortName%7CArtist%7CLicenseUrl%7CImageDescription%7CCategories%7CDateTimeOriginal";
  static String colorName(int color){return PhotoColor.label(color);}
- private static String modelFamily(String car){return Ui.shortVehicle(car).replaceFirst("(?i)\\s+\\d[.,]\\d+\\s*(?:L\\b|\\s|$).*","").trim();}
+ private static String modelFamily(String car){return PhotoGeneration.family(Ui.shortVehicle(car));}
  private static int era(String car,String details){return PhotoEra.era(modelFamily(car),PhotoEra.firstYear(details));}
  private static String cacheKey(int color,String car,String details){return key("v12 "+color+" "+car+" "+details);}
  private static String key(String value){return UUID.nameUUIDFromBytes(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();}
@@ -131,7 +131,7 @@ final class CarPhoto {
    File[] existing=cached(ctx,id,car,details,color);if(existing!=null)return existing;
    { // No valid pair exists (including empty or incomplete old cache files).
     Long miss=misses.get(key);
-    long absent=ctx.getSharedPreferences("photo_misses_v14",0).getLong(key,0),age=System.currentTimeMillis()-absent;
+    long absent=ctx.getSharedPreferences("photo_misses_v15",0).getLong(key,0),age=System.currentTimeMillis()-absent;
     if(force||((miss==null||System.currentTimeMillis()-miss>=300000)&&(absent==0||age<0||age>=15*60*1000L))){
      File fresh=null,attribution=null;
      try{
@@ -139,8 +139,8 @@ final class CarPhoto {
       attribution=File.createTempFile("photo-refresh-",".txt",ctx.getCacheDir());
       if(search(ctx,car,details,color,fresh,attribution)){
        File[] saved=persist(ctx,key,fresh,attribution);
-       misses.remove(key);failures.remove(key);ctx.getSharedPreferences("photo_misses_v14",0).edit().remove(key).apply();return saved;
-      }else{misses.put(key,System.currentTimeMillis());failures.put(key,"Nessuna immagine libera corrispondente");ctx.getSharedPreferences("photo_misses_v14",0).edit().putLong(key,System.currentTimeMillis()).apply();}
+       misses.remove(key);failures.remove(key);ctx.getSharedPreferences("photo_misses_v15",0).edit().remove(key).apply();return saved;
+      }else{misses.put(key,System.currentTimeMillis());failures.put(key,"Nessuna immagine libera corrispondente");ctx.getSharedPreferences("photo_misses_v15",0).edit().putLong(key,System.currentTimeMillis()).apply();}
      }catch(Exception e){misses.put(key,System.currentTimeMillis());failures.put(key,safeError(e));android.util.Log.w("Rifornimento","Ricerca foto",e);}
      finally{if(fresh!=null)fresh.delete();if(attribution!=null)attribution.delete();}
     }
@@ -155,6 +155,8 @@ final class CarPhoto {
      String year=""; java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:19|20)[0-9]{2}").matcher(details); if(m.find())year=m.group();
      String model=modelFamily(car);
      if(model.isEmpty())model=car;
+     // Exact catalog identity also resolves non-decimal trim names, independently of display text.
+     try{String family=PhotoGeneration.catalogFamily(ctx.getAssets().open("vehicles.tsv"),car);if(!family.isEmpty()&&PhotoGeneration.norm(family).length()<=PhotoGeneration.norm(model).length())model=family;}catch(IOException ignored){}
      // Preserve numeric model names (208, 500, A3 etc.), never search a brand alone.
      if(model.split("\\s+").length<2)throw new IOException("Modello non identificabile");
      String generation="";
@@ -236,7 +238,7 @@ final class CarPhoto {
     String[] row=line.split("\\t",-1);
     if(!PhotoGeneration.referenceMatches(row,model,years,color,car,details))continue;
     int actual=Integer.parseInt(row[3]);
-    String note=" · riferimento carrozzeria (allestimento indicativo)"+(color>0&&actual!=color?" · tonalità vicina":"");
+    String note=" · riferimento carrozzeria (allestimento indicativo)"+(color>0&&actual!=color?" · tonalità vicina":"")+(row[0].equals("bmw-1-series")?" · restyling e numero porte non verificati":"");
     if(row[4].equals("Lancia Ypsilon MY'21.jpg")){
      try{if(blackYpsilonPreview(image,credit))return true;}catch(Exception ignored){}
      continue;
@@ -322,14 +324,14 @@ final class CarPhoto {
   Map<String,JSONObject> metadata=new HashMap<>();
   for(String language:new String[]{"it","en"}){
    try{
-    String prefix="https://"+language+".wikipedia.org/w/api.php?action=parse&format=json&redirects=1&page="+URLEncoder.encode(model,"UTF-8");
+    String prefix="https://"+language+".wikipedia.org/w/api.php?action=parse&format=json&redirects=1&page="+URLEncoder.encode(PhotoGeneration.articleName(model,language),"UTF-8");
     JSONObject parsed=new JSONObject(new String(get(prefix+"&prop=sections%7Cdisplaytitle",2000000),"UTF-8")).getJSONObject("parse");
-    if(!PhotoGeneration.norm(parsed.optString("title")).equals(PhotoGeneration.norm(model)))continue;
+    if(!PhotoGeneration.articleMatches(model,parsed.optString("title")))continue;
     JSONArray sections=parsed.optJSONArray("sections");if(sections==null)continue;
     ArrayList<PhotoGeneration.Period> periods=new ArrayList<>();
     for(int i=0;i<sections.length();i++){
      JSONObject sec=sections.getJSONObject(i);
-     if(!"2".equals(sec.optString("level")))continue;
+     if(!"2".equals(sec.optString("level"))&&!"1".equals(sec.optString("toclevel")))continue;
      String heading=Html.fromHtml(sec.optString("line")).toString();
      PhotoGeneration.Period p=PhotoGeneration.period(sec.optString("index"),heading,model,now);if(p!=null)periods.add(p);
     }
@@ -372,7 +374,7 @@ final class CarPhoto {
         StringBuilder categories=new StringBuilder();JSONArray tags=page.optJSONArray("categories");
         if(tags!=null)for(int j=0;j<tags.length();j++){JSONObject tag=tags.optJSONObject(j);if(tag!=null)categories.append(' ').append(tag.optString("title"));}
         String evidence=title+" "+description+" "+categories+" "+val(meta,"Categories");
-        if(!PhotoGeneration.modelMatch(model,evidence))continue;
+        if(!PhotoGeneration.generationModelMatch(model,chosen,evidence))continue;
         // Reject explicitly contradictory generation categories.
         boolean contradictory=false;
         if(tags!=null)for(int j=0;j<tags.length();j++){JSONObject tag=tags.optJSONObject(j);if(tag==null)continue;String tagName=tag.optString("title");

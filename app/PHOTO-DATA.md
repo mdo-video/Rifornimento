@@ -8,3 +8,6 @@ CarImages Rights Manifest, https://carimages.org/data/ e https://doi.org/10.5281
 
 ## 1.101
 Generation lookup tries body-code categories, rejecting contradictory same-prefix series codes. White European Yaris XP210 reference: Alexander Migl, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Toyota_Yaris_Hybrid_(XP210)_IMG_4912.jpg . Eligible for 2021–2023 and explicitly identified 2020 eCVT/1490 variant. Previous negative-cache entries expire, positive and personal photos retained. Garage shows photo lookup status. No unverified wrong-color fallback or change to vehicle data. Runtime download still needs testing.
+
+## 1.103
+Photo model resolution uses the exact family field of the bundled vehicle catalog (when full variant matches), plus BMW Series/Serie aliases and trim separation. Real Commons BMW F20/F21 categories supported; contradictory series rejected. CC0 Cutlass reference https://commons.wikimedia.org/wiki/File:2014_BMW_116d_Sport_in_Alpine_White,_front_left,_06-08-2025.jpg , for 2012–2014 and 2015 114d 1598 only, indicative body reference, not exact trim/doors/facelift. Existing personal and positive photos preserved; failed lookups retried. No guarantee of all colors or all models. Tests are parser/selection tests, not device network tests.

@@ -118,9 +118,11 @@ public class GarageActivity extends ThemedActivity {
         ImageView preview=new ImageView(this);preview.setImageResource(R.drawable.i_car);preview.setColorFilter(Ui.MUTED);preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
         preview.setBackground(Ui.shape(this,Ui.CONTAINER_HIGHEST,12));preview.setClipToOutline(true);
         photoCard.addView(preview,new LinearLayout.LayoutParams(-1,Ui.dp(this,170)));
-        CarPhoto.bind(this,preview,id,Prefs.carModel(this),Prefs.carDetails(this));
+        TextView activePhotoStatus=Ui.text(this,"",12,Ui.MUTED);activePhotoStatus.setVisibility(View.GONE);
+        CarPhoto.bind(this,preview,id,Prefs.carModel(this),Prefs.carDetails(this),activePhotoStatus);
         photoCard.addView(Ui.heading(this,Ui.shortVehicle(Prefs.carModel(this)),20),Ui.wide(this,10));
         photoCard.addView(Ui.text(this,vehicleSubtitle(id),13,Ui.MUTED),Ui.wide(this,4));
+        photoCard.addView(activePhotoStatus,Ui.wide(this,4));
         left.addView(photoCard);
         Ui.section(left,"Stato del veicolo");
         LinearLayout state=Ui.hero(this);

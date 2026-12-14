@@ -70,6 +70,24 @@ public class PhotoGenerationTest{
   check(PhotoGeneration.referenceMatches(yarisRef,"Toyota Yaris",new int[]{2020,2020},1,"Toyota Yaris 1.5 eCVT FWD","1490 / 2020 · 91 CV"),"2020 hybrid reference");
   check(!PhotoGeneration.referenceMatches(yarisRef,"Toyota Yaris",new int[]{2020,2020},1,"Toyota Yaris 1.0","998 / 2020 · 72 CV"),"overlap model protected");
   check(!PhotoGeneration.referenceMatches(yarisRef,"Toyota Yaris Cross",new int[]{2020,2020},1,"Toyota Yaris Cross 1.5 eCVT","1490 / 2020 · 91 CV"),"cross not hatchback");
-  System.out.println("24 generation fixtures + ambiguity and ranking tests OK");
+  check(PhotoGeneration.family("BMW 1 Series 114d").equals("BMW 1 Series"),"BMW trim removed");
+  check(PhotoGeneration.family("BMW Serie 1 114d").equals("BMW 1 Series"),"translated series");
+  check(PhotoGeneration.family("BMW 2 Series Gran Coupe").equals("BMW 2 Series Gran Coupe"),"body derivative preserved");
+  check(PhotoGeneration.family("Toyota Yaris Cross 1.5L eCVT").equals("Toyota Yaris Cross"),"cross preserved");
+  try{
+   String rows="BMW 1 Series\t114d\t2012\t2015\t1598\t95\tDiesel\t4.3\tF20\tDiesel\n";
+   check(PhotoGeneration.catalogFamily(new java.io.ByteArrayInputStream(rows.getBytes("UTF-8")),"BMW 1 Series 114d").equals("BMW 1 Series"),"catalog family");
+   check(PhotoGeneration.catalogFamily(new java.io.ByteArrayInputStream(rows.getBytes("UTF-8")),"BMW 1 Series 118d").isEmpty(),"no fuzzy catalog identity");
+  }catch(java.io.IOException e){throw new AssertionError(e);}
+  check(PhotoGeneration.articleMatches("BMW 1 Series","BMW Serie 1"),"language alias");
+  PhotoGeneration.Period bmw=PhotoGeneration.period("2","Second generation (F20/F21; 2011–2019)","BMW 1 Series",2026);
+  check(PhotoGeneration.categories("BMW 1 Series",bmw).contains("BMW F20")&&PhotoGeneration.categories("BMW 1 Series",bmw).contains("BMW F21"),"real Commons categories");
+  check(PhotoGeneration.generationModelMatch("BMW 1 Series",bmw,"2014 BMW 116d Category:BMW F20"),"trim and generation evidence");
+  check(PhotoGeneration.generationModelMatch("BMW 1 Series",bmw,"BMW 114d F21"),"same generation sibling");
+  check(!PhotoGeneration.generationModelMatch("BMW 1 Series",bmw,"BMW 118d F40"),"reject wrong generation");
+  String[] bmwRef={"bmw-1-series","2015","2015","1","2014 BMW 116d Sport in Alpine White, front left, 06-08-2025.jpg","114d 1598"};
+  check(PhotoGeneration.referenceMatches(bmwRef,"BMW 1 Series",new int[]{2015,2015},0,"BMW 1 Series 114d","1598 / 2015 · 95 CV"),"reported BMW profile");
+  check(!PhotoGeneration.referenceMatches(bmwRef,"BMW 1 Series",new int[]{2015,2015},0,"BMW 1 Series 114d","1496 / 2015 · 95 CV"),"transition variant restricted");
+  System.out.println("24 generation fixtures + catalog family, BMW and ranking tests OK");
  }
 }
