@@ -75,14 +75,31 @@ final class PhotoGeneration {
   return result==0?chosen:new Period(chosen.section,chosen.heading,chosen.start,chosen.end,result);
  }
  static String category(String model,Period p){return p.ordinal>0&&p.ordinal<=ORD.length?model+" ("+ORD[p.ordinal-1]+" generation)":"";}
+ static String bodyCode(String heading){
+  Matcher m=Pattern.compile("(?i)\\b([a-z]{1,3}\\d{2,4})\\b").matcher(heading==null?"":heading);
+  while(m.find()){String code=m.group(1).toUpperCase(Locale.ROOT);if(!code.matches("(?:MK|MY)\\d+"))return code;}
+  return "";
+ }
+ static List<String> categories(String model,Period p){
+  LinkedHashSet<String> out=new LinkedHashSet<>();
+  String code=bodyCode(p.heading);if(!code.isEmpty())out.add(model+" ("+code+")");
+  String ordinal=category(model,p);if(!ordinal.isEmpty())out.add(ordinal);
+  return new ArrayList<>(out);
+ }
+ static boolean conflictingCode(Period p,String evidence){
+  String expected=bodyCode(p.heading),other=bodyCode(evidence);
+  return !expected.isEmpty()&&!other.isEmpty()&&!expected.equals(other)&&expected.replaceAll("\\d","").equals(other.replaceAll("\\d",""));
+ }
  static int colorTier(int color,String evidence){
   if(color==0)return 0;
   if(PhotoColor.matches(color,evidence))return 2;
   for(int alternative:PhotoColor.priorities(color))if(alternative!=color&&PhotoColor.matches(alternative,evidence))return 1;
   return 0;
  }
- static boolean referenceMatches(String[] row,String model,int[] years,int color){
-  if(row.length!=5||years.length!=2||years[0]<=0||years[1]<years[0]||!slug(model).equals(row[0]))return false;
+ static boolean referenceMatches(String[] row,String model,int[] years,int color){return referenceMatches(row,model,years,color,"","");}
+ static boolean referenceMatches(String[] row,String model,int[] years,int color,String vehicle,String details){
+  if((row.length!=5&&row.length!=6)||years.length!=2||years[0]<=0||years[1]<years[0]||!slug(model).equals(row[0]))return false;
+  if(row.length==6){String evidence=" "+norm(vehicle+" "+details)+" ";for(String token:norm(row[5]).split(" "))if(!token.isEmpty()&&!evidence.contains(" "+token+" "))return false;}
   try{
    int start=Integer.parseInt(row[1]),end=Integer.parseInt(row[2]),actual=Integer.parseInt(row[3]);
    if(years[0]<start||years[1]>end)return false;

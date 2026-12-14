@@ -63,6 +63,13 @@ public class PhotoGenerationTest{
   check(!PhotoGeneration.referenceMatches(mito,"Fiat Punto",new int[]{2016,2018},1),"reject wrong model");
   String[] qubo={"fiat-qubo","2008","2019","4","Fiat Qubo 1.4 Natural Power.JPG"};
   check(PhotoGeneration.referenceMatches(qubo,"Fiat Qubo",new int[]{2008,2019},3),"near shade reference");
+  PhotoGeneration.Period yaris=PhotoGeneration.period("4","Fourth generation (XP210; 2020–present)","Toyota Yaris",2026);
+  check(PhotoGeneration.categories("Toyota Yaris",yaris).contains("Toyota Yaris (XP210)"),"actual series code category");
+  check(PhotoGeneration.conflictingCode(yaris,"Toyota Yaris XP130")&&!PhotoGeneration.conflictingCode(yaris,"Toyota Yaris XP210"),"different series rejected");
+  String[] yarisRef={"toyota-yaris","2020","2020","1","Toyota Yaris Hybrid (XP210) IMG 4912.jpg","ecvt 1490"};
+  check(PhotoGeneration.referenceMatches(yarisRef,"Toyota Yaris",new int[]{2020,2020},1,"Toyota Yaris 1.5 eCVT FWD","1490 / 2020 · 91 CV"),"2020 hybrid reference");
+  check(!PhotoGeneration.referenceMatches(yarisRef,"Toyota Yaris",new int[]{2020,2020},1,"Toyota Yaris 1.0","998 / 2020 · 72 CV"),"overlap model protected");
+  check(!PhotoGeneration.referenceMatches(yarisRef,"Toyota Yaris Cross",new int[]{2020,2020},1,"Toyota Yaris Cross 1.5 eCVT","1490 / 2020 · 91 CV"),"cross not hatchback");
   System.out.println("24 generation fixtures + ambiguity and ranking tests OK");
  }
 }

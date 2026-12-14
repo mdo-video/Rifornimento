@@ -264,7 +264,8 @@ public class SettingsActivity extends ThemedActivity {
                 labels.addView(Ui.heading(this,Ui.shortVehicle(Garage.title(this,id)),15));
                 labels.addView(Ui.text(this,details+(active?" · Auto attiva":""),12,active?Ui.ACCENT:Ui.MUTED),Ui.wide(this,3));
                 item.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-                CarPhoto.bind(this,image,id,model,details);
+                android.widget.TextView photoState=Ui.text(this,"",11,Ui.MUTED);photoState.setVisibility(View.GONE);labels.addView(photoState,Ui.wide(this,3));
+                CarPhoto.bind(this,image,id,model,details,photoState);
                 if(size>1){
                     android.widget.ImageButton remove=Ui.iconButton(this,R.drawable.i_delete,"Rimuovi "+Ui.shortVehicle(Garage.title(this,id)),Ui.MUTED);
                     remove.setOnClickListener(v->confirmRemove(id));
