@@ -61,7 +61,7 @@ public class TripActivity extends ThemedActivity {
         }});
     }
     private void refreshRoutingLabels(){
-        if(profileLabel!=null)profileLabel.setText("Stile: "+TRIP_PROFILES[tripPolicy()]+" ▾");
+        if(profileLabel!=null)profileLabel.setText("Stile: "+TRIP_PROFILES[tripPolicy()]+" ▾");refreshTripOptions();
         boolean local=TripRouting.offline(this);
         if(routingLabel!=null)routingLabel.setText("Motore percorsi: "+(local?(TripRouting.embedded(this)?"BRouter integrato (beta)":"BRouter offline (app esterna)"):TripRouting.BASE.equals(TripRouting.endpoint(this))?"OSRM online (beta)":"OSRM dedicato")+" ▾");
         if(mapStatus!=null)mapStatus.setText(TripRouting.embedded(this)?(EmbeddedRouting.maps(this).length>0?"Mappe offline · "+EmbeddedRouting.maps(this).length+" zone disponibili":"Scarica le mappe offline"):"Modalità percorsi alternativa attiva");
@@ -280,7 +280,7 @@ public class TripActivity extends ThemedActivity {
         Window win=sheet.getWindow();if(win!=null){win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));win.setGravity(Gravity.BOTTOM);win.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams wp=win.getAttributes();wp.dimAmount=.45f;win.setAttributes(wp);win.setWindowAnimations(R.style.SheetMotion);}
         sheet.show();if(win!=null)win.setLayout(Ui.dialogWidth(this),-2);
     }
-    private void refreshVehicleLabel(){if(vehicleLabel==null)return;if(tripFuelLabel!=null)tripFuelLabel.setText("Carburante: "+dualLabel()+" ▾");
+    private void refreshVehicleLabel(){if(vehicleLabel==null)return;refreshTripOptions();if(tripFuelLabel!=null)tripFuelLabel.setText("Carburante: "+dualLabel()+" ▾");
         int fuel=Prefs.fuel(this),level=Prefs.fillLevel(this),rangeKm=Prefs.rangeKm(this);
         String vehicle=Prefs.carModel(this).isEmpty()?"Veicolo non configurato":Ui.shortVehicle(Prefs.carModel(this));
         if(mixed()){StringBuilder info=new StringBuilder(vehicle+" · Automatica");for(int f:Prefs.supportedFuels(this)){int l=Prefs.fillLevelFor(this,f);info.append("\n").append(Fuel.NAMES[f]).append(" ").append(l>=0?l+"%":"da impostare");}vehicleLabel.setText(info.toString());return;}

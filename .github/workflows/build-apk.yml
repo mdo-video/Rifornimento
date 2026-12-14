@@ -246,7 +246,7 @@ jobs:
           test -n "$OLD"
           test "$OLD" = "$NEW"
           AAPT=$(command -v aapt)
-          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='170' versionName='1.111'"
+          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='171' versionName='1.112'"
           echo "Firma, package e versione compatibili"
       - name: Pubblica cataloghi aggiornabili (beta)
         env:

@@ -245,7 +245,7 @@ final class Ui {
         if(!rail && a instanceof ThemedActivity){
             final int tab=selected==0?0:selected==1?1:selected==3?2:3;
             parent.addView(FluidCompose.navigation(a,tab,dest->{
-                if(dest==tab)return;
+                if(dest==tab&&!(a instanceof GarageActivity))return;
                 Class<?> target=dest==0?MainActivity.class:dest==1?HistoryActivity.class:dest==2?TripActivity.class:SettingsActivity.class;
                 android.content.Intent intent=new android.content.Intent(a,target);
                 if(dest==0)intent.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP|android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -288,7 +288,7 @@ final class Ui {
             item.setFocusable(true);item.setSelected(i==tab);
             item.setBackground(ripple(null,shape(a,Color.WHITE,20)));
             item.setOnClickListener(new View.OnClickListener(){public void onClick(View view){
-                if(dest==tab)return;
+                if(dest==tab&&!(a instanceof GarageActivity))return;
                 Class<?> target=dest==0?MainActivity.class:dest==1?HistoryActivity.class:dest==2?TripActivity.class:SettingsActivity.class;
                 android.content.Intent intent=new android.content.Intent(a,target);
                 if(dest==0)intent.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP|android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);

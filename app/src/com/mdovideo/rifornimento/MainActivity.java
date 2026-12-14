@@ -1086,7 +1086,7 @@ public class MainActivity extends ThemedActivity {
         LinearLayout priceLine=Ui.row(this);
         boolean fresh=data!=null&&!pricesRefreshing&&!Fuel.cacheDue(getFilesDir(),System.currentTimeMillis());
         TextView priceState=Ui.text(this,"●  "+(fresh?"Prezzi aggiornati":pricesRefreshing?"Aggiornamento prezzi…":"Prezzi da verificare"),13,fresh?Ui.ACCENT:Ui.MUTED);
-        priceLine.addView(priceState,new LinearLayout.LayoutParams(0,-2,1));
+        priceState.setFocusable(true);priceState.setOnClickListener(v->{statusExpanded=!statusExpanded;render();});priceLine.addView(priceState,new LinearLayout.LayoutParams(0,-2,1));
         Button detail=Ui.button(this,"Dettagli",Ui.TEXT_ONLY);priceLine.addView(detail);
         detail.setOnClickListener(v->openComparison());
         c.addView(priceLine,Ui.wide(this,8));

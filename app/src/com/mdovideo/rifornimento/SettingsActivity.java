@@ -197,8 +197,24 @@ public class SettingsActivity extends ThemedActivity {
 
     private void moveReferenceGroup(LinearLayout target,LinearLayout left,LinearLayout right,String name,String[] titles){
         Ui.section(target,name);LinearLayout card=Ui.card(this);
-        for(String title:titles){View row=takeReferenceRow(left,title);if(row==null)row=takeReferenceRow(right,title);if(row!=null){if(card.getChildCount()>0)Ui.rule(card,0);card.addView(row);}}
+        for(String title:titles){View row=takeReferenceRow(left,title);if(row==null)row=takeReferenceRow(right,title);if(row!=null){if(card.getChildCount()>0)Ui.rule(card,0);decorateReferenceRow((LinearLayout)row,title);card.addView(row);}}
         if(card.getChildCount()>0)target.addView(card);
+    }
+    private void decorateReferenceRow(LinearLayout row,String title){
+        LinearLayout mid=(LinearLayout)row.getChildAt(1);
+        if("Colore di accento".equals(title)){
+            if(mid.getChildCount()>1)mid.removeViewAt(1);
+            LinearLayout swatches=Ui.row(this);
+            int[] colors={0xFF68D39D,0xFFA8C7FA,0xFFD0BCFF};String[] names={"Verde menta","Blu","Lavanda"};
+            for(int i=0;i<colors.length;i++){final int accent=i;
+                android.widget.FrameLayout hit=new android.widget.FrameLayout(this);
+                View circle=new View(this);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);bg.setColor(colors[i]);if(Appearance.accent(this)==i)bg.setStroke(Ui.dp(this,2),Ui.TEXT);circle.setBackground(bg);
+                hit.addView(circle,new android.widget.FrameLayout.LayoutParams(Ui.dp(this,26),Ui.dp(this,26),android.view.Gravity.CENTER));hit.setContentDescription(names[i]);hit.setSelected(Appearance.accent(this)==i);hit.setFocusable(true);hit.setOnClickListener(v->{if(Appearance.accent(this)!=accent){Appearance.setAccent(this,accent);recreate();}});
+                swatches.addView(hit,new LinearLayout.LayoutParams(Ui.dp(this,42),Ui.dp(this,48)));
+            }row.addView(swatches);
+        }else if("Tema".equals(title)){row.addView(Ui.text(this,"Cambia",13,Ui.MUTED));}
+        else if("Notifiche aggiornamenti".equals(title)){row.addView(Ui.toggle(this,UpdateJob.allowed(this)));}
+        else row.addView(Ui.text(this,"›",22,Ui.MUTED));
     }
     private View takeReferenceRow(LinearLayout pane,String title){
         for(int i=0;i<pane.getChildCount();i++){View v=pane.getChildAt(i);if(!(v instanceof LinearLayout))continue;LinearLayout group=(LinearLayout)v;if(group.getOrientation()!=LinearLayout.VERTICAL)continue;

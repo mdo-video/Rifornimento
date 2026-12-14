@@ -56,7 +56,7 @@ public class GarageActivity extends ThemedActivity {
         if(Garage.select(this,id)){ObdAutoService.sync(this);build(false);completeActive();}
         else error("Cambio auto non riuscito");
     }
-    private boolean showAllVehicles;
+    private boolean showAllVehicles,vehiclePickerOpen,advancedOpen;
     private void vehiclePicker(LinearLayout parent,String activeId){
         LinearLayout card=Ui.card(this);
         LinearLayout head=Ui.row(this);
@@ -103,9 +103,9 @@ public class GarageActivity extends ThemedActivity {
         int oldScroll=0;
         if(preserveScroll&&layoutPage!=null&&layoutPage.content.getParent() instanceof ScrollView)oldScroll=((ScrollView)layoutPage.content.getParent()).getScrollY();
         final String id=Garage.active(this);
-        Ui.Page p=Ui.page(this,"Garage",true);LinearLayout c=p.content;
+        Ui.Page p=Ui.page(this,"Garage",false);p.setNavigation(0);LinearLayout c=p.content;
         LinearLayout[] panes=Ui.split(c,.47f);LinearLayout left=panes[0],right=panes[1];
-        LinearLayout activeCard=Ui.card(this);LinearLayout allCars=Ui.column(this);allCars.setVisibility(View.GONE);row(activeCard,R.drawable.i_car,"Automobile attiva",Ui.shortVehicle(Prefs.carModel(this)),()->allCars.setVisibility(allCars.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));left.addView(activeCard);left.addView(allCars);vehiclePicker(allCars,id);
+        LinearLayout activeCard=Ui.card(this);LinearLayout allCars=Ui.column(this);allCars.setVisibility(vehiclePickerOpen?View.VISIBLE:View.GONE);row(activeCard,R.drawable.i_car,"Automobile attiva",Ui.shortVehicle(Prefs.carModel(this)),()->{vehiclePickerOpen=!vehiclePickerOpen;allCars.setVisibility(vehiclePickerOpen?View.VISIBLE:View.GONE);});left.addView(activeCard);left.addView(allCars);vehiclePicker(allCars,id);
         if(Prefs.carModel(this).isEmpty()){
             left.addView(Ui.text(this,"Configura l'automobile per visualizzare autonomia, consumi e scadenze.",14,Ui.MUTED),Ui.wide(this,12));
             left.addView(action("Configura auto",R.drawable.i_add,Ui.FILLED,()->addVehicle()),Ui.wide(this,8));return;
@@ -113,7 +113,7 @@ public class GarageActivity extends ThemedActivity {
         VehicleParameters.fillKnown(this);
         int[] fuels=Prefs.supportedFuels(this);
         boolean dual=fuels.length>1;
-        LinearLayout advanced=Ui.column(this);advanced.setVisibility(View.GONE);
+        LinearLayout advanced=Ui.column(this);advanced.setVisibility(advancedOpen?View.VISIBLE:View.GONE);
         LinearLayout photoCard=Ui.card(this);
         ImageView preview=new ImageView(this);preview.setImageResource(R.drawable.i_car);preview.setColorFilter(Ui.MUTED);preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
         preview.setBackground(Ui.shape(this,Ui.CONTAINER_HIGHEST,12));preview.setClipToOutline(true);
@@ -210,8 +210,8 @@ public class GarageActivity extends ThemedActivity {
         }
         due.addView(Ui.text(this,"Date inserite da te · nessuna notifica automatica",12,Ui.MUTED),Ui.wide(this,8));
         right.addView(due);
-        Button more=action("Dati auto, serbatoi e strumenti",0,Ui.TEXT_ONLY,()->advanced.setVisibility(advanced.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
-        right.addView(more,Ui.wide(this,12));right.addView(advanced);p.setNavigation(0);
+        Button more=action("Dati auto, serbatoi e strumenti",0,Ui.TEXT_ONLY,()->{advancedOpen=!advancedOpen;advanced.setVisibility(advancedOpen?View.VISIBLE:View.GONE);});
+        right.addView(more,Ui.wide(this,12));right.addView(advanced);
         final int restoreY=oldScroll;
         if(restoreY>0){ScrollView scroll=(ScrollView)c.getParent();scroll.post(()->scroll.scrollTo(0,restoreY));}
     }
