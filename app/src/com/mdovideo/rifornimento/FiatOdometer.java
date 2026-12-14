@@ -43,6 +43,27 @@ final class FiatOdometer {
         return a[2].startsWith("CAN 29 bit · 622001")&&b[2].startsWith("CAN 29 bit · 622001")||
                a[2].startsWith("CAN 11 bit (variante sperimentale) · 622001")&&b[2].startsWith("CAN 11 bit (variante sperimentale) · 622001");
     }
+    /** Display-only calibration from a dashboard reading, never an ECU or Garage write. */
+    static Double calibrated(String comparison,String report,long readAt){
+        if(comparison==null||report==null||readAt<=0||!report.startsWith("FIAT|"))return null;
+        String[] parts=comparison.split(";",3);
+        if(parts.length!=3||!parts[2].startsWith("FIAT|")||!sameSource(parts[2],report))return null;
+        try{
+            int dash=Integer.parseInt(parts[0]);
+            long baselineAt=Long.parseLong(parts[1]);
+            Double baseline=reportKm(parts[2]),current=reportKm(report);
+            if(baselineAt<=0||readAt<baselineAt||dash<0||dash>3000000||baseline==null||current==null||current<baseline)return null;
+            double estimate=dash+(current-baseline);
+            return Double.isFinite(estimate)&&estimate>=0&&estimate<=3000000?estimate:null;
+        }catch(NumberFormatException e){return null;}
+    }
+    static Double calibrationOffset(String comparison){
+        if(comparison==null)return null;
+        String[] p=comparison.split(";",3);
+        if(p.length!=3||!p[2].startsWith("FIAT|"))return null;
+        try{int dash=Integer.parseInt(p[0]);long at=Long.parseLong(p[1]);Double raw=reportKm(p[2]);return dash>=0&&dash<=3000000&&at>0&&raw!=null?dash-raw:null;}
+        catch(NumberFormatException e){return null;}
+    }
     static double gap(int dashboard,double candidate){return dashboard-candidate;}
     static String response(String raw){
         if(raw==null)return "nessuna risposta";

@@ -20,7 +20,7 @@ public class ObdActivity extends ThemedActivity {
     private final Runnable observe=new Runnable(){public void run(){ObdAutoService.State s=ObdAutoService.state(ObdActivity.this,vehicleId);if(s!=displayed){ObdAutoService.State before=displayed;displayed=s;readState();if(before==null||s==null||before.stage!=s.stage||before.monitor!=s.monitor||!sameTopology(before.data,s.data))build();else updateLive();}else updateCountdown();updateFiat();refresh.postDelayed(this,500);}};
     private final Map<Integer,TextView> metricViews=new LinkedHashMap<>();
     private final Map<Integer,TextView> rawViews=new LinkedHashMap<>();
-    private TextView liveMessage,liveTime,liveStatus,fiatResult,fiatComparison;
+    private TextView liveMessage,liveTime,liveStatus,fiatResult,fiatComparison,fiatEstimate;
     private static boolean sameTopology(ObdSession.Result a,ObdSession.Result b){return a==null?b==null:b!=null&&a.supported.equals(b.supported);}
     private boolean running;
     private ObdSession.Result result;
@@ -126,7 +126,7 @@ public class ObdActivity extends ThemedActivity {
     private void build(){
         if(vehicleId==null)return;
         int scroll=0;if(layoutPage!=null&&layoutPage.content.getParent() instanceof ScrollView)scroll=((ScrollView)layoutPage.content.getParent()).getScrollY();
-        metricViews.clear();rawViews.clear();liveMessage=null;liveTime=null;liveStatus=null;fiatResult=null;fiatComparison=null;
+        metricViews.clear();rawViews.clear();liveMessage=null;liveTime=null;liveStatus=null;fiatResult=null;fiatComparison=null;fiatEstimate=null;
         Ui.Page p=Ui.page(this,"Diagnostica OBD",true);layoutPage=p;LinearLayout c=p.content;
         final int restore=scroll;if(c.getParent() instanceof ScrollView){ScrollView sv=(ScrollView)c.getParent();sv.post(()->sv.scrollTo(0,restore));}
         LinearLayout h=Ui.hero(this);h.addView(Ui.heading(this,Garage.title(this,vehicleId),20));h.addView(Ui.text(this,"ELM327 · Bluetooth Classic · sola lettura",13,Ui.MUTED),Ui.wide(this,6));
@@ -174,7 +174,10 @@ public class ObdActivity extends ThemedActivity {
         if(ObdAutoService.fiatEligible(this)){
             Ui.section(c,"Contachilometri Fiat · verifica sperimentale");
             LinearLayout test=Ui.card(this);
-            test.addView(Ui.text(this,"Lettura in sola lettura, ad auto ferma. DID 2001: candidato sperimentale Fiat, non validato sulla Panda. Non è il chilometraggio del quadro strumenti e non aggiorna il Garage automaticamente.",13,Ui.MUTED),Ui.wide(this,4));
+            test.addView(Ui.text(this,"Lettura in sola lettura, ad auto ferma. DID 2001: candidato sperimentale Fiat, non validato sulla Panda. Non è il chilometraggio del quadro strumenti. La calibrazione è una stima e non aggiorna il Garage automaticamente.",13,Ui.MUTED),Ui.wide(this,4));
+            fiatEstimate=Ui.heading(this,"Stima non disponibile",24);test.addView(fiatEstimate,Ui.wide(this,8));
+            Switch calibration=new Switch(this);calibration.setText("Applica correzione al valore OBD");calibration.setChecked(ObdAutoService.fiatCalibrationEnabled(this,vehicleId));
+            calibration.setOnCheckedChangeListener((b,on)->{ObdAutoService.setFiatCalibrationEnabled(this,vehicleId,on);updateFiat();});test.addView(calibration,Ui.wide(this,6));
             fiatResult=Ui.heading(this,"In attesa della verifica",17);test.addView(fiatResult,Ui.wide(this,8));
             button(test,"Verifica contachilometri Fiat",Ui.OUTLINED,()->{ObdAutoService.requestFiatTest(this);Toast.makeText(this,"Verifica richiesta: mantieni l’auto ferma con quadro acceso.",Toast.LENGTH_LONG).show();},!address().isEmpty());
             button(test,"Confronta con il cruscotto",Ui.OUTLINED,()->compareFiat(),true);
@@ -204,6 +207,15 @@ public class ObdActivity extends ThemedActivity {
         long at=ObdAutoService.fiatReportTime(this,vehicleId);
         if(at>0)label+="\nLetto: "+new java.text.SimpleDateFormat("dd/MM HH:mm:ss",Locale.ITALY).format(new Date(at));
         if(!label.contentEquals(fiatResult.getText()))fiatResult.setText(label);
+        if(fiatEstimate!=null){
+            Double estimate=ObdAutoService.fiatCalibratedKm(this,vehicleId);
+            Double offset=FiatOdometer.calibrationOffset(ObdAutoService.fiatComparison(this,vehicleId));
+            String calibrated;
+            if(!ObdAutoService.fiatCalibrationEnabled(this,vehicleId))calibrated="Correzione disattivata";
+            else if(estimate==null||offset==null)calibrated="Stima non disponibile · verifica e confronta con il cruscotto";
+            else calibrated=String.format(Locale.ITALY,"%,.1f km · stima calibrata\nCorrezione %,+.1f km · ultimo dato OBD",estimate,offset);
+            if(!calibrated.contentEquals(fiatEstimate.getText()))fiatEstimate.setText(calibrated);
+        }
         if(fiatComparison!=null){
             String comparison=ObdAutoService.fiatComparison(this,vehicleId),previous=ObdAutoService.fiatPreviousComparison(this,vehicleId);
             String display="Nessun confronto salvato. Esegui una lettura ad auto ferma, poi inserisci il valore esatto del cruscotto.";
@@ -218,7 +230,7 @@ public class ObdActivity extends ThemedActivity {
                             double db=FiatOdometer.reportKm(before[2]);int dd=dash-Integer.parseInt(before[0]);double delta=km-db;
                             if(dd>0&&delta>=0)display+=String.format(Locale.ITALY,"\nDall'ultima prova: quadro +%,d km · OBD +%,.1f km\nLa concordanza delle variazioni non certifica il totale.",dd,delta);
                         }
-                        display+="\nNessuna correzione automatica del chilometraggio.";
+                        display+="\nLa correzione è solo software: il dato grezzo e il Garage restano invariati.";
                     }
                 }
             }catch(RuntimeException ignored){}

@@ -92,6 +92,12 @@ public final class ObdAutoService extends Service {
     static String fiatReport(Context c,String id){return links(c).getString(fiatKey(c,id),"");}
     static long fiatReportTime(Context c,String id){return links(c).getLong(fiatKey(c,id)+":time",0L);}
     static String fiatComparison(Context c,String id){return links(c).getString(fiatKey(c,id)+":comparison","");}
+    static boolean fiatCalibrationEnabled(Context c,String id){return links(c).getBoolean(fiatKey(c,id)+":calibration_enabled",true);}
+    static void setFiatCalibrationEnabled(Context c,String id,boolean enabled){links(c).edit().putBoolean(fiatKey(c,id)+":calibration_enabled",enabled).apply();}
+    static Double fiatCalibratedKm(Context c,String id){
+        if(!fiatCalibrationEnabled(c,id))return null;
+        return FiatOdometer.calibrated(fiatComparison(c,id),fiatReport(c,id),fiatReportTime(c,id));
+    }
     static String fiatPreviousComparison(Context c,String id){return links(c).getString(fiatKey(c,id)+":comparison_previous","");}
     static boolean saveFiatComparison(Context c,String id,int dashboard,String report,long at){
         if(!id.equals(Garage.active(c))||dashboard<0||dashboard>3000000||FiatOdometer.reportKm(report)==null||at<=0||!report.equals(fiatReport(c,id))||at!=fiatReportTime(c,id))return false;
