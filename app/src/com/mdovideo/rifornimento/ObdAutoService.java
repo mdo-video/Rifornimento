@@ -55,10 +55,24 @@ public final class ObdAutoService extends Service {
     private String vehicle="",mac="";
     private boolean busy,oneShot,stopped,scheduled,explicitRead,hadLive;
     private int failures;
+    private long burstStart,quietUntil;
+    private boolean discovered,discoveryRunning,receiverRegistered;
+    private int missedScans;
+    private final Runnable discoveryTimeout=()->endDiscovery(false);
+    private final BroadcastReceiver discoveryReceiver=new BroadcastReceiver(){
+        @Override public void onReceive(Context c,Intent intent){
+            String action=intent.getAction();
+            if(BluetoothDevice.ACTION_FOUND.equals(action)&&discoveryRunning){
+                BluetoothDevice d=intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+                if(d!=null&&mac.equalsIgnoreCase(d.getAddress()))endDiscovery(true);
+            }else if(BluetoothAdapter.ACTION_DISCOVERY_FINISHED.equals(action)&&discoveryRunning)endDiscovery(false);
+            else if(BluetoothAdapter.ACTION_STATE_CHANGED.equals(action)&&intent.getIntExtra(BluetoothAdapter.EXTRA_STATE,-1)==BluetoothAdapter.STATE_ON&&!stopped&&!busy){h.removeCallbacks(tick);scheduled=false;seek();}
+        }
+    };
     private final ObdFuelGuard fuelGuard=new ObdFuelGuard();
     private ObdStatus.Stage phase=ObdStatus.Stage.IDLE;
     private long idleSince;
-    private final Runnable tick=()->{scheduled=false;probe();};
+    private final Runnable tick=()->{scheduled=false;seek();};
     static SharedPreferences links(Context c){return c.getSharedPreferences("obd_device_links",Context.MODE_PRIVATE);}
     static String address(Context c,String id){return links(c).getString(id,"");}
     static String mode(Context c,String id){String m=links(c).getString("mode:"+id,AUTO);return VISIBLE.equals(m)||MANUAL.equals(m)?m:AUTO;}
@@ -70,11 +84,12 @@ public final class ObdAutoService extends Service {
         if(address(c,id).isEmpty())return "Modulo da selezionare";
         State s=state(c,id);if(waitingPresence(c,id)&&(s==null||!s.monitor))return "In attesa del Bluetooth auto";return s==null?"Associato · non collegato":s.stage==ObdStatus.Stage.READ_OK&&s.monitor?"Centralina collegata · LIVE":ObdStatus.label(s.stage);
     }
+    static boolean scanPermitted(Context c){return Build.VERSION.SDK_INT>=31?c.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)==PackageManager.PERMISSION_GRANTED:c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
     static boolean visible(){return visibleCount>0;}
     static void presenceChanged(Context c,boolean here){
         String id=Garage.active(c);
         if(here&&AUTO.equals(mode(c,id))&&permitted(c)&&!address(c,id).isEmpty()){
-            if(current!=null&&!current.stopped&&current.vehicle.equals(id)&&current.mac.equals(address(c,id))){if(!current.busy&&current.phase!=ObdStatus.Stage.READ_OK){current.failures=0;current.idleSince=0;current.h.removeCallbacks(current.tick);current.scheduled=false;current.probe();}}
+            if(current!=null&&!current.stopped&&current.vehicle.equals(id)&&current.mac.equals(address(c,id))){if(!current.busy&&current.phase!=ObdStatus.Stage.READ_OK){current.failures=0;current.idleSince=0;current.quietUntil=0;current.burstStart=SystemClock.elapsedRealtime();current.stopDiscovery();current.h.removeCallbacks(current.tick);current.scheduled=false;current.probe();}}
             else start(c,false);
         }else if(!here&&current!=null&&current.vehicle.equals(id)&&!current.explicitRead)current.stopMonitor("In attesa del Bluetooth auto");
     }
@@ -102,6 +117,9 @@ public final class ObdAutoService extends Service {
         NotificationManager nm=getSystemService(NotificationManager.class);
         NotificationChannel ch=new NotificationChannel(CHANNEL,"Connessione OBD",NotificationManager.IMPORTANCE_LOW);
         ch.setDescription("Monitoraggio Bluetooth del veicolo associato");nm.createNotificationChannel(ch);
+        NotificationChannel alert=new NotificationChannel("obd_connection_alert","Problemi collegamento OBD",NotificationManager.IMPORTANCE_DEFAULT);nm.createNotificationChannel(alert);
+        IntentFilter filter=new IntentFilter();filter.addAction(BluetoothDevice.ACTION_FOUND);filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);filter.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(discoveryReceiver,filter,Context.RECEIVER_EXPORTED);else registerReceiver(discoveryReceiver,filter);receiverRegistered=true;
     }
     private Notification notification(String status){
         Intent open=new Intent(this,ObdActivity.class);
@@ -121,12 +139,12 @@ public final class ObdAutoService extends Service {
         if(!permitted(this)||a.isEmpty()||(!manualRequest&&(MANUAL.equals(m)||waitingPresence(this,id)))){stopMonitor("Modulo non configurato");return START_NOT_STICKY;}
         boolean changed=!id.equals(vehicle)||!a.equals(mac)||stopped;
         if(changed){
-            flushSnapshot();cancelProbe();vehicle=id;mac=a;failures=0;idleSince=0;stopped=false;sessionSnapshot=null;persistedAt=0;hadLive=false;explicitRead=false;
+            flushSnapshot();cancelProbe();vehicle=id;mac=a;failures=0;idleSince=0;stopped=false;sessionSnapshot=null;persistedAt=0;hadLive=false;explicitRead=false;burstStart=quietUntil=0;missedScans=0;discovered=false;
         }
-        if(manualRequest)explicitRead=true;
+        if(manualRequest){explicitRead=true;quietUntil=0;burstStart=SystemClock.elapsedRealtime();}
         oneShot=MANUAL.equals(m);
         if(!busy&&(changed||manualRequest||last==null||!last.monitor)){
-            h.removeCallbacks(tick);scheduled=false;probe();
+            h.removeCallbacks(tick);scheduled=false;if(manualRequest||ObdPresence.configured(this,vehicle)){stopDiscovery();if(burstStart==0)burstStart=SystemClock.elapsedRealtime();probe();}else seek();
         }else if(!busy&&!scheduled){schedule(ObdRetry.SAMPLE_MS);}
         return START_NOT_STICKY;
     }
@@ -140,14 +158,62 @@ public final class ObdAutoService extends Service {
         else last=new State(vehicle,mac,message,reading,monitor,data,at,phase);
         if(monitor&&(previous==null||!previous.message.equals(message)||!previous.vehicle.equals(vehicle)))getSystemService(NotificationManager.class).notify(NOTICE,notification(message));
     }
+    private BluetoothAdapter bluetooth(){
+        BluetoothManager bm=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);return bm==null?null:bm.getAdapter();
+    }
+    private void stopDiscovery(){
+        h.removeCallbacks(discoveryTimeout);
+        if(!discoveryRunning)return;
+        discoveryRunning=false;
+        try{BluetoothAdapter a=bluetooth();if(a!=null&&scanPermitted(this)&&a.isDiscovering())a.cancelDiscovery();}catch(RuntimeException ignored){}
+    }
+    private void seek(){
+        if(busy||discoveryRunning)return;
+        if(!valid()){stopMonitor("Monitoraggio sospeso");return;}
+        synchronized(lock){if(socket!=null&&socket.isOpen()){probe();return;}}
+        long now=SystemClock.elapsedRealtime();
+        if(burstStart>0||oneShot||explicitRead||ObdPresence.configured(this,vehicle)){probe();return;}
+        if(now<quietUntil){phase=ObdStatus.Stage.IDLE;publish("In attesa del prossimo rilevamento OBD",false,true,null,0);schedule(quietUntil-now);return;}
+        try{
+            BluetoothAdapter a=bluetooth();
+            if(a==null||!a.isEnabled()){
+                phase=ObdStatus.Stage.IDLE;publish("Bluetooth spento · in attesa di riattivazione",false,true,null,0);schedule(60000L);return;
+            }
+            if(!scanPermitted(this)){
+                phase=ObdStatus.Stage.IDLE;publish("Ricerca Bluetooth non autorizzata · modalità compatibilità",false,true,null,0);probe();return;
+            }
+            // Discovery is an inquiry, not a connection. Filter to the saved MAC.
+            if(a.isDiscovering()){schedule(15000L);return;}
+            discoveryRunning=true;
+            if(!a.startDiscovery()){discoveryRunning=false;probe();return;}
+            phase=ObdStatus.Stage.IDLE;publish("Ricerca del modulo OBD nelle vicinanze",false,true,null,0);
+            h.postDelayed(discoveryTimeout,ObdRetry.DISCOVERY_LIMIT_MS);
+        }catch(RuntimeException e){stopDiscovery();probe();}
+    }
+    private void endDiscovery(boolean found){
+        if(!discoveryRunning)return;
+        stopDiscovery();if(!valid())return;
+        if(found){missedScans=0;discovered=true;burstStart=SystemClock.elapsedRealtime();failures=0;probe();return;}
+        // Some bonded Classic adapters accept RFCOMM but do not answer inquiry.
+        // One compatibility probe after two empty inquiry windows, not a burst at home.
+        if(++missedScans>=2){missedScans=0;probe();}
+        else{phase=ObdStatus.Stage.IDLE;publish("Modulo non rilevato · attesa",false,true,null,0);schedule(ObdRetry.DISCOVERY_PAUSE_MS);}
+    }
+    private void alertManual(){
+        Intent open=new Intent(this,ObdActivity.class);
+        PendingIntent pi=PendingIntent.getActivity(this,2,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        Notification n=new Notification.Builder(this,"obd_connection_alert").setSmallIcon(R.drawable.i_car).setContentTitle("OBD non collegato").setContentText("Modulo rilevato ma connessione non riuscita. Apri Rifornimento e collega manualmente.").setContentIntent(pi).setAutoCancel(true).build();
+        try{getSystemService(NotificationManager.class).notify(NOTICE+1,n);}catch(RuntimeException ignored){}
+    }
     private void probe(){
         if(busy)return;
         if(!valid()){stopMonitor("Monitoraggio sospeso");return;}
+        stopDiscovery();
         BluetoothDevice d;
         try{
             BluetoothManager bm=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);
             BluetoothAdapter adapter=bm==null?null:bm.getAdapter();
-            if(adapter==null||!adapter.isEnabled()){stopMonitor("Bluetooth spento · in attesa di riattivazione");return;}
+            if(adapter==null||!adapter.isEnabled()){phase=ObdStatus.Stage.IDLE;publish("Bluetooth spento · in attesa di riattivazione",false,true,null,0);schedule(60000L);return;}
             d=adapter.getRemoteDevice(mac);
             if(d.getBondState()!=BluetoothDevice.BOND_BONDED){stopMonitor("Associa nuovamente il modulo");return;}
         }catch(RuntimeException e){failed("Modulo non disponibile");return;}
@@ -178,7 +244,7 @@ public final class ObdAutoService extends Service {
         if(token!=generation||stopped)return;
         busy=false;
         if(!valid()){stopMonitor("Monitoraggio sospeso");return;}
-        if(data==null||(data.values.isEmpty()&&data.raw.isEmpty())){failed(ObdStatus.failure(reached));return;}
+        if(data==null||(data.values.isEmpty()&&data.raw.isEmpty())){if(reached!=ObdStatus.Stage.CONNECTING&&burstStart==0)burstStart=SystemClock.elapsedRealtime();failed(ObdStatus.failure(reached));return;}
         long checkedAt=SystemClock.elapsedRealtime();
         Double reportedFuel=data.values.get(0x2F);
         Long fuelAt=data.sampled.get(0x2F);
@@ -195,7 +261,7 @@ public final class ObdAutoService extends Service {
             }
         }
         phase=ObdStatus.Stage.READ_OK;
-        failures=0;hadLive=true;
+        failures=0;hadLive=true;burstStart=0;quietUntil=0;discovered=false;getSystemService(NotificationManager.class).cancel(NOTICE+1);
         syncVehicle(data);
         ObdSnapshot fresh=ObdSnapshotStore.capture(data);
         if(fresh.usable()){
@@ -210,7 +276,7 @@ public final class ObdAutoService extends Service {
         if(moving||engineUnknown)idleSince=0;else if(idleSince==0)idleSince=now;
         if(oneShot){publish("Lettura conclusa · modulo disconnesso",false,false,data,now);finish();return;}
         publish(fuelRejected?"Centralina collegata · livello carburante da confermare; ultimo livello conservato":"Centralina collegata · aggiornamento continuo",false,true,data,now);
-        if(idleSince!=0&&now-idleSince>=ObdRetry.PARKED_MS){stopMonitor("Monitoraggio sospeso dopo inattività");return;}
+        if(idleSince!=0&&now-idleSince>=ObdRetry.PARKED_MS){flushSnapshot();cancelProbe();idleSince=0;hadLive=false;phase=ObdStatus.Stage.IDLE;publish("Motore inattivo · attesa del modulo",false,true,null,0);schedule(ObdRetry.DISCOVERY_PAUSE_MS);return;}
         schedule(moving||engineUnknown?1500L:15000L);
     }
     private static boolean engineActive(ObdSession.Result data,long now){
@@ -241,16 +307,24 @@ public final class ObdAutoService extends Service {
         long now=SystemClock.elapsedRealtime();if(idleSince==0)idleSince=now;
         if(oneShot){publish(reason,false,false,null,0);finish();return;}
         boolean triggered=AUTO.equals(mode(this,vehicle))&&ObdPresence.configured(this,vehicle);
-        if(triggered&&(!ObdPresence.present(this,vehicle)||failures>=3)){explicitRead=false;stopMonitor("In attesa del prossimo collegamento Bluetooth auto");return;}
-        if(now-idleSince>=ObdRetry.MAX_IDLE_MS){stopMonitor("Ricerca sospesa · riapri Rifornimento per riattivarla");return;}
-        long delay=ObdRetry.delay(failures,hadLive,triggered);
-        State old=state(this,vehicle);
-        publish("In attesa del modulo · "+reason+" · prossimo tentativo "+(delay>=60000?delay/60000+" min":delay/1000+" s"),false,true,null,0);
-        schedule(delay);
+        if(triggered&&!ObdPresence.present(this,vehicle)&&!explicitRead){stopMonitor("In attesa del prossimo collegamento Bluetooth auto");return;}
+        if(hadLive&&burstStart==0){burstStart=now;hadLive=false;failures=1;}
+        if(burstStart>0){
+            if(ObdRetry.burstExpired(burstStart,now,failures)){
+                alertManual();burstStart=0;explicitRead=false;discovered=false;failures=0;quietUntil=now+ObdRetry.COOLDOWN_MS;
+                if(triggered){stopMonitor("Connessione non riuscita · collega manualmente");return;}
+                phase=ObdStatus.Stage.ERROR;publish("Connessione non riuscita · collega manualmente se necessario",false,true,null,0);schedule(ObdRetry.COOLDOWN_MS);return;
+            }
+            publish("Modulo rilevato · nuovo tentativo tra 30 s",false,true,null,0);schedule(ObdRetry.RETRY_MS);return;
+        }
+        // No evidence of presence: no alert, no repeated connection burst.
+        phase=ObdStatus.Stage.IDLE;
+        publish("In attesa del modulo OBD",false,true,null,0);
+        schedule(scanPermitted(this)?ObdRetry.DISCOVERY_PAUSE_MS:ObdRetry.COMPATIBILITY_MS);
     }
     private void schedule(long delay){h.removeCallbacks(tick);scheduled=true;h.postDelayed(tick,delay);}
     private void cancelProbe(){
-        h.removeCallbacks(tick);scheduled=false;
+        h.removeCallbacks(tick);scheduled=false;stopDiscovery();
         synchronized(lock){generation++;if(socket!=null)socket.close();socket=null;}
         busy=false;
     }
@@ -261,7 +335,7 @@ public final class ObdAutoService extends Service {
         flushSnapshot();publish(reason,false,false,null,0);finish();
     }
     @Override public void onDestroy(){
-        flushSnapshot();cancelProbe();worker.shutdownNow();
+        flushSnapshot();cancelProbe();if(receiverRegistered){unregisterReceiver(discoveryReceiver);receiverRegistered=false;}worker.shutdownNow();
         if(current==this){current=null;State s=last;if(s!=null&&s.monitor){State saved=savedState(this,s.vehicle);last=saved==null?new State(s.vehicle,s.mac,"Monitoraggio terminato",false,false,s.data,s.at):saved;}}
         super.onDestroy();
     }

@@ -11,7 +11,7 @@ import android.widget.*;
 import java.util.*;
 /** First vehicle-specific capability check; all stored fuel changes require explicit confirmation. */
 public class ObdActivity extends ThemedActivity {
-    private static final int REQUEST_BT=91,REQUEST_COMPANION=92;
+    private static final int REQUEST_BT=91,REQUEST_COMPANION=92,REQUEST_SCAN=93;
     private String pendingTrigger="";
     private String vehicleId;
     private final Handler refresh=new Handler(Looper.getMainLooper());
@@ -61,7 +61,11 @@ public class ObdActivity extends ThemedActivity {
             bindDevice(devices.get(i));
         }).setNegativeButton("Annulla",null).show();
     }
-    @Override public void onRequestPermissionsResult(int r,String[] p,int[] grants){super.onRequestPermissionsResult(r,p,grants);if(r==REQUEST_BT){if(permitted())choose();else{message="Consenti Dispositivi nelle vicinanze per collegare il modulo.";build();}}}
+    @Override public void onRequestPermissionsResult(int r,String[] p,int[] grants){super.onRequestPermissionsResult(r,p,grants);if(r==REQUEST_BT){if(permitted())choose();else{message="Consenti Dispositivi nelle vicinanze per collegare il modulo.";build();}}else if(r==REQUEST_SCAN){ObdAutoService.sync(this);readState();build();}}
+    private void allowDiscovery(){
+        if(Build.VERSION.SDK_INT>=31)requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN},REQUEST_SCAN);
+        else requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION},REQUEST_SCAN);
+    }
     private void scan(){
         if(running)return;if(!permitted()||address().isEmpty()){choose();return;}
         if(!vehicleId.equals(Garage.active(this)))return;
@@ -69,18 +73,18 @@ public class ObdActivity extends ThemedActivity {
     }
     @Override protected void onSaveInstanceState(Bundle out){out.putString("obd_pending_trigger",pendingTrigger);super.onSaveInstanceState(out);}
     private String triggerLabel(){
-        String mac=ObdPresence.trigger(this,vehicleId);if(mac.isEmpty())return "Controllo ogni 5 min";
+        String mac=ObdPresence.trigger(this,vehicleId);if(mac.isEmpty())return "Rilevamento OBD automatico";
         try{BluetoothAdapter a=adapter();if(a!=null){String name=a.getRemoteDevice(mac).getName();if(name!=null)return name;}}catch(RuntimeException ignored){}
         return mac;
     }
     private void chooseTrigger(){
-        if(!ObdPresence.supported(this)){new AlertDialog.Builder(this).setMessage("Il risveglio su collegamento richiede Android 12 o successivo e il supporto Dispositivi complementari. Rimane il controllo ogni 5 minuti.").setPositiveButton("OK",null).show();return;}
+        if(!ObdPresence.supported(this)){new AlertDialog.Builder(this).setMessage("Il risveglio su collegamento richiede Android 12 o successivo e il supporto Dispositivi complementari. Rimane il rilevamento OBD automaticouti.").setPositiveButton("OK",null).show();return;}
         if(!permitted()){requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},REQUEST_BT);return;}
         BluetoothAdapter a=adapter();if(a==null||!a.isEnabled()){pair();return;}
         List<BluetoothDevice> devices=new ArrayList<>();
         for(BluetoothDevice d:a.getBondedDevices())if(!d.getAddress().equalsIgnoreCase(address())&&!ObdStatus.likelyAdapter(d.getName()))devices.add(d);
         devices.sort(Comparator.comparing(d->String.valueOf(d.getName())));
-        String[] names=new String[devices.size()+1];names[0]="Nessuno · controllo ogni 5 min";
+        String[] names=new String[devices.size()+1];names[0]="Nessuno · rilevamento OBD automatico";
         for(int i=0;i<devices.size();i++){BluetoothDevice d=devices.get(i);names[i+1]=(d.getName()==null?"Bluetooth":d.getName())+" · "+d.getAddress();}
         new AlertDialog.Builder(this).setTitle("Bluetooth dell'auto").setItems(names,(dialog,i)->{
             if(i==0){activateTrigger("");return;}
@@ -106,7 +110,7 @@ public class ObdActivity extends ThemedActivity {
     }
     private void triggerError(){pendingTrigger="";message="Autorizzazione Bluetooth auto non completata. Resta la modalità precedente.";build();}
     private void activateTrigger(String mac){
-        try{ObdPresence.configure(this,vehicleId,mac);ObdAutoService.reconfigure(this);message=mac.isEmpty()?"Controllo a intervalli di 5 minuti.":"Risveglio autorizzato: in attesa del Bluetooth auto.";build();}
+        try{ObdPresence.configure(this,vehicleId,mac);ObdAutoService.reconfigure(this);message=mac.isEmpty()?"Rilevamento OBD automatico attivo.":"Risveglio autorizzato: in attesa del Bluetooth auto.";build();}
         catch(Exception e){triggerError();}
     }
     private void chooseMode(){
@@ -141,10 +145,11 @@ public class ObdActivity extends ThemedActivity {
         button(h,"Modalità: "+modeLabel(),Ui.OUTLINED,()->chooseMode(),true);
         if(ObdAutoService.AUTO.equals(ObdAutoService.mode(this,vehicleId))){
             button(h,"Risveglio: "+triggerLabel(),Ui.OUTLINED,()->chooseTrigger(),true);
-            h.addView(Ui.text(this,ObdPresence.configured(this,vehicleId)?"Android risveglia Rifornimento quando collega il Bluetooth auto autorizzato. Nessuna ricerca OBD a casa.":"Bluetooth Classic: controllo al massimo ogni 5 minuti quando il modulo non risponde; un tentativo rapido dopo una perdita di connessione.",12,Ui.MUTED),Ui.wide(this,4));
+            h.addView(Ui.text(this,ObdPresence.configured(this,vehicleId)?"Android risveglia Rifornimento quando collega il Bluetooth auto autorizzato.":"Ricerca Bluetooth Classic a intervalli brevi; collegamento immediato quando viene rilevato il modulo. Per adattatori non visibili usa un tentativo di compatibilità.",12,Ui.MUTED),Ui.wide(this,4));
+            if(!ObdPresence.configured(this,vehicleId)&&!ObdAutoService.scanPermitted(this))button(h,"Consenti rilevamento Bluetooth",Ui.FILLED,()->allowDiscovery(),true);
         }
         if(address().isEmpty()||ObdAutoService.MANUAL.equals(ObdAutoService.mode(this,vehicleId)))button(h,address().isEmpty()?"Collega modulo già abbinato":"Leggi ora",Ui.FILLED,()->scan(),!running);
-        else if(status==null||!status.monitor)button(h,"Riattiva monitoraggio",Ui.OUTLINED,()->scan(),!running);
+        else if(status==null||!status.monitor||stage==ObdStatus.Stage.ERROR||stage==ObdStatus.Stage.IDLE)button(h,"Collega ora",Ui.OUTLINED,()->scan(),!running);
         button(h,"Seleziona modulo associato",Ui.OUTLINED,()->choose(),!running);
         button(h,"Impostazioni Bluetooth",Ui.TEXT_ONLY,()->pair(),!running);c.addView(h);
         if(result!=null){
@@ -166,7 +171,7 @@ public class ObdActivity extends ThemedActivity {
             }
         }
         updateLive();
-        LinearLayout info=Ui.card(this);info.addView(Ui.heading(this,"Prima prova",17));info.addView(Ui.text(this,"Con auto ferma e quadro acceso, collega il modulo e abbinalo al telefono. Non usare durante la guida. La modalità automatica mantiene il collegamento durante la lettura e aggiorna i dati continuamente. Il livello e il contachilometri totale, se supportato, vengono sincronizzati senza conferma. Con risveglio Bluetooth auto autorizzato attende il prossimo collegamento del dispositivo. Senza risveglio, usa controlli ogni 5 minuti e sospende la ricerca dopo due ore. Il risveglio dipende dal sistema Android. Scollega il modulo quando non serve: alcuni adattatori economici rimangono alimentati anche a motore spento.",14,Ui.MUTED),Ui.wide(this,6));c.addView(info);
+        LinearLayout info=Ui.card(this);info.addView(Ui.heading(this,"Prima prova",17));info.addView(Ui.text(this,"Con auto ferma e quadro acceso, collega il modulo e abbinalo al telefono. Non usare durante la guida. La modalità automatica mantiene il collegamento durante la lettura e aggiorna i dati continuamente. Il livello e il contachilometri totale, se supportato, vengono sincronizzati senza conferma. Con risveglio Bluetooth auto autorizzato attende il prossimo collegamento del dispositivo. Senza risveglio, cerca il modulo Bluetooth Classic e usa tentativi di compatibilità se non è visibile. Dopo il rilevamento riprova ogni 30 secondi, per circa due minuti; una notifica propone il collegamento manuale solo in caso di fallimento. Il risveglio dipende dal sistema Android. Scollega il modulo quando non serve: alcuni adattatori economici rimangono alimentati anche a motore spento.",14,Ui.MUTED),Ui.wide(this,6));c.addView(info);
     }
     private void metric(LinearLayout p,int pid,String label,String unit,int decimals){
         Ui.rule(p,8);p.addView(Ui.text(this,label,13,Ui.MUTED),Ui.wide(this,8));

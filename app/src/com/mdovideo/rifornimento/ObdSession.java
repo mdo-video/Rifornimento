@@ -34,7 +34,9 @@ final class ObdSession implements Closeable {
         try{
             if(!ready){
                 progress.stage(ObdStatus.Stage.CONNECTING);
-                socket.connect();progress.stage(ObdStatus.Stage.ADAPTER);
+                ScheduledFuture<?> connectLimit=timer.schedule(()->close(),12,TimeUnit.SECONDS);
+                try{socket.connect();}finally{connectLimit.cancel(false);}
+                progress.stage(ObdStatus.Stage.ADAPTER);
                 for(String cmd:new String[]{"ATZ","ATE0","ATL0","ATS0","ATH0","ATSP0"}){
                     String response=command(cmd);
                     if(!cmd.equals("ATZ")&&!response.toUpperCase(Locale.ROOT).contains("OK"))throw new IOException("ELM327 init: "+cmd);
