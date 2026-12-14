@@ -101,7 +101,7 @@ public class MainActivity extends ThemedActivity {
     private int visibleOthers=20, visibleMissing=10;
     private String updateStatus = "";
     private String obdUiKey="";
-    private final Runnable obdUiTick=new Runnable(){public void run(){if(!foreground)return;String id=Garage.active(MainActivity.this);ObdAutoService.State s=ObdAutoService.state(MainActivity.this,id);String key=id+"|"+Prefs.fillLevel(MainActivity.this)+"|"+Prefs.rangeKm(MainActivity.this)+"|"+Prefs.rangeSource(MainActivity.this,Prefs.fuel(MainActivity.this))+"|"+(s==null?"":s.stage+"|"+s.monitor);if(!key.equals(obdUiKey)){obdUiKey=key;if(Prefs.setupDone(MainActivity.this))render();}ui.postDelayed(this,1500L);}};
+    private final Runnable obdUiTick=new Runnable(){public void run(){if(!foreground)return;String id=Garage.active(MainActivity.this);ObdStatus.Dashboard dashboard=ObdAutoService.dashboardStatus(MainActivity.this,id);String key=id+"|"+Prefs.fillLevel(MainActivity.this)+"|"+Prefs.rangeKm(MainActivity.this)+"|"+Prefs.rangeSource(MainActivity.this,Prefs.fuel(MainActivity.this))+"|"+dashboard;if(!key.equals(obdUiKey)){obdUiKey=key;if(Prefs.setupDone(MainActivity.this))render();}ui.postDelayed(this,1500L);}};
 
     @Override
     protected void onCreate(Bundle state) {
@@ -1011,6 +1011,38 @@ public class MainActivity extends ThemedActivity {
         super.onConfigurationChanged(config);
         if(!comparisonPage&&Prefs.setupDone(this)&&dashboardWide!=Ui.wideTablet(this))render();
     }
+    private LinearLayout obdStatusLine(String id){
+        ObdStatus.Dashboard status=ObdAutoService.dashboardStatus(this,id);
+        LinearLayout line=Ui.row(this);
+        line.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        line.addView(Ui.text(this,"OBD "+status.label,12,Ui.MUTED),new LinearLayout.LayoutParams(-2,-2));
+        View dot=new View(this);
+        GradientDrawable circle=new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        int color;
+        switch(status){
+            case CONNECTED:color=Color.parseColor(Ui.light?"#238344":"#43D66B");break;
+            case DISCONNECTED:color=Color.parseColor(Ui.light?"#C62828":"#FF5252");break;
+            case CONNECTING:color=Color.parseColor(Ui.light?"#A45D00":"#FFB74D");break;
+            default:color=Color.parseColor(Ui.light?"#68716B":"#909994");break;
+        }
+        circle.setColor(color);dot.setBackground(circle);
+        dot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams dotParams=new LinearLayout.LayoutParams(Ui.dp(this,8),Ui.dp(this,8));
+        dotParams.setMarginStart(Ui.dp(this,6));line.addView(dot,dotParams);
+        if(status==ObdStatus.Dashboard.CONNECTING){
+            android.animation.ObjectAnimator pulse=android.animation.ObjectAnimator.ofFloat(dot,View.ALPHA,1f,.35f);
+            pulse.setDuration(650);pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            dot.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+                public void onViewAttachedToWindow(View v){pulse.start();}
+                public void onViewDetachedFromWindow(View v){pulse.cancel();v.setAlpha(1f);}
+            });
+        }
+        line.setFocusable(true);line.setContentDescription("OBD "+status.label);
+        line.setOnClickListener(v->startActivity(new Intent(this,ObdActivity.class)));
+        return line;
+    }
     private void renderDashboard(Ui.Page page){
         final boolean expanded=Ui.wideTablet(this);dashboardWide=expanded;
         LinearLayout vehiclePane=null,statePane=null;
@@ -1057,11 +1089,9 @@ public class MainActivity extends ThemedActivity {
             if(selected==Prefs.fuel(this))levelDialog();else VehicleParameters.pickLevel(this,selected,()->render());
         }),Ui.wide(this,expanded?2:12));
         String obdId=Garage.active(this);
-        if(!ObdAutoService.address(this,obdId).isEmpty()){
-            TextView obdLine=Ui.text(this,"OBD · "+ObdAutoService.summary(this,obdId),12,Ui.MUTED);
-            obdLine.setOnClickListener(v->startActivity(new Intent(this,ObdActivity.class)));statePane.addView(obdLine,Ui.wide(this,6));
-            if(!dual)statePane.addView(Ui.text(this,Prefs.rangeSource(this,fuel),12,Ui.MUTED),Ui.wide(this,4));
-        }
+        statePane.addView(obdStatusLine(obdId),Ui.wide(this,6));
+        if(!ObdAutoService.address(this,obdId).isEmpty()&&!dual)
+            statePane.addView(Ui.text(this,Prefs.rangeSource(this,fuel),12,Ui.MUTED),Ui.wide(this,4));
         if(dual&&!Prefs.completeRange(this))statePane.addView(Ui.text(this,"Autonomia parziale: completa i dati dei serbatoi nel Garage.",12,Ui.MUTED),Ui.wide(this,4));
         if(range==0)statePane.addView(Ui.text(this,"Autonomia esaurita secondo i livelli indicati.",13,Ui.DANGER),Ui.wide(this,4));
         Button log=Ui.button(this,"Registra rifornimento",Ui.FILLED);Ui.icon(log,R.drawable.i_fuel);log.setOnClickListener(v->recordRefuel());

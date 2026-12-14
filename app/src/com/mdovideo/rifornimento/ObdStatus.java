@@ -3,6 +3,19 @@ import java.util.Locale;
 /** Explicit connection phases: an SPP socket is not proof of ECU communication. */
 final class ObdStatus {
     enum Stage{IDLE,CONNECTING,ADAPTER,WAIT_ECU,ECU,READ_OK,ERROR}
+    enum Dashboard{
+        CONNECTED("Collegato"),DISCONNECTED("Scollegato"),UNCONFIGURED("Non configurato"),CONNECTING("Connessione in corso");
+        final String label;
+        Dashboard(String label){this.label=label;}
+    }
+    static Dashboard dashboard(boolean configured,boolean permitted,Stage stage,boolean monitor,boolean scanning){
+        if(!configured)return Dashboard.UNCONFIGURED;
+        if(!permitted||!monitor)return Dashboard.DISCONNECTED;
+        if(stage==Stage.READ_OK)return Dashboard.CONNECTED;
+        if(scanning||stage==Stage.CONNECTING||stage==Stage.ADAPTER||stage==Stage.WAIT_ECU||stage==Stage.ECU)
+            return Dashboard.CONNECTING;
+        return Dashboard.DISCONNECTED;
+    }
     static String label(Stage s){
         switch(s){
             case CONNECTING:return "Connessione Bluetooth…";

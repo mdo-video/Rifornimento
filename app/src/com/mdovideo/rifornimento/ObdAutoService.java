@@ -85,6 +85,13 @@ public final class ObdAutoService extends Service {
     static void setMode(Context c,String id,String mode){links(c).edit().putString("mode:"+id,mode).apply();}
     static boolean permitted(Context c){return Build.VERSION.SDK_INT<31||c.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED;}
     static State state(Context c,String id){State s=last;return s!=null&&s.vehicle.equals(id)&&s.mac.equals(address(c,id))?s:savedState(c,id);}
+    static ObdStatus.Dashboard dashboardStatus(Context c,String id){
+        boolean configured=!address(c,id).isEmpty();
+        State s=configured?state(c,id):null;
+        ObdAutoService active=current;
+        boolean scanning=active!=null&&!active.stopped&&active.vehicle.equals(id)&&active.mac.equals(address(c,id))&&active.discoveryRunning;
+        return ObdStatus.dashboard(configured,permitted(c),s==null?ObdStatus.Stage.IDLE:s.stage,s!=null&&s.monitor,scanning);
+    }
     static String summary(Context c,String id){
         if(!permitted(c))return "Permesso Bluetooth da concedere";
         if(address(c,id).isEmpty())return "Modulo da selezionare";
