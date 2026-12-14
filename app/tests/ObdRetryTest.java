@@ -1,9 +1,12 @@
 package com.mdovideo.rifornimento;
 public class ObdRetryTest{
     public static void main(String[] args){
-        long[] expected={30000,30000,60000,120000,240000,300000,300000};
-        for(int i=0;i<expected.length;i++)if(ObdRetry.delay(i)!=expected[i])throw new AssertionError("retry "+i);
-        if(ObdRetry.delay(Integer.MAX_VALUE)!=300000||ObdRetry.MAX_IDLE_MS!=1800000)throw new AssertionError("bounds");
+        for(int i=1;i<=10000;i++){
+            if(ObdRetry.delay(i,false,false)!=300000L)throw new AssertionError("away "+i);
+            if(ObdRetry.delay(i,true,false)!=(i==1?30000L:300000L))throw new AssertionError("loss "+i);
+            if(ObdRetry.delay(i,false,true)!=30000L)throw new AssertionError("trigger "+i);
+        }
+        if(ObdRetry.MAX_IDLE_MS!=7200000L||ObdRetry.PARKED_MS!=1800000L)throw new AssertionError("bounds");
         System.out.println("OBD retry tests passed");
     }
 }

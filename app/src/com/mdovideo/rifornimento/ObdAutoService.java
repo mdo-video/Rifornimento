@@ -53,7 +53,7 @@ public final class ObdAutoService extends Service {
     private ObdSession socket;
     private volatile int generation;
     private String vehicle="",mac="";
-    private boolean busy,oneShot,stopped,scheduled;
+    private boolean busy,oneShot,stopped,scheduled,explicitRead,hadLive;
     private int failures;
     private ObdStatus.Stage phase=ObdStatus.Stage.IDLE;
     private long idleSince;
@@ -67,9 +67,18 @@ public final class ObdAutoService extends Service {
     static String summary(Context c,String id){
         if(!permitted(c))return "Permesso Bluetooth da concedere";
         if(address(c,id).isEmpty())return "Modulo da selezionare";
-        State s=state(c,id);return s==null?"Associato · non collegato":s.stage==ObdStatus.Stage.READ_OK&&s.monitor?"Centralina collegata · LIVE":ObdStatus.label(s.stage);
+        State s=state(c,id);if(waitingPresence(c,id)&&(s==null||!s.monitor))return "In attesa del Bluetooth auto";return s==null?"Associato · non collegato":s.stage==ObdStatus.Stage.READ_OK&&s.monitor?"Centralina collegata · LIVE":ObdStatus.label(s.stage);
     }
     static boolean visible(){return visibleCount>0;}
+    static void presenceChanged(Context c,boolean here){
+        String id=Garage.active(c);
+        if(here&&AUTO.equals(mode(c,id))&&permitted(c)&&!address(c,id).isEmpty()){
+            if(current!=null&&!current.stopped&&current.vehicle.equals(id)&&current.mac.equals(address(c,id))){if(!current.busy&&current.phase!=ObdStatus.Stage.READ_OK){current.failures=0;current.idleSince=0;current.h.removeCallbacks(current.tick);current.scheduled=false;current.probe();}}
+            else start(c,false);
+        }else if(!here&&current!=null&&current.vehicle.equals(id)&&!current.explicitRead)current.stopMonitor("In attesa del Bluetooth auto");
+    }
+    static boolean waitingPresence(Context c,String id){return AUTO.equals(mode(c,id))&&ObdPresence.configured(c,id)&&!ObdPresence.present(c,id);}
+    static void reconfigure(Context c){String id=Garage.active(c);if(waitingPresence(c,id)){if(current!=null)current.stopMonitor("In attesa del Bluetooth auto");}else sync(c);}
     static void shown(){visibleCount++;}
     static void hidden(){visibleCount=Math.max(0,visibleCount-1);MAIN.postDelayed(()->{if(!visible()&&current!=null&&VISIBLE.equals(mode(current,current.vehicle)))current.stopMonitor("App in background");},1200);}
     static void sync(Context c){
@@ -78,6 +87,7 @@ public final class ObdAutoService extends Service {
             if(current!=null&&(!current.vehicle.equals(id)||!current.mac.equals(a)||!current.oneShot))current.stopMonitor("Monitoraggio non attivo");
             return;
         }
+        if(waitingPresence(c,id)){if(current!=null&&!current.explicitRead)current.stopMonitor("In attesa del Bluetooth auto");return;}
         if(!visible())return;
         if(current!=null&&!current.stopped&&current.vehicle.equals(id)&&current.mac.equals(a)&&!current.oneShot)return;
         start(c,false);
@@ -107,11 +117,12 @@ public final class ObdAutoService extends Service {
         catch(RuntimeException e){stopMonitor("Permessi Bluetooth mancanti");return START_NOT_STICKY;}
         String id=Garage.active(this),a=address(this,id),m=mode(this,id);
         boolean manualRequest=intent!=null&&READ.equals(intent.getAction());
-        if(!permitted(this)||a.isEmpty()||(!manualRequest&&MANUAL.equals(m))){stopMonitor("Modulo non configurato");return START_NOT_STICKY;}
+        if(!permitted(this)||a.isEmpty()||(!manualRequest&&(MANUAL.equals(m)||waitingPresence(this,id)))){stopMonitor("Modulo non configurato");return START_NOT_STICKY;}
         boolean changed=!id.equals(vehicle)||!a.equals(mac)||stopped;
         if(changed){
-            flushSnapshot();cancelProbe();vehicle=id;mac=a;failures=0;idleSince=0;stopped=false;sessionSnapshot=null;persistedAt=0;
+            flushSnapshot();cancelProbe();vehicle=id;mac=a;failures=0;idleSince=0;stopped=false;sessionSnapshot=null;persistedAt=0;hadLive=false;explicitRead=false;
         }
+        if(manualRequest)explicitRead=true;
         oneShot=MANUAL.equals(m);
         if(!busy&&(changed||manualRequest||last==null||!last.monitor)){
             h.removeCallbacks(tick);scheduled=false;probe();
@@ -120,7 +131,7 @@ public final class ObdAutoService extends Service {
     }
     private boolean valid(){
         return !stopped&&permitted(this)&&vehicle.equals(Garage.active(this))&&mac.equals(address(this,vehicle))&&
-            (oneShot||!MANUAL.equals(mode(this,vehicle)))&&(!VISIBLE.equals(mode(this,vehicle))||visible());
+            (oneShot||!MANUAL.equals(mode(this,vehicle)))&&(!VISIBLE.equals(mode(this,vehicle))||visible())&&(explicitRead||!waitingPresence(this,vehicle));
     }
     private void publish(String message,boolean reading,boolean monitor,ObdSession.Result data,long at){
         State previous=last;
@@ -135,7 +146,7 @@ public final class ObdAutoService extends Service {
         try{
             BluetoothManager bm=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);
             BluetoothAdapter adapter=bm==null?null:bm.getAdapter();
-            if(adapter==null||!adapter.isEnabled()){failed("Bluetooth spento");return;}
+            if(adapter==null||!adapter.isEnabled()){stopMonitor("Bluetooth spento · in attesa di riattivazione");return;}
             d=adapter.getRemoteDevice(mac);
             if(d.getBondState()!=BluetoothDevice.BOND_BONDED){stopMonitor("Associa nuovamente il modulo");return;}
         }catch(RuntimeException e){failed("Modulo non disponibile");return;}
@@ -168,7 +179,7 @@ public final class ObdAutoService extends Service {
         if(!valid()){stopMonitor("Monitoraggio sospeso");return;}
         if(data==null||(data.values.isEmpty()&&data.raw.isEmpty())){failed(ObdStatus.failure(reached));return;}
         phase=ObdStatus.Stage.READ_OK;
-        failures=0;
+        failures=0;hadLive=true;
         syncVehicle(data);
         ObdSnapshot fresh=ObdSnapshotStore.capture(data);
         if(fresh.usable()){
@@ -183,8 +194,8 @@ public final class ObdAutoService extends Service {
         if(moving||engineUnknown)idleSince=0;else if(idleSince==0)idleSince=now;
         if(oneShot){publish("Lettura conclusa · modulo disconnesso",false,false,data,now);finish();return;}
         publish("Centralina collegata · aggiornamento continuo",false,true,data,now);
-        if(idleSince!=0&&now-idleSince>=ObdRetry.MAX_IDLE_MS){stopMonitor("Monitoraggio sospeso dopo inattività");return;}
-        schedule(moving||engineUnknown?1500L:5000L);
+        if(idleSince!=0&&now-idleSince>=ObdRetry.PARKED_MS){stopMonitor("Monitoraggio sospeso dopo inattività");return;}
+        schedule(moving||engineUnknown?1500L:15000L);
     }
     private void syncVehicle(ObdSession.Result data){
         if(!vehicle.equals(Garage.active(this))||!mac.equals(address(this,vehicle)))return;
@@ -207,10 +218,12 @@ public final class ObdAutoService extends Service {
         synchronized(lock){if(socket!=null)socket.close();socket=null;}
         long now=SystemClock.elapsedRealtime();if(idleSince==0)idleSince=now;
         if(oneShot){publish(reason,false,false,null,0);finish();return;}
-        if(now-idleSince>=ObdRetry.MAX_IDLE_MS){stopMonitor("Monitoraggio sospeso dopo inattività");return;}
-        long delay=ObdRetry.delay(failures);
+        boolean triggered=AUTO.equals(mode(this,vehicle))&&ObdPresence.configured(this,vehicle);
+        if(triggered&&(!ObdPresence.present(this,vehicle)||failures>=3)){explicitRead=false;stopMonitor("In attesa del prossimo collegamento Bluetooth auto");return;}
+        if(now-idleSince>=ObdRetry.MAX_IDLE_MS){stopMonitor("Ricerca sospesa · riapri Rifornimento per riattivarla");return;}
+        long delay=ObdRetry.delay(failures,hadLive,triggered);
         State old=state(this,vehicle);
-        publish(reason+" · riprovo tra "+delay/1000+" s",false,true,null,0);
+        publish("In attesa del modulo · "+reason+" · prossimo tentativo "+(delay>=60000?delay/60000+" min":delay/1000+" s"),false,true,null,0);
         schedule(delay);
     }
     private void schedule(long delay){h.removeCallbacks(tick);scheduled=true;h.postDelayed(tick,delay);}
