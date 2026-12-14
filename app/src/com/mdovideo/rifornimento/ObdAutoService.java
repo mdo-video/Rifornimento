@@ -6,6 +6,7 @@ import android.bluetooth.*;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.os.*;
+import java.io.IOException;
 import java.util.concurrent.*;
 import java.util.*;
 
