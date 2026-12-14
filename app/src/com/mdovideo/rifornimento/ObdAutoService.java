@@ -73,6 +73,8 @@ public final class ObdAutoService extends Service {
         }
     };
     private final ObdFuelGuard fuelGuard=new ObdFuelGuard();
+    private final ObdRange obdRange=new ObdRange();
+    private String rangeProfile="";
     private ObdStatus.Stage phase=ObdStatus.Stage.IDLE;
     private long idleSince;
     private final Runnable tick=()->{scheduled=false;nextTickUptime=0;seek();};
@@ -263,7 +265,7 @@ public final class ObdAutoService extends Service {
         State old=state(this,vehicle);
         final boolean reuse;
         synchronized(lock){reuse=socket!=null&&socket.isOpen();}
-        if(!reuse){flushSnapshot();sessionSnapshot=null;persistedAt=0;fuelGuard.reset();phase=ObdStatus.Stage.CONNECTING;publish("Apertura collegamento Bluetooth…",true,true,null,0);}
+        if(!reuse){flushSnapshot();sessionSnapshot=null;persistedAt=0;fuelGuard.reset();obdRange.reset();phase=ObdStatus.Stage.CONNECTING;publish("Apertura collegamento Bluetooth…",true,true,null,0);}
         final boolean canTest=fiatEligible(this)&&(!fiatAttempted||fiatRequested);
         final String reportKey=fiatKey(this,vehicle);
         worker.execute(()->{
@@ -341,6 +343,16 @@ public final class ObdAutoService extends Service {
         Long levelAt=data.sampled.get(0x2F),kmAt=data.sampled.get(0xA6);
         Integer level=levelAt!=null&&now-levelAt<30000?ObdMetrics.fuelPercent(data.values.get(0x2F)):null;
         if(fuels.length==1&&level!=null&&level!=Prefs.fillLevelFor(this,fuels[0]))Prefs.setFillLevelFor(this,fuels[0],level);
+        if(fuels.length==1&&fuels[0]<=1){
+            int fuel=fuels[0];
+            String profile=vehicle+"|"+mac+"|"+Prefs.fuelKey(this,fuel);
+            if(!profile.equals(rangeProfile)){rangeProfile=profile;obdRange.reset();}
+            long wall=System.currentTimeMillis();
+            if(level!=null)Prefs.noteObdLevel(this,fuel,level,wall);
+            obdRange.add(data.values.get(0x0D),data.sampled.get(0x0D),data.values.get(0x5E),data.sampled.get(0x5E),now);
+            Double average=obdRange.average();
+            if(average!=null&&data.values.containsKey(0x5E)&&data.values.containsKey(0x0D))Prefs.noteObdAverage(this,fuel,average,wall);
+        }else{obdRange.reset();rangeProfile="";}
         int old=VehicleCare.odometer(this,vehicle);
         Integer km=kmAt!=null&&now-kmAt<30000?ObdMetrics.odometer(data.values.get(0xA6),old):null;
         if(km!=null&&km!=old)VehicleCare.record(this,vehicle,km,System.currentTimeMillis());
@@ -351,7 +363,7 @@ public final class ObdAutoService extends Service {
     }
     private void failed(String reason){
         flushSnapshot();
-        busy=false;failures++;phase=ObdStatus.Stage.ERROR;fuelGuard.reset();
+        busy=false;failures++;phase=ObdStatus.Stage.ERROR;fuelGuard.reset();obdRange.reset();
         synchronized(lock){if(socket!=null)socket.close();socket=null;}
         long now=SystemClock.elapsedRealtime();if(idleSince==0)idleSince=now;
         if(oneShot){publish(reason,false,false,null,0);finish();return;}

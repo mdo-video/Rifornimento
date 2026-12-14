@@ -101,7 +101,7 @@ public class MainActivity extends ThemedActivity {
     private int visibleOthers=20, visibleMissing=10;
     private String updateStatus = "";
     private String obdUiKey="";
-    private final Runnable obdUiTick=new Runnable(){public void run(){if(!foreground)return;String id=Garage.active(MainActivity.this);ObdAutoService.State s=ObdAutoService.state(MainActivity.this,id);String key=id+"|"+Prefs.fillLevel(MainActivity.this)+"|"+(s==null?"":s.stage+"|"+s.monitor);if(!key.equals(obdUiKey)){obdUiKey=key;if(Prefs.setupDone(MainActivity.this))render();}ui.postDelayed(this,1500L);}};
+    private final Runnable obdUiTick=new Runnable(){public void run(){if(!foreground)return;String id=Garage.active(MainActivity.this);ObdAutoService.State s=ObdAutoService.state(MainActivity.this,id);String key=id+"|"+Prefs.fillLevel(MainActivity.this)+"|"+Prefs.rangeKm(MainActivity.this)+"|"+Prefs.rangeSource(MainActivity.this,Prefs.fuel(MainActivity.this))+"|"+(s==null?"":s.stage+"|"+s.monitor);if(!key.equals(obdUiKey)){obdUiKey=key;if(Prefs.setupDone(MainActivity.this))render();}ui.postDelayed(this,1500L);}};
 
     @Override
     protected void onCreate(Bundle state) {
@@ -1060,6 +1060,7 @@ public class MainActivity extends ThemedActivity {
         if(!ObdAutoService.address(this,obdId).isEmpty()){
             TextView obdLine=Ui.text(this,"OBD · "+ObdAutoService.summary(this,obdId),12,Ui.MUTED);
             obdLine.setOnClickListener(v->startActivity(new Intent(this,ObdActivity.class)));statePane.addView(obdLine,Ui.wide(this,6));
+            if(!dual)statePane.addView(Ui.text(this,Prefs.rangeSource(this,fuel),12,Ui.MUTED),Ui.wide(this,4));
         }
         if(dual&&!Prefs.completeRange(this))statePane.addView(Ui.text(this,"Autonomia parziale: completa i dati dei serbatoi nel Garage.",12,Ui.MUTED),Ui.wide(this,4));
         if(range==0)statePane.addView(Ui.text(this,"Autonomia esaurita secondo i livelli indicati.",13,Ui.DANGER),Ui.wide(this,4));

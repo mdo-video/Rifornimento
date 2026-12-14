@@ -135,7 +135,7 @@ final class Prefs {
     static String fillKey(Context c){return "fill:"+tankKey(c);}
     static int fillLevel(Context c){return fillLevelFor(c,fuel(c));}
     static int fillLevelFor(Context c,int fuel){int n=vp(c).getInt("fill:"+fuelKey(c,fuel),-1);return n>=0&&n<=100?n:-1;}
-    static void setFillLevel(Context c,int level){if(level< -1||level>100)return;vp(c).edit().putInt(fillKey(c),level).remove("range:"+tankKey(c)).apply();FuelWidgets.redraw(c);}
+    static void setFillLevel(Context c,int level){if(level< -1||level>100)return;vp(c).edit().putInt(fillKey(c),level).remove("range:"+tankKey(c)).remove("obd_level_at:"+tankKey(c)).apply();FuelWidgets.redraw(c);}
     static int manualRange(Context c){return manualRangeFor(c,fuel(c));}
     static int manualRangeFor(Context c,int fuel){return vp(c).getInt("range:"+fuelKey(c,fuel),-1);}
     static void setFillLevelFor(Context c,int fuel,int level){if(!supportsFuel(c,fuel)||level<0||level>100)return;String key=fuelKey(c,fuel);vp(c).edit().putInt("fill:"+key,level).remove("range:"+key).apply();FuelWidgets.redraw(c);}
@@ -143,8 +143,42 @@ final class Prefs {
     static boolean consumptionCheckedFor(Context c,int fuel){return vp(c).getBoolean("cons_checked:"+fuelKey(c,fuel),false);}
     static String consumptionSourceFor(Context c,int fuel){return vp(c).getString("cons_source:"+fuelKey(c,fuel),fuel==fuel(c)?carSource(c):"");}
     static void setManualRange(Context c,int km){if(km<0)vp(c).edit().remove("range:"+tankKey(c)).apply();else vp(c).edit().putInt("range:"+tankKey(c),km).apply();FuelWidgets.redraw(c);}
+    static void noteObdLevel(Context c,int fuel,int level,long at){
+        if(supportedFuels(c).length!=1||fuel>1||level!=fillLevelFor(c,fuel)||at<=0)return;
+        String key=fuelKey(c,fuel);SharedPreferences p=vp(c);
+        long old=p.getLong("obd_level_at:"+key,0);
+        if(at-old>=15000L||old>at||p.getInt("obd_level_value:"+key,-1)!=level)
+            p.edit().putLong("obd_level_at:"+key,at).putInt("obd_level_value:"+key,level).apply();
+    }
+    static void noteObdAverage(Context c,int fuel,double average,long at){
+        if(supportedFuels(c).length!=1||!supportsFuel(c,fuel)||fuel>1||!Double.isFinite(average)||average<1||average>50||at<=0)return;
+        String key=fuelKey(c,fuel);SharedPreferences p=vp(c);
+        long old=p.getLong("obd_cons_at:"+key,0);
+        if(at-old<30000L&&old<=at)return;
+        p.edit().putFloat("obd_cons:"+key,(float)average).putLong("obd_cons_at:"+key,at).apply();
+        FuelWidgets.redraw(c);
+    }
+    static double obdAverageFor(Context c,int fuel){
+        if(supportedFuels(c).length!=1||!supportsFuel(c,fuel)||fuel>1)return 0;
+        String key=fuelKey(c,fuel);SharedPreferences p=vp(c);
+        long at=p.getLong("obd_cons_at:"+key,0),age=System.currentTimeMillis()-at;
+        double v=p.getFloat("obd_cons:"+key,0);
+        return at>0&&age>=0&&age<=86400000L&&Double.isFinite(v)&&v>=1&&v<=50?v:0;
+    }
+    static boolean obdLevelRecent(Context c,int fuel){
+        if(supportedFuels(c).length!=1||!supportsFuel(c,fuel)||fuel>1)return false;
+        String key=fuelKey(c,fuel);SharedPreferences p=vp(c);
+        long at=p.getLong("obd_level_at:"+key,0),age=System.currentTimeMillis()-at;
+        return at>0&&age>=0&&age<=60000L&&p.getInt("obd_level_value:"+key,-2)==fillLevelFor(c,fuel);
+    }
+    static double rangeConsumptionFor(Context c,int fuel){double v=obdAverageFor(c,fuel);return v>0?v:consumptionFor(c,fuel);}
+    static String rangeSource(Context c,int fuel){
+        if(manualRangeFor(c,fuel)>=0)return "Autonomia inserita manualmente";
+        boolean live=obdLevelRecent(c,fuel),measured=obdAverageFor(c,fuel)>0;
+        return (live?"Livello OBD recente":"Livello salvato")+(measured?" · media portata OBD recente":" · consumo configurato");
+    }
     static int rangeKm(Context c){return rangeFor(c,fuel(c));}
-    static int rangeFor(Context c,int fuel){int manual=manualRangeFor(c,fuel);return manual>=0?manual:Fuel.rangeKm(tankCapacityFor(c,fuel),fillLevelFor(c,fuel),consumptionFor(c,fuel));}
+    static int rangeFor(Context c,int fuel){int manual=manualRangeFor(c,fuel);return manual>=0?manual:Fuel.rangeKm(tankCapacityFor(c,fuel),fillLevelFor(c,fuel),rangeConsumptionFor(c,fuel));}
     static int combinedRange(Context c){int total=0;boolean any=false;for(int f:supportedFuels(c)){int n=rangeFor(c,f);if(n>=0){total+=n;any=true;}}return any?total:-1;}
     static boolean completeRange(Context c){for(int f:supportedFuels(c))if(rangeFor(c,f)<0)return false;return true;}
     static List<Fuel.Option> homeOptions(Context c,Fuel.Dataset data,int fuel,int mode,double qty,double consumption){

@@ -17,10 +17,10 @@ public class ObdActivity extends ThemedActivity {
     private final Handler refresh=new Handler(Looper.getMainLooper());
     private ObdAutoService.State displayed;
     private boolean initialSuggestionShown;
-    private final Runnable observe=new Runnable(){public void run(){ObdAutoService.State s=ObdAutoService.state(ObdActivity.this,vehicleId);if(s!=displayed){ObdAutoService.State before=displayed;displayed=s;readState();if(before==null||s==null||before.stage!=s.stage||before.monitor!=s.monitor||!sameTopology(before.data,s.data))build();else updateLive();}else updateCountdown();updateFiat();refresh.postDelayed(this,500);}};
+    private final Runnable observe=new Runnable(){public void run(){ObdAutoService.State s=ObdAutoService.state(ObdActivity.this,vehicleId);if(s!=displayed){ObdAutoService.State before=displayed;displayed=s;readState();if(before==null||s==null||before.stage!=s.stage||before.monitor!=s.monitor||!sameTopology(before.data,s.data))build();else updateLive();}else updateCountdown();updateFiat();updateRange();refresh.postDelayed(this,500);}};
     private final Map<Integer,TextView> metricViews=new LinkedHashMap<>();
     private final Map<Integer,TextView> rawViews=new LinkedHashMap<>();
-    private TextView liveMessage,liveTime,liveStatus,fiatResult,fiatComparison,fiatEstimate;
+    private TextView liveMessage,liveTime,liveStatus,fiatResult,fiatComparison,fiatEstimate,rangeValue,rangeInfo;
     private static boolean sameTopology(ObdSession.Result a,ObdSession.Result b){return a==null?b==null:b!=null&&a.supported.equals(b.supported);}
     private boolean running;
     private ObdSession.Result result;
@@ -126,7 +126,7 @@ public class ObdActivity extends ThemedActivity {
     private void build(){
         if(vehicleId==null)return;
         int scroll=0;if(layoutPage!=null&&layoutPage.content.getParent() instanceof ScrollView)scroll=((ScrollView)layoutPage.content.getParent()).getScrollY();
-        metricViews.clear();rawViews.clear();liveMessage=null;liveTime=null;liveStatus=null;fiatResult=null;fiatComparison=null;fiatEstimate=null;
+        metricViews.clear();rawViews.clear();liveMessage=null;liveTime=null;liveStatus=null;fiatResult=null;fiatComparison=null;fiatEstimate=null;rangeValue=null;rangeInfo=null;
         Ui.Page p=Ui.page(this,"Diagnostica OBD",true);layoutPage=p;LinearLayout c=p.content;
         final int restore=scroll;if(c.getParent() instanceof ScrollView){ScrollView sv=(ScrollView)c.getParent();sv.post(()->sv.scrollTo(0,restore));}
         LinearLayout h=Ui.hero(this);h.addView(Ui.heading(this,Garage.title(this,vehicleId),20));h.addView(Ui.text(this,"ELM327 · Bluetooth Classic · sola lettura",13,Ui.MUTED),Ui.wide(this,6));
@@ -152,6 +152,12 @@ public class ObdActivity extends ThemedActivity {
         else if(status==null||!status.monitor||stage==ObdStatus.Stage.ERROR||stage==ObdStatus.Stage.IDLE)button(h,"Collega ora",Ui.OUTLINED,()->scan(),!running);
         button(h,"Seleziona modulo associato",Ui.OUTLINED,()->choose(),!running);
         button(h,"Impostazioni Bluetooth",Ui.TEXT_ONLY,()->pair(),!running);c.addView(h);
+        Ui.section(c,"Autonomia stimata");
+        LinearLayout rangeCard=Ui.card(this);
+        rangeValue=Ui.heading(this,"— km",28);rangeCard.addView(rangeValue,Ui.wide(this,6));
+        rangeInfo=Ui.text(this,"",13,Ui.MUTED);rangeCard.addView(rangeInfo,Ui.wide(this,4));
+        rangeCard.addView(Ui.text(this,"Stima indicativa, non garantisce la distanza percorribile. Mantieni una riserva e fai rifornimento prima che il livello diventi critico.",12,Ui.MUTED),Ui.wide(this,6));
+        c.addView(rangeCard,Ui.wide(this,8));updateRange();
         if(result!=null){
             Ui.section(c,"Dati centralina · "+result.supported.size()+" PID dichiarati");
             TextView history=Ui.text(this,"Una sola sessione salvata per automobile. La successiva lettura valida sostituisce la precedente; nessuno storico accumulato.",12,Ui.MUTED);c.addView(history,Ui.wide(this,4));
@@ -254,6 +260,28 @@ public class ObdActivity extends ThemedActivity {
                     updateFiat();
                 }catch(RuntimeException e){Toast.makeText(this,"Valore non valido o lettura scaduta: ripeti la prova.",Toast.LENGTH_LONG).show();}
             }).setNegativeButton("Annulla",null).show();
+    }
+    private void updateRange(){
+        if(rangeValue==null||rangeInfo==null||!vehicleId.equals(Garage.active(this)))return;
+        int[] fuels=Prefs.supportedFuels(this);
+        String value,detail;
+        if(fuels.length!=1||fuels[0]>1){
+            value="Autonomia OBD non attribuibile";
+            detail="Doppia alimentazione: il PID standard non identifica il serbatoio. Restano le stime separate del Garage.";
+        }else{
+            int fuel=fuels[0],level=Prefs.fillLevelFor(this,fuel),range=Prefs.rangeFor(this,fuel);
+            double tank=Prefs.tankCapacityFor(this,fuel),cons=Prefs.rangeConsumptionFor(this,fuel);
+            value=range<0?"— km":String.format(Locale.ITALY,"%,d km",range);
+            detail=Prefs.rangeSource(this,fuel);
+            if(level>=0&&tank>0)detail+=String.format(Locale.ITALY,"\nSerbatoio: %.1f L · livello %d%% · residui stimati %.1f L",tank,level,tank*level/100.0);
+            else detail+="\nCompleta capacità del serbatoio e livello.";
+            if(Prefs.manualRangeFor(this,fuel)<0&&cons>0)detail+=String.format(Locale.ITALY,"\nConsumo usato: %.1f L/100 km",cons);
+            if(Prefs.obdAverageFor(this,fuel)<=0){
+                detail+="\n"+(result!=null&&!result.supported.contains(0x5E)?"Portata PID 5E non dichiarata: uso il consumo configurato.":"Media OBD disponibile dopo almeno 5 km e 3 minuti di campioni validi.");
+            }else detail+="\nMedia OBD recente (fino a 24 ore); non modifica il consumo del Garage.";
+        }
+        if(!value.contentEquals(rangeValue.getText()))rangeValue.setText(value);
+        if(!detail.contentEquals(rangeInfo.getText()))rangeInfo.setText(detail);
     }
     private void updateCountdown(){
         if(liveMessage==null)return;
