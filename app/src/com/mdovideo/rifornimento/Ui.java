@@ -71,13 +71,13 @@ final class Ui {
             TEXT=Color.parseColor("#1B1E1C");MUTED=Color.parseColor("#525954");OUTLINE=Color.parseColor("#68716B");OUTLINE_VARIANT=Color.parseColor("#D1D7D3");
             SUCCESS=Color.parseColor("#236B40");SUCCESS_BORDER=Color.parseColor("#528C65");SUCCESS_BG=Color.parseColor("#E1F1E5");WARNING=Color.parseColor("#865000");WARNING_BG=Color.parseColor("#F7E7CE");DANGER=Color.parseColor("#B3261E");DANGER_BG=Color.parseColor("#F9DEDC");
         }else{
-            SURFACE=Color.parseColor("#0C1915");CONTAINER=Color.parseColor("#172A23");CONTAINER_HIGH=Color.parseColor("#20382D");CONTAINER_HIGHEST=Color.parseColor("#294437");
+            SURFACE=Color.parseColor("#101D19");CONTAINER=Color.parseColor("#172B24");CONTAINER_HIGH=Color.parseColor("#20382D");CONTAINER_HIGHEST=Color.parseColor("#294437");
             TEXT=Color.parseColor("#F1F6F3");MUTED=Color.parseColor("#B4C7BC");OUTLINE=Color.parseColor("#89918B");OUTLINE_VARIANT=Color.parseColor("#304A3D");
             SUCCESS=Color.parseColor("#81C995");SUCCESS_BORDER=Color.parseColor("#477B58");SUCCESS_BG=Color.parseColor("#1F4A33");WARNING=Color.parseColor("#F5B971");WARNING_BG=Color.parseColor("#4A3A22");DANGER=Color.parseColor("#FFB4AB");DANGER_BG=Color.parseColor("#5C2B27");
         }
         int accent=Appearance.accent(c);
         String[] day={"#176B45","#305DA8","#6545A4"};
-        String[] night={"#65D6A0","#A8C7FA","#D0BCFF"};
+        String[] night={"#68D39D","#A8C7FA","#D0BCFF"};
         String[] onNight={"#103D22","#062E6F","#381E72"};
         ACCENT=Color.parseColor((light?day:night)[accent]);
         ON_ACCENT=light?Color.WHITE:Color.parseColor(onNight[accent]);
@@ -209,11 +209,16 @@ final class Ui {
             p.bar.addView(b);
         }
         p.title = text(a, title, back ? 23 : 30, TEXT);
-        p.title.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+        p.title.setTypeface(medium());
         p.title.setSingleLine(true);
         p.title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         p.title.setPadding(dp(a, back ? 4 : 12), 0, dp(a, 8), 0);
-        p.bar.addView(p.title, new LinearLayout.LayoutParams(0, -2, 1));
+        if(!back&&a instanceof MainActivity&&"Rifornimento".equals(title)){
+            ImageView mark=new ImageView(a);mark.setImageResource(R.drawable.i_fuel);mark.setColorFilter(ACCENT);mark.setScaleType(ImageView.ScaleType.CENTER);
+            mark.setBackground(shape(a,PRIMARY_CONTAINER,17));LinearLayout.LayoutParams icon=new LinearLayout.LayoutParams(dp(a,54),dp(a,50));icon.leftMargin=dp(a,12);icon.rightMargin=dp(a,14);p.bar.addView(mark,icon);
+            LinearLayout labels=column(a);p.title.setPadding(0,0,0,0);labels.addView(p.title);
+            labels.addView(text(a,"Il pieno più conveniente",13,MUTED),wide(a,4));p.bar.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+        }else p.bar.addView(p.title, new LinearLayout.LayoutParams(0, -2, 1));
         column.addView(p.bar, new LinearLayout.LayoutParams(-1, -2));
 
         ScrollView scroll = new AdaptiveScroll(a);
@@ -226,7 +231,7 @@ final class Ui {
 
         p.bottom = row(a);
         p.bottom.setBackgroundColor(SURFACE);
-        p.bottom.setPadding(dp(a, 12), dp(a, 7), dp(a, 12), dp(a, 9));
+        p.bottom.setPadding(dp(a, 16), dp(a, 7), dp(a, 16), dp(a, 9));
         p.bottom.setVisibility(View.GONE);
         column.addView(p.bottom, new LinearLayout.LayoutParams(-1, -2));
 
@@ -433,7 +438,7 @@ final class Ui {
         LinearLayout l = column(c);
         int p = dp(c, 14);
         l.setPadding(p, p, p, p);
-        l.setBackground(glass(c, CONTAINER, 20));
+        l.setBackground(glass(c, CONTAINER, 24));
         return l;
     }
 
@@ -697,11 +702,16 @@ final class Ui {
         outer.addView(heading,wide(a,18));
         if(subtitle!=null&&!subtitle.isEmpty())outer.addView(text(a,subtitle,14,MUTED),wide(a,5));
         LinearLayout items=column(a);
+        boolean confirmChoice="Carburante da cercare".equals(title);
+        final int[] pending={selected};
+        final LinearLayout[] choices=new LinearLayout[names.length];
+        final TextView[] ticks=new TextView[names.length];
         for(int i=0;i<names.length;i++){
             final int choice=i;boolean active=i==selected;
             LinearLayout item=row(a);
             item.setMinimumHeight(dp(a,details==null?52:64));item.setPadding(dp(a,14),dp(a,10),dp(a,14),dp(a,10));
-            item.setBackground(ripple(active?shape(a,SECONDARY_CONTAINER,16):null,shape(a,Color.WHITE,16)));
+            if(confirmChoice){GradientDrawable bg=glass(a,active?PRIMARY_CONTAINER:CONTAINER,18);if(active)bg.setStroke(dp(a,1),ACCENT);item.setBackground(ripple(bg,shape(a,Color.WHITE,18)));}
+            else item.setBackground(ripple(active?shape(a,SECONDARY_CONTAINER,16):null,shape(a,Color.WHITE,16)));
             int fg=active?ON_SECONDARY_CONTAINER:TEXT;
             if(icons!=null&&i<icons.length&&icons[i]!=0){
                 ImageView icon=new ImageView(a);icon.setImageResource(icons[i]);icon.setColorFilter(active?ON_SECONDARY_CONTAINER:MUTED);
@@ -712,14 +722,22 @@ final class Ui {
             item.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
             TextView arrow=text(a,active?"✓":"›",23,active?ON_SECONDARY_CONTAINER:MUTED);arrow.setPadding(dp(a,8),0,0,0);item.addView(arrow);
             item.setFocusable(true);item.setContentDescription(names[i]+(active?", selezionato":""));
-            item.setOnClickListener(new View.OnClickListener(){public void onClick(View w){d.dismiss();callback.onClick(d,choice);}});
-            if(i>0)rule(items,0);items.addView(item,wide(a,0));
+            choices[i]=item;ticks[i]=arrow;
+            if(confirmChoice){arrow.setText(active?"✓":"");arrow.setTextColor(ACCENT);}
+            item.setOnClickListener(v->{
+                if(!confirmChoice){d.dismiss();callback.onClick(d,choice);return;}
+                pending[0]=choice;
+                for(int j=0;j<choices.length;j++){boolean on=j==choice;GradientDrawable bg=glass(a,on?PRIMARY_CONTAINER:CONTAINER,18);if(on)bg.setStroke(dp(a,1),ACCENT);choices[j].setBackground(ripple(bg,shape(a,Color.WHITE,18)));ticks[j].setText(on?"✓":"");choices[j].setContentDescription(names[j]+(on?", selezionato":""));}
+            });
+            if(i>0&&!confirmChoice)rule(items,0);items.addView(item,wide(a,confirmChoice&&i>0?8:0));
         }
         ScrollView list=new ScrollView(a);list.setFillViewport(false);list.addView(items);
         int heightLimit=Math.round(a.getResources().getDisplayMetrics().heightPixels*.48f);
         int estimated=dp(a,(details==null?62:78)*names.length);
         outer.addView(list,new LinearLayout.LayoutParams(-1,Math.min(heightLimit,estimated)));
-        Button cancel=button(a,"Annulla",TEXT_ONLY);cancel.setOnClickListener(new View.OnClickListener(){public void onClick(View v){d.dismiss();}});outer.addView(cancel,wide(a,8));
+        Button cancel=button(a,"Annulla",confirmChoice?OUTLINED:TEXT_ONLY);cancel.setOnClickListener(v->d.dismiss());
+        if(confirmChoice){LinearLayout buttons=row(a);buttons.addView(cancel,new LinearLayout.LayoutParams(0,-2,1));Button ok=button(a,"Conferma",FILLED);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.leftMargin=dp(a,12);buttons.addView(ok,p);ok.setOnClickListener(v->{if(pending[0]>=0){d.dismiss();callback.onClick(d,pending[0]);}});outer.addView(buttons,wide(a,14));}
+        else outer.addView(cancel,wide(a,8));
         d.setContentView(outer);d.setCanceledOnTouchOutside(true);
         Window win=d.getWindow();
         if(win!=null){win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));win.setGravity(wideTablet(a)?Gravity.CENTER:Gravity.BOTTOM);win.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams p=win.getAttributes();p.dimAmount=.45f;win.setAttributes(p);win.setWindowAnimations(R.style.SheetMotion);}

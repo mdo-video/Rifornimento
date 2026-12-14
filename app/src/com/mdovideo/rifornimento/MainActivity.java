@@ -1044,6 +1044,58 @@ public class MainActivity extends ThemedActivity {
         return line;
     }
     private void renderDashboard(Ui.Page page){
+        dashboardWide=Ui.wideTablet(this);
+        if(dashboardWide){renderWideDashboard(page);return;}
+        LinearLayout c=page.content;
+        int fuel=Prefs.fuel(this),mode=Prefs.mode(this);
+        int[] fuels=Prefs.supportedFuels(this);
+        boolean dual=fuels.length>1;
+        int range=dual?Prefs.combinedRange(this):Prefs.rangeKm(this);
+        int[] levels=new int[fuels.length],ranges=new int[fuels.length];String[] labels=new String[fuels.length];
+        for(int i=0;i<fuels.length;i++){levels[i]=Prefs.fillLevelFor(this,fuels[i]);ranges[i]=Prefs.rangeFor(this,fuels[i]);labels[i]=Fuel.NAMES[fuels[i]];}
+        String display=range<0?"— km":(dual&&!Prefs.completeRange(this)?"≥ ":"")+range+" km";
+        c.addView(FluidCompose.hero(this,display,labels,levels,ranges,()->levelDialog(),index->{
+            if(fuels[index]==Prefs.fuel(this))levelDialog();else VehicleParameters.pickLevel(this,fuels[index],()->render());
+        }),Ui.wide(this,0));
+        c.addView(obdStatusLine(Garage.active(this)),Ui.wide(this,6));
+        if(!dual&&!ObdAutoService.address(this,Garage.active(this)).isEmpty())c.addView(Ui.text(this,Prefs.rangeSource(this,fuel),12,Ui.MUTED),Ui.wide(this,3));
+        if(dual&&!Prefs.completeRange(this))c.addView(Ui.text(this,"Autonomia parziale: verifica i serbatoi nel Garage.",12,Ui.WARNING),Ui.wide(this,4));
+        if(range==0)c.addView(Ui.text(this,"Autonomia esaurita secondo i livelli indicati.",13,Ui.DANGER),Ui.wide(this,4));
+        c.addView(FluidCompose.actions(this,()->{Intent i=new Intent(this,TripActivity.class);attachTripLocation(i);startActivity(i);},()->startActivity(new Intent(this,HistoryActivity.class)),()->startActivity(new Intent(this,GarageActivity.class))),Ui.wide(this,12));
+        double budget=Prefs.budget(this);
+        if(data!=null){
+            double ref=Fuel.referencePrice(data,fuel),qty=Fuel.comparisonQuantity(budget,ref,Prefs.tankCapacity(this),Prefs.fillLevel(this),isFullTank()),cons=Prefs.consumption(this);
+            if(cons>0&&lastPosition!=null)FuelWidgets.snapshot(this,data,lastPosition,qty,cons,isFullTank());
+            if(cons>0&&qty>.001){
+                List<Fuel.Option> opts=Prefs.homeOptions(this,data,fuel,mode,qty,cons);
+                if(!opts.isEmpty()){
+                    Fuel.Option near=opts.get(0),best=Fuel.recommended(opts,Prefs.dynamicSaving(this)?Fuel.dynamicThreshold(qty*ref):Prefs.manualSaving(this),Prefs.detourWeight(this));
+                    LinearLayout card=Ui.card(this);
+                    LinearLayout details=Ui.column(this);details.setVisibility(View.GONE);
+                    details.addView(dashboardStation(best,near,Fuel.cheapest(opts),fuel,qty));
+                    double saving=Math.max(0,near.total-best.total);
+                    LinearLayout row=Ui.settingRow(this,R.drawable.i_fuel,"Distributore consigliato",null,0,Ui.text(this,"›",24,Ui.ACCENT),v->details.setVisibility(details.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+                    LinearLayout text=(LinearLayout)row.getChildAt(1);
+                    ((TextView)text.getChildAt(0)).setTextSize(12);((TextView)text.getChildAt(0)).setTextColor(Ui.MUTED);
+                    text.addView(Ui.heading(this,best.s.title,16),Ui.wide(this,2));
+                    text.addView(Ui.text(this,Fuel.p3(best.price)+" "+Fuel.UNITS[fuel]+" · risparmio "+Fuel.e2(saving)+" €",12,Ui.ACCENT),Ui.wide(this,3));
+                    card.addView(row);c.addView(card,Ui.wide(this,12));c.addView(details,Ui.wide(this,4));
+                }else c.addView(Ui.text(this,"Nessun distributore raggiungibile con i dati disponibili.",13,Ui.MUTED),Ui.wide(this,12));
+            }else c.addView(Ui.text(this,cons<=0?"Completa i consumi nel Garage.":"Il serbatoio risulta pieno.",13,Ui.MUTED),Ui.wide(this,12));
+        }else c.addView(Ui.text(this,loading||locating||pricesRefreshing?"Ricerca distributori in corso…":"Prezzi o posizione non disponibili.",13,Ui.MUTED),Ui.wide(this,12));
+        LinearLayout priceLine=Ui.row(this);
+        boolean fresh=data!=null&&!pricesRefreshing&&!Fuel.cacheDue(getFilesDir(),System.currentTimeMillis());
+        TextView priceState=Ui.text(this,"●  "+(fresh?"Prezzi aggiornati":pricesRefreshing?"Aggiornamento prezzi…":"Prezzi da verificare"),13,fresh?Ui.ACCENT:Ui.MUTED);
+        priceLine.addView(priceState,new LinearLayout.LayoutParams(0,-2,1));
+        Button detail=Ui.button(this,"Dettagli",Ui.TEXT_ONLY);priceLine.addView(detail);
+        detail.setOnClickListener(v->openComparison());
+        c.addView(priceLine,Ui.wide(this,8));
+        if(!fresh||statusExpanded)addRefreshStatus(c);
+        if(data==null&&!loading&&!locating&&!pricesRefreshing){Button retry=Ui.button(this,denied?"Apri impostazioni app":"Aggiorna dati",Ui.OUTLINED);retry.setOnClickListener(v->{if(denied)startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));else if(latestFix==null)start(true);else refreshPrices(true);});c.addView(retry);}
+        Updater.Info available=UpdateJob.available(this);if(available!=null)update=available;if(update!=null&&!Updater.newer(update.version,Updater.installed(this)))update=null;if(update!=null)c.addView(updateCard(),Ui.wide(this,12));
+        addRefuelButton(page);
+    }
+    private void renderWideDashboard(Ui.Page page){
         final boolean expanded=Ui.wideTablet(this);dashboardWide=expanded;
         LinearLayout vehiclePane=null,statePane=null;
         if(expanded){

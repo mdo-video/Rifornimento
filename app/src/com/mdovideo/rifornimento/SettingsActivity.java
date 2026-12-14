@@ -182,11 +182,34 @@ public class SettingsActivity extends ThemedActivity {
                 }), Ui.wide(this, 4));
         col.addView(Ui.settingRow(this,R.drawable.i_history,"Diagnostica locale",CrashLog.hasReport(this)?"Ultimo errore disponibile":"Nessun errore registrato",0,null,new View.OnClickListener(){public void onClick(View v){CrashLog.show(SettingsActivity.this);}}),Ui.wide(this,4));
         styleGroups(left);styleGroups(right);
+        if(!Ui.wideTablet(this)){
+            LinearLayout core=Ui.column(this);left.addView(core,0);
+            moveReferenceGroup(core,left,right,"ASPETTO",new String[]{"Tema","Colore di accento"});
+            moveReferenceGroup(core,left,right,"VIAGGIO",new String[]{"Riserva minima","Tariffa rimborso ACI","Come scegliamo il distributore"});
+            moveReferenceGroup(core,left,right,"DATI",new String[]{"Mappe offline","Backup e ripristino","Notifiche aggiornamenti"});
+            Ui.section(core,"ALTRE IMPOSTAZIONI");
+            hideEmptyGroups(left);hideEmptyGroups(right);
+        }
         if(!quickVehicle){
             page.setNavigation(2);
         }
     }
 
+    private void moveReferenceGroup(LinearLayout target,LinearLayout left,LinearLayout right,String name,String[] titles){
+        Ui.section(target,name);LinearLayout card=Ui.card(this);
+        for(String title:titles){View row=takeReferenceRow(left,title);if(row==null)row=takeReferenceRow(right,title);if(row!=null){if(card.getChildCount()>0)Ui.rule(card,0);card.addView(row);}}
+        if(card.getChildCount()>0)target.addView(card);
+    }
+    private View takeReferenceRow(LinearLayout pane,String title){
+        for(int i=0;i<pane.getChildCount();i++){View v=pane.getChildAt(i);if(!(v instanceof LinearLayout))continue;LinearLayout group=(LinearLayout)v;if(group.getOrientation()!=LinearLayout.VERTICAL)continue;
+            for(int j=0;j<group.getChildCount();j++){View child=group.getChildAt(j);if(!(child instanceof LinearLayout))continue;LinearLayout row=(LinearLayout)child;if(row.getOrientation()!=LinearLayout.HORIZONTAL||row.getChildCount()<2||!(row.getChildAt(1) instanceof LinearLayout))continue;
+                LinearLayout mid=(LinearLayout)row.getChildAt(1);if(mid.getChildCount()>0&&mid.getChildAt(0) instanceof android.widget.TextView&&title.contentEquals(((android.widget.TextView)mid.getChildAt(0)).getText())){group.removeViewAt(j);return row;}
+            }}
+        return null;
+    }
+    private void hideEmptyGroups(LinearLayout pane){
+        for(int i=1;i<pane.getChildCount();i++){View v=pane.getChildAt(i);if(v instanceof LinearLayout){LinearLayout body=(LinearLayout)v;if(body.getOrientation()==LinearLayout.VERTICAL&&body.getChildCount()==0){v.setVisibility(View.GONE);pane.getChildAt(i-1).setVisibility(View.GONE);}}}
+    }
     /** Single vehicle identity followed by specific, fuel-scoped actions. */
     private void vehicleGroup(LinearLayout body){
         final boolean configured=!Prefs.carModel(this).isEmpty();

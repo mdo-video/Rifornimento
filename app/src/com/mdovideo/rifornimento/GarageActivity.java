@@ -105,7 +105,7 @@ public class GarageActivity extends ThemedActivity {
         final String id=Garage.active(this);
         Ui.Page p=Ui.page(this,"Garage",true);LinearLayout c=p.content;
         LinearLayout[] panes=Ui.split(c,.47f);LinearLayout left=panes[0],right=panes[1];
-        vehiclePicker(left,id);
+        LinearLayout activeCard=Ui.card(this);LinearLayout allCars=Ui.column(this);allCars.setVisibility(View.GONE);row(activeCard,R.drawable.i_car,"Automobile attiva",Ui.shortVehicle(Prefs.carModel(this)),()->allCars.setVisibility(allCars.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));left.addView(activeCard);left.addView(allCars);vehiclePicker(allCars,id);
         if(Prefs.carModel(this).isEmpty()){
             left.addView(Ui.text(this,"Configura l'automobile per visualizzare autonomia, consumi e scadenze.",14,Ui.MUTED),Ui.wide(this,12));
             left.addView(action("Configura auto",R.drawable.i_add,Ui.FILLED,()->addVehicle()),Ui.wide(this,8));return;
@@ -113,7 +113,7 @@ public class GarageActivity extends ThemedActivity {
         VehicleParameters.fillKnown(this);
         int[] fuels=Prefs.supportedFuels(this);
         boolean dual=fuels.length>1;
-        Ui.section(left,"Automobile attiva");
+        LinearLayout advanced=Ui.column(this);advanced.setVisibility(View.GONE);
         LinearLayout photoCard=Ui.card(this);
         ImageView preview=new ImageView(this);preview.setImageResource(R.drawable.i_car);preview.setColorFilter(Ui.MUTED);preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
         preview.setBackground(Ui.shape(this,Ui.CONTAINER_HIGHEST,12));preview.setClipToOutline(true);
@@ -123,19 +123,19 @@ public class GarageActivity extends ThemedActivity {
         photoCard.addView(Ui.heading(this,Ui.shortVehicle(Prefs.carModel(this)),20),Ui.wide(this,10));
         photoCard.addView(Ui.text(this,vehicleSubtitle(id),13,Ui.MUTED),Ui.wide(this,4));
         photoCard.addView(activePhotoStatus,Ui.wide(this,4));
-        left.addView(photoCard);
-        Ui.section(left,"Stato del veicolo");
+        advanced.addView(photoCard);
         LinearLayout state=Ui.hero(this);
         int combined=dual?Prefs.combinedRange(this):Prefs.rangeKm(this);
-        state.addView(Ui.text(this,dual?"Autonomia totale stimata":"Autonomia stimata",14,Ui.MUTED));
+        state.addView(Ui.text(this,dual?"Autonomia totale":"Autonomia stimata",14,Ui.MUTED));
         state.addView(Ui.value(this,combined<0?"— km":(dual&&!Prefs.completeRange(this)?"≥ ":"")+combined+" km",true),Ui.wide(this,4));
         if(dual&&!Prefs.completeRange(this))state.addView(Ui.text(this,"Stima parziale: alcuni dati non sono disponibili.",12,Ui.MUTED),Ui.wide(this,4));
         if(combined==0)state.addView(Ui.text(this,"Autonomia esaurita secondo i dati inseriti.",13,Ui.DANGER),Ui.wide(this,4));
-        left.addView(state);
+        for(int f:fuels){int level=Prefs.fillLevelFor(this,f);LinearLayout line=Ui.row(this);line.addView(Ui.text(this,Fuel.NAMES[f],14,Ui.TEXT),new LinearLayout.LayoutParams(0,-2,1));line.addView(Ui.text(this,level<0?"—":level+"%",13,Ui.MUTED));state.addView(line,Ui.wide(this,8));state.addView(Ui.meter(this,level,f==0&&dual?Ui.WARNING:Ui.ACCENT),new LinearLayout.LayoutParams(-1,Ui.dp(this,8)));}
+        left.addView(state,Ui.wide(this,12));
         LinearLayout obd=Ui.card(this);
         row(obd,R.drawable.i_car,"Diagnostica OBD",ObdAutoService.summary(this,id),()->startActivity(new Intent(this,ObdActivity.class)));
-        left.addView(obd);
-        Ui.section(left,dual?"Serbatoi":"Serbatoio");
+        advanced.addView(obd,Ui.wide(this,8));
+        Ui.section(advanced,dual?"Serbatoi":"Serbatoio");
         LinearLayout tanks=Ui.card(this);
         tanks.addView(Ui.text(this,"Tocca un serbatoio per aggiornare il livello.",13,Ui.MUTED));
         for(int i=0;i<fuels.length;i++){
@@ -173,12 +173,12 @@ public class GarageActivity extends ThemedActivity {
             tank.setOnClickListener(v->VehicleParameters.pickLevel(this,fuel,()->build()));
             tanks.addView(tank,Ui.wide(this,4));
         }
-        left.addView(tanks);
+        advanced.addView(tanks);
         if(dual){
             LinearLayout selection=Ui.card(this);
             row(selection,R.drawable.i_locate,"Carburante da cercare",Fuel.NAMES[Prefs.fuel(this)],()->VehicleParameters.chooseFuel(this,()->build()));
             selection.addView(Ui.text(this,"Per confrontare i distributori. Non cambia l'alimentazione reale dell'auto.",12,Ui.MUTED),Ui.wide(this,2));
-            left.addView(selection,Ui.wide(this,10));
+            advanced.addView(selection,Ui.wide(this,10));
         }
         double aci=TripOptions.cachedRate(this);
         LinearLayout technical=Ui.card(this);
@@ -187,26 +187,19 @@ public class GarageActivity extends ThemedActivity {
         row(technical,R.drawable.i_settings,"Dati automobile","Consumi, serbatoi e variante",()->VehicleParameters.review(this,()->build(),()->build()));
         Ui.rule(technical,0);
         row(technical,R.drawable.i_refresh,"Aggiorna dati online","Archivi serbatoi e ACI · verifica consumi",()->VehicleParameters.refreshProfile(this,()->build()));
-        left.addView(technical,Ui.wide(this,10));
+        advanced.addView(technical,Ui.wide(this,10));
         Ui.section(right,"Utilizzo");
         LinearLayout usage=Ui.card(this);
         ObdAutoService.GarageKm km=ObdAutoService.garageKm(this,id);
         row(usage,R.drawable.i_trend,"Chilometraggio",km.label(),()->mileage(id));
-        if(km.km>=0||VehicleCare.odometer(this,id)>=0)row(usage,R.drawable.i_history,"Registro chilometraggio","Letture precedenti e ultima stima",()->readings(id));
-        Ui.rule(usage,0);
+        int alerts=Maintenance.alerts(this,id,LocalDate.now());Ui.rule(usage,0);row(usage,R.drawable.i_check,"Manutenzione",alerts+" interventi da eseguire",()->{Intent i=new Intent(this,MaintenanceActivity.class);i.putExtra("vehicle",id);startActivity(i);});right.addView(usage);
+        LinearLayout extraUsage=Ui.card(this);
+        if(km.km>=0||VehicleCare.odometer(this,id)>=0)row(extraUsage,R.drawable.i_history,"Registro chilometraggio","Letture precedenti e ultima stima",()->readings(id));
         List<History.Entry> entries=Prefs.history(this);double month=History.month(entries,System.currentTimeMillis(),0);
-        row(usage,R.drawable.i_euro,"Spese carburante",Fuel.e2(month)+" € questo mese · Apri storico",()->startActivity(new Intent(this,HistoryActivity.class)));
-        row(usage,R.drawable.i_euro,"Costi di possesso","Spese annuali e costo per km",()->{Intent i=new Intent(this,ProfessionalActivity.class);i.putExtra("vehicle",id);startActivity(i);});
-        Ui.rule(usage,0);
-        row(usage,R.drawable.i_route,"Trasferte professionali","Registro e rimborsi chilometrici",()->{Intent i=new Intent(this,ProfessionalActivity.class);i.putExtra("vehicle",id);i.putExtra("trips",true);startActivity(i);});
-        right.addView(usage);
-        Ui.section(right,"Manutenzione");
-        LinearLayout care=Ui.card(this);
-        int alerts=Maintenance.alerts(this,id,LocalDate.now());
-        care.addView(Ui.heading(this,alerts>0?alerts+" interventi in scadenza o da eseguire":"Registro e interventi programmati",16));
-        care.addView(Ui.text(this,"Tagliandi, pneumatici, freni e spese",13,Ui.MUTED),Ui.wide(this,4));
-        care.addView(action("Apri manutenzione",R.drawable.i_check,alerts>0?Ui.TONAL:Ui.OUTLINED,()->{Intent i=new Intent(this,MaintenanceActivity.class);i.putExtra("vehicle",id);startActivity(i);}),Ui.wide(this,8));
-        right.addView(care);
+        row(extraUsage,R.drawable.i_euro,"Spese carburante",Fuel.e2(month)+" € questo mese · Apri storico",()->startActivity(new Intent(this,HistoryActivity.class)));
+        row(extraUsage,R.drawable.i_euro,"Costi di possesso","Spese annuali e costo per km",()->{Intent i=new Intent(this,ProfessionalActivity.class);i.putExtra("vehicle",id);startActivity(i);});
+        row(extraUsage,R.drawable.i_route,"Trasferte professionali","Registro e rimborsi chilometrici",()->{Intent i=new Intent(this,ProfessionalActivity.class);i.putExtra("vehicle",id);i.putExtra("trips",true);startActivity(i);});
+        advanced.addView(extraUsage,Ui.wide(this,8));
         Ui.section(right,"Scadenze");
         LinearLayout due=Ui.card(this);
         int[] dueIcons={R.drawable.i_euro,R.drawable.i_check,R.drawable.i_history};
@@ -217,6 +210,8 @@ public class GarageActivity extends ThemedActivity {
         }
         due.addView(Ui.text(this,"Date inserite da te · nessuna notifica automatica",12,Ui.MUTED),Ui.wide(this,8));
         right.addView(due);
+        Button more=action("Dati auto, serbatoi e strumenti",0,Ui.TEXT_ONLY,()->advanced.setVisibility(advanced.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+        right.addView(more,Ui.wide(this,12));right.addView(advanced);p.setNavigation(0);
         final int restoreY=oldScroll;
         if(restoreY>0){ScrollView scroll=(ScrollView)c.getParent();scroll.post(()->scroll.scrollTo(0,restoreY));}
     }

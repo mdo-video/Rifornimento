@@ -16,7 +16,7 @@ public class TripActivity extends ThemedActivity {
     private final Handler ui=new Handler(Looper.getMainLooper());
     private EditText origin,destination,amount;
     private Button fullButton,calculate;
-    private TextView roundButton;
+    private Switch roundButton;
     private TextView status;
     private LinearLayout results;
     private boolean round=true,full,automatic=true,busy;
@@ -93,29 +93,31 @@ public class TripActivity extends ThemedActivity {
         Ui.Page page=Ui.page(this,"Pianifica viaggio",false);
         LinearLayout[] panes=Ui.split(page.content,.43f);
         LinearLayout c=panes[0],plan=panes[1];
-        tripForm=Ui.hero(this);c.addView(tripForm);
-        tripForm.addView(Ui.heading(this,"Itinerario",17));
+        tripForm=Ui.column(this);c.addView(tripForm);
+        LinearLayout routeCard=Ui.card(this);tripForm.addView(routeCard);
         origin=new EditText(this);origin.setSingleLine(true);origin.setHint("Posizione attuale");
         if(getIntent().getBooleanExtra("widget_trip",false)){origin.setText(FuelWidgets.lastTripOrigin(this));round=FuelWidgets.lastTripRound(this);}
         destination=new EditText(this);destination.setSingleLine(true);destination.setHint("Dove vuoi andare?");if(getIntent().getBooleanExtra("widget_trip",false))destination.setText(FuelWidgets.lastTripDestination(this));
-        tripForm.addView(addressRow("Partenza",origin,R.drawable.i_locate),Ui.wide(this,4));
+        routeCard.addView(addressRow("Partenza",origin,R.drawable.i_locate));
         View divider=new View(this);divider.setBackgroundColor(Ui.OUTLINE_VARIANT);
-        LinearLayout.LayoutParams rule=new LinearLayout.LayoutParams(-1,Ui.dp(this,1));rule.topMargin=Ui.dp(this,6);rule.bottomMargin=Ui.dp(this,6);tripForm.addView(divider,rule);
-        tripForm.addView(addressRow("Destinazione",destination,R.drawable.i_location),Ui.wide(this,4));
-        Button itinerary=Ui.button(this,"Viaggio con più destinazioni",Ui.OUTLINED);itinerary.setOnClickListener(v->{if(busy)return;Intent i=new Intent(this,ItineraryActivity.class);i.putExtra("start",origin.getText().toString());i.putExtra("end",destination.getText().toString());i.putExtra("round",round);i.putExtra("dual",dualAuto);i.putExtra("purchase",automatic?0:full?1:2);startActivity(i);});tripForm.addView(itinerary,Ui.wide(this,8));
+        LinearLayout.LayoutParams rule=new LinearLayout.LayoutParams(-1,Ui.dp(this,1));rule.topMargin=Ui.dp(this,6);rule.bottomMargin=Ui.dp(this,6);routeCard.addView(divider,rule);
+        routeCard.addView(addressRow("Destinazione",destination,R.drawable.i_location));Ui.rule(routeCard,0);
+        Button itinerary=Ui.button(this,"Viaggio con più destinazioni",Ui.OUTLINED);itinerary.setOnClickListener(v->{if(busy)return;Intent i=new Intent(this,ItineraryActivity.class);i.putExtra("start",origin.getText().toString());i.putExtra("end",destination.getText().toString());i.putExtra("round",round);i.putExtra("dual",dualAuto);i.putExtra("purchase",automatic?0:full?1:2);startActivity(i);});
         amount=new EditText(this);amount.setSingleLine(true);amount.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);amount.setText(Fuel.e2(Prefs.budget(this)));
-        roundButton=Ui.text(this,round?"Tipo: Andata e ritorno ▾":"Tipo: Solo andata ▾",14,Ui.ACCENT);roundButton.setMinHeight(Ui.dp(this,48));roundButton.setGravity(Gravity.CENTER_VERTICAL);fullButton=tripChip(budgetLabel(),false);
-        roundButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)Ui.choiceSheet(TripActivity.this,"Tipo di viaggio",null,new String[]{"Andata e ritorno","Solo andata"},new String[]{"Calcola anche il rientro alla partenza","Calcola una sola tappa; il rientro sarà un nuovo viaggio"},null,round?0:1,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int n){round=n==0;roundButton.setText(round?"Tipo: Andata e ritorno ▾":"Tipo: Solo andata ▾");refreshTripOptions();results.removeAllViews();status.setText("");}});}});
+        roundButton=Ui.toggle(this,round);fullButton=tripChip(budgetLabel(),false);
+        LinearLayout roundRow=Ui.settingRow(this,R.drawable.i_route,"Andata e ritorno","Calcola anche il rientro",0,roundButton,v->{
+            if(!busy){round=!round;roundButton.setChecked(round);refreshTripOptions();results.removeAllViews();status.setText("");}
+        });routeCard.addView(roundRow);
         fullButton.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)editBudget();}});
-        vehicleLabel=Ui.text(this,"",13,Ui.MUTED);tripForm.addView(vehicleLabel,Ui.wide(this,14));refreshVehicleLabel();
-        optionsLabel=Ui.text(this,"",14,Ui.ACCENT);optionsLabel.setMinHeight(Ui.dp(this,44));optionsLabel.setGravity(Gravity.CENTER_VERTICAL);tripForm.addView(optionsLabel);
-        tripOptions=Ui.column(this);tripOptions.setVisibility(View.GONE);tripForm.addView(tripOptions);tripForm.addView(roundButton,Ui.wide(this,4));tripOptions.addView(fullButton,Ui.wide(this,4));refreshTripOptions();
+        vehicleLabel=Ui.text(this,"",13,Ui.MUTED);refreshVehicleLabel();
+        LinearLayout optionCard=Ui.card(this);tripForm.addView(optionCard,Ui.wide(this,12));optionsLabel=Ui.text(this,"",16,Ui.TEXT);optionsLabel.setMinHeight(Ui.dp(this,44));optionsLabel.setGravity(Gravity.CENTER_VERTICAL);optionCard.addView(optionsLabel);
+        tripOptions=Ui.column(this);tripOptions.setVisibility(View.GONE);optionCard.addView(tripOptions);tripOptions.addView(vehicleLabel);tripOptions.addView(fullButton,Ui.wide(this,4));tripOptions.addView(itinerary,Ui.wide(this,8));refreshTripOptions();
         if(Prefs.supportedFuels(this).length>1){tripFuelLabel=Ui.text(this,"Carburante: "+dualLabel()+" ▾",14,Ui.ACCENT);tripFuelLabel.setMinHeight(Ui.dp(this,44));tripFuelLabel.setGravity(Gravity.CENTER_VERTICAL);tripFuelLabel.setOnClickListener(v->{if(!busy)pickTripFuel();});tripOptions.addView(tripFuelLabel);}
         optionsLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(busy)return;boolean open=tripOptions.getVisibility()!=View.VISIBLE;tripOptions.setVisibility(open?View.VISIBLE:View.GONE);refreshTripOptions();}});
         reserveLabel=Ui.text(this,"Riserva minima "+Prefs.tripReserve(this)+"% ▾",13,Ui.ACCENT);reserveLabel.setMinHeight(Ui.dp(this,44));reserveLabel.setGravity(Gravity.CENTER_VERTICAL);reserveLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)TripOptions.reserve(TripActivity.this,new Runnable(){public void run(){reserveLabel.setText("Riserva minima "+Prefs.tripReserve(TripActivity.this)+"% ▾");results.removeAllViews();status.setText("");}});}});tripOptions.addView(reserveLabel);
         profileLabel=Ui.text(this,"",13,Ui.ACCENT);profileLabel.setMinHeight(Ui.dp(this,44));profileLabel.setGravity(Gravity.CENTER_VERTICAL);profileLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)pickProfile();}});tripOptions.addView(profileLabel);
         routingLabel=Ui.text(this,"",13,Ui.ACCENT);routingLabel.setMinHeight(Ui.dp(this,44));routingLabel.setGravity(Gravity.CENTER_VERTICAL);routingLabel.setOnClickListener(new View.OnClickListener(){public void onClick(View w){if(!busy)pickRouting();}});tripOptions.addView(routingLabel);
-        calculate=Ui.button(this,"Calcola viaggio",Ui.FILLED);Ui.icon(calculate,R.drawable.i_route);calculate.setTextSize(16);calculate.setMinimumHeight(Ui.dp(this,52));calculate.setMinHeight(Ui.dp(this,52));tripForm.addView(calculate,Ui.wide(this,12));idleButtonBackground=calculate.getBackground();
+        calculate=Ui.button(this,"Calcola viaggio",Ui.FILLED);calculate.setTextSize(16);calculate.setMinimumHeight(Ui.dp(this,52));calculate.setMinHeight(Ui.dp(this,52));tripForm.addView(calculate,Ui.wide(this,12));idleButtonBackground=calculate.getBackground();
         mapStatus=Ui.text(this,"",12,Ui.MUTED);mapStatus.setGravity(Gravity.CENTER);mapStatus.setMinHeight(Ui.dp(this,44));mapStatus.setOnClickListener(new View.OnClickListener(){public void onClick(View v){if(!busy)openMaps();}});tripForm.addView(mapStatus);
         editTrip=Ui.button(this,"Modifica viaggio",Ui.TEXT_ONLY);editTrip.setVisibility(View.GONE);c.addView(editTrip);
         editTrip.setOnClickListener(new View.OnClickListener(){public void onClick(View w){tripForm.setVisibility(View.VISIBLE);editTrip.setVisibility(View.GONE);}});
@@ -140,10 +142,10 @@ public class TripActivity extends ThemedActivity {
         ImageView image=new ImageView(this);image.setImageResource(icon);image.setColorFilter(Ui.ACCENT);image.setScaleType(ImageView.ScaleType.CENTER);image.setBackground(Ui.shape(this,Ui.PRIMARY_CONTAINER,12));
         LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(Ui.dp(this,38),Ui.dp(this,38));ip.rightMargin=Ui.dp(this,14);row.addView(image,ip);
         LinearLayout text=Ui.column(this);text.addView(Ui.text(this,label,13,Ui.MUTED));
-        input.setBackground(null);input.setPadding(0,Ui.dp(this,5),0,Ui.dp(this,6));input.setTextSize(19);input.setTextColor(Ui.TEXT);input.setHintTextColor(Ui.TEXT);input.setMinHeight(Ui.dp(this,44));input.setMinimumHeight(Ui.dp(this,44));
+        input.setBackground(null);input.setPadding(0,Ui.dp(this,5),0,Ui.dp(this,6));input.setTextSize(14);input.setTextColor(Ui.TEXT);input.setHintTextColor(Ui.TEXT);input.setMinHeight(Ui.dp(this,44));input.setMinimumHeight(Ui.dp(this,44));
         input.setContentDescription(label);text.addView(input,new LinearLayout.LayoutParams(-1,-2));row.addView(text,new LinearLayout.LayoutParams(0,-2,1));return row;
     }
-    private void refreshTripOptions(){if(optionsLabel!=null&&tripOptions!=null)optionsLabel.setText("Opzioni viaggio · "+(round?"A/R":"Solo andata")+(tripOptions.getVisibility()==View.VISIBLE?" ▴":" ▾"));}
+    private void refreshTripOptions(){if(optionsLabel!=null&&tripOptions!=null)optionsLabel.setText("Opzioni viaggio "+(tripOptions.getVisibility()==View.VISIBLE?"▴":"›")+"\nProfilo "+TRIP_PROFILES[tripPolicy()]+" · "+dualLabel());}
     private Button tripChip(String label,boolean filled){
         Button b=Ui.button(this,label,filled?Ui.TONAL:Ui.OUTLINED);b.setTextSize(14);b.setTextColor(Ui.TEXT);b.setMinHeight(Ui.dp(this,52));b.setMinimumHeight(Ui.dp(this,52));
         android.graphics.drawable.GradientDrawable bg=Ui.shape(this,filled?Ui.CONTAINER_HIGH:android.graphics.Color.TRANSPARENT,14);
@@ -180,7 +182,7 @@ public class TripActivity extends ThemedActivity {
             phase(0,"Ricerca indirizzi","Cerco partenza e destinazione…");
         }else{
             calculate.setBackground(idleButtonBackground);progressFill=null;
-            calculate.setText("Pianifica viaggio");calculate.setContentDescription(null);
+            calculate.setText("Calcola viaggio");calculate.setContentDescription(null);
         }
         calculate.setPadding(Ui.dp(this,16),Ui.dp(this,8),Ui.dp(this,16),Ui.dp(this,8));
         origin.setEnabled(!b);destination.setEnabled(!b);amount.setEnabled(!b);roundButton.setEnabled(!b);fullButton.setEnabled(!b);reserveLabel.setEnabled(!b);

@@ -49,60 +49,50 @@ object FluidCompose {
     @JvmStatic fun hero(context:Context, range:String, labels:Array<String>, levels:IntArray, ranges:IntArray,
                         photo:Runnable, edit:IntConsumer):View = view(context) {
         val cs=MaterialTheme.colorScheme
-        FluidEngine.Panel(Modifier.fillMaxWidth(),radius=24.dp,hero=true) {
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(12.dp)) {
-                val circle=labels.size==1 && maxWidth>=230.dp && LocalDensity.current.fontScale<=1.2f
-                val ringSize=(maxWidth*.37f).coerceIn(76.dp,144.dp)
-                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        if(circle) {
-                            val size=ringSize
-                            FluidEngine.Ring((levels[0]/100f).coerceIn(0f,1f),Modifier.size(size).clickable(role=Role.Button,onClickLabel="Modifica livello " + labels[0]) { edit.accept(0) }) {
-                                Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                                    Icon(painterResource(R.drawable.i_fuel),null,tint=cs.primary,modifier=Modifier.size(20.dp))
-                                    Text(if(levels[0]<0)"—" else "${levels[0]}%",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=cs.onSurface)
-                                    Text(labels[0],style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant)
-                                }
-                            }
-                            Box(Modifier.width(1.dp).height(size*.7f).background(cs.outlineVariant))
+        FluidEngine.Panel(Modifier.fillMaxWidth(),radius=26.dp,hero=true) {
+            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                val car=Prefs.carModel(context)
+                Text(if(car.isEmpty())"Autonomia stimata" else "Autonomia stimata · "+Ui.shortVehicle(car),
+                    style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
+                Text(range,style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Medium,color=cs.onSurface)
+                labels.forEachIndexed { index,label ->
+                    val level=levels[index]
+                    Column(Modifier.fillMaxWidth().clickable(role=Role.Button,onClickLabel="Modifica livello "+label){edit.accept(index)},verticalArrangement=Arrangement.spacedBy(5.dp)){
+                        if(labels.size>1) Row(Modifier.fillMaxWidth()) {
+                            Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=cs.onSurface)
+                            Text(if(level<0)"—" else "$level%",style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
                         }
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Text(if(labels.size>1)"Autonomia complessiva" else "Autonomia stimata",style=MaterialTheme.typography.labelMedium,color=cs.onSurfaceVariant)
-                            Text(range,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=cs.onSurface)
-                            if(circle && levels[0]>=0) FluidEngine.Meter(levels[0]/100f,Modifier.fillMaxWidth())
-                            if(circle && levels[0] in 0..15) Text("Riserva",color=Color(Ui.WARNING),style=MaterialTheme.typography.labelMedium)
+                        val tint=if(labels.size>1&&label.equals("Benzina",true)) Color(0xFFD8A653) else cs.primary
+                        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(cs.primary.copy(alpha=.20f))){
+                            if(level>0)Box(Modifier.fillMaxWidth((level/100f).coerceIn(0f,1f)).fillMaxHeight().clip(RoundedCornerShape(8.dp))
+                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint.copy(alpha=.75f),tint))))
                         }
-                    }
-                if(!circle) labels.forEachIndexed { index,label ->
-                    FluidEngine.Panel(Modifier.fillMaxWidth().clickable(role=Role.Button,onClickLabel="Modifica livello " + label) { edit.accept(index) },radius=16.dp) {
-                        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Row { Text(label,Modifier.weight(1f),fontWeight=FontWeight.Medium,color=cs.onSurface);Text(if(levels[index]<0)"—" else "${levels[index]}%",color=cs.onSurface) }
-                            if(levels[index]>=0) FluidEngine.Meter(levels[index]/100f,Modifier.fillMaxWidth())
-                            Text(if(ranges[index]<0)"Da configurare" else "≈ ${ranges[index]} km",style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant)
-                            if(levels[index] in 0..15) Text("Riserva",color=Color(Ui.WARNING),style=MaterialTheme.typography.labelSmall)
+                        if(labels.size==1) Row(Modifier.fillMaxWidth()){
+                            Text("Livello serbatoio",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
+                            Text(if(level<0)"—" else "$level%",style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
                         }
+                        if(level in 0..15)Text("Riserva",style=MaterialTheme.typography.labelSmall,color=Color(Ui.WARNING))
                     }
                 }
-                TextButton(onClick={photo.run()},modifier=Modifier.fillMaxWidth().heightIn(min=44.dp),contentPadding=PaddingValues(horizontal=8.dp,vertical=4.dp)) {
+                TextButton(onClick={photo.run()},modifier=Modifier.fillMaxWidth().heightIn(min=44.dp)) {
                     Text("Aggiorna livello · anche da foto",textAlign=TextAlign.Center,color=cs.primary)
-                }
                 }
             }
         }
     }
     @JvmStatic fun actions(context:Context,trip:Runnable,stats:Runnable,garage:Runnable):View = view(context) {
         val cs=MaterialTheme.colorScheme
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columns = if(maxWidth < 270.dp || LocalDensity.current.fontScale > 1.3f) 2 else 3
-            val actions = listOf(Triple("Viaggio",R.drawable.i_route,trip),Triple("Statistiche",R.drawable.i_trend,stats),Triple("Garage",R.drawable.i_car,garage))
-            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                actions.chunked(columns).forEach { group ->
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        group.forEach { (name,icon,action) ->
-                            FluidEngine.ActionTile(name,Modifier.weight(1f),{action.run()}) {
-                                Icon(painterResource(icon),null,tint=cs.onSurfaceVariant,modifier=Modifier.size(22.dp))
-                            }
-                        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            listOf(Triple("Viaggio","Pianifica le soste",trip),Triple("Garage","Auto e serbatoi",garage)).forEachIndexed { index,item ->
+                val color=if(index==0)cs.primary else if(Ui.light)Color(0xFF305DA8) else Color(0xFF9AD4EC)
+                val base=if(Ui.light)color.copy(alpha=.12f) else if(index==0)Color(0xFF204D39) else Color(0xFF234655)
+                val shape=RoundedCornerShape(24.dp)
+                Column(Modifier.weight(1f).clip(shape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(base,cs.surface)))
+                    .clickable(role=Role.Button){item.third.run()}.heightIn(min=132.dp).padding(16.dp),verticalArrangement=Arrangement.SpaceBetween){
+                    Icon(painterResource(if(index==0)R.drawable.i_route else R.drawable.i_car),null,tint=color,modifier=Modifier.size(28.dp))
+                    Column{
+                        Text(item.first,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Medium,color=cs.onSurface)
+                        Text(item.second,style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
                     }
                 }
             }
@@ -111,15 +101,15 @@ object FluidCompose {
     @JvmStatic fun navigation(context:Context,tab:Int,change:IntConsumer):View = view(context) {
         val cs=MaterialTheme.colorScheme
         val icons=listOf(R.drawable.i_home,R.drawable.i_fuel,R.drawable.i_route,R.drawable.i_settings)
-        FluidEngine.Panel(Modifier.fillMaxWidth(),radius=26.dp) {
-            Row(Modifier.fillMaxWidth().padding(5.dp),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+        FluidEngine.Panel(Modifier.fillMaxWidth(),radius=32.dp) {
+            Row(Modifier.fillMaxWidth().padding(7.dp),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                 listOf("Home","Rifornimenti","Viaggi","Altro").forEachIndexed { index,label ->
                     val active=index==tab
                     val tint=if(active)cs.primary else cs.onSurfaceVariant
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(21.dp)).clickable(role=Role.Tab){change.accept(index)}
                         .semantics{selected=active}.heightIn(min=56.dp).padding(vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally,
                         verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                        Box(Modifier.widthIn(max=52.dp).fillMaxWidth().height(28.dp).clip(RoundedCornerShape(16.dp))
+                        Box(Modifier.widthIn(max=64.dp).fillMaxWidth().height(28.dp).clip(RoundedCornerShape(16.dp))
                             .background(if(active)cs.primaryContainer else Color.Transparent),contentAlignment=Alignment.Center) {
                             Icon(painterResource(icons[index]),null,tint=tint,modifier=Modifier.size(23.dp))
                         }

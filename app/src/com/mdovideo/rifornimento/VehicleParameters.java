@@ -185,8 +185,8 @@ final class VehicleParameters{
     }
     static void chooseFuel(final Activity a,final Runnable done){
         final int[] fuels=Prefs.supportedFuels(a);String[] names=new String[fuels.length],details=new String[fuels.length];int selected=-1;
-        for(int i=0;i<fuels.length;i++){int fuel=fuels[i],level=Prefs.fillLevelFor(a,fuel);names[i]=Fuel.NAMES[fuel];details[i]=level<0?"Livello non registrato":level==0?"Serbatoio vuoto · puoi cercare dove rifornirti":"Livello "+level+"%";if(fuel==Prefs.fuel(a))selected=i;}
-        Ui.choiceSheet(a,"Carburante da cercare","Selezione per il confronto dei distributori e i calcoli a singolo carburante. Non comanda l'alimentazione dell'auto.",names,details,null,selected,(d,n)->{if(n>=0&&n<fuels.length)changeFuel(a,fuels[n],done);});
+        for(int i=0;i<fuels.length;i++){int fuel=fuels[i],level=Prefs.fillLevelFor(a,fuel);names[i]=Fuel.NAMES[fuel];details[i]="Livello "+(level<0?"—":level+"%")+" · "+(Prefs.rangeFor(a,fuel)<0?"— km":Prefs.rangeFor(a,fuel)+" km");if(fuel==Prefs.fuel(a))selected=i;}
+        Ui.choiceSheet(a,"Carburante da cercare","Auto bifuel · scegli quale cercare ora",names,details,null,selected,(d,n)->{if(n>=0&&n<fuels.length)changeFuel(a,fuels[n],done);});
     }
     private static String unit(int fuel){return fuel==3?"kg":"L";}
     static void consumption(final Activity a,final Runnable done){
