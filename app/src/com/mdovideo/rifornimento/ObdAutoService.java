@@ -55,6 +55,8 @@ public final class ObdAutoService extends Service {
     private String vehicle="",mac="";
     private boolean busy,oneShot,stopped,scheduled,explicitRead,hadLive;
     private int failures;
+    private boolean fiatAttempted;
+    private volatile boolean fiatRequested;
     private long burstStart,quietUntil,nextTickUptime;
     private boolean discovered,discoveryRunning,receiverRegistered;
     private int missedScans;
@@ -83,6 +85,14 @@ public final class ObdAutoService extends Service {
         if(!permitted(c))return "Permesso Bluetooth da concedere";
         if(address(c,id).isEmpty())return "Modulo da selezionare";
         State s=state(c,id);if(waitingPresence(c,id)&&(s==null||!s.monitor))return "In attesa del Bluetooth auto";return s==null?"Associato · non collegato":s.stage==ObdStatus.Stage.READ_OK&&s.monitor?"Centralina collegata · LIVE":ObdStatus.label(s.stage);
+    }
+    static boolean fiatEligible(Context c){return FiatOdometer.eligible(Prefs.carModel(c),Prefs.carDetails(c));}
+    private static String fiatKey(Context c,String id){return "fiat_odo:"+id+":"+Garage.profile(c,id).getString("car","")+":"+Garage.profile(c,id).getString("carDetails","");}
+    static String fiatReport(Context c,String id){return links(c).getString(fiatKey(c,id),"");}
+    static void requestFiatTest(Context c){
+        if(!fiatEligible(c)||!permitted(c)||address(c,Garage.active(c)).isEmpty())return;
+        if(current!=null&&!current.stopped&&current.vehicle.equals(Garage.active(c))){current.fiatRequested=true;current.fiatAttempted=false;if(!current.busy)readNow(c);}
+        else{links(c).edit().putBoolean("fiat_test_requested:"+Garage.active(c),true).apply();readNow(c);}
     }
     static boolean scanPermitted(Context c){return Build.VERSION.SDK_INT>=31?c.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)==PackageManager.PERMISSION_GRANTED:c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
     static String connectionMessage(Context c,String id,String fallback){
@@ -147,7 +157,7 @@ public final class ObdAutoService extends Service {
         if(!permitted(this)||a.isEmpty()||(!manualRequest&&(MANUAL.equals(m)||waitingPresence(this,id)))){stopMonitor("Modulo non configurato");return START_NOT_STICKY;}
         boolean changed=!id.equals(vehicle)||!a.equals(mac)||stopped;
         if(changed){
-            flushSnapshot();cancelProbe();vehicle=id;mac=a;failures=0;idleSince=0;stopped=false;sessionSnapshot=null;persistedAt=0;hadLive=false;explicitRead=false;burstStart=quietUntil=0;missedScans=0;discovered=false;
+            flushSnapshot();cancelProbe();vehicle=id;mac=a;failures=0;idleSince=0;stopped=false;sessionSnapshot=null;persistedAt=0;hadLive=false;explicitRead=false;burstStart=quietUntil=0;missedScans=0;discovered=false;fiatAttempted=false;fiatRequested=links(this).getBoolean("fiat_test_requested:"+id,false);links(this).edit().remove("fiat_test_requested:"+id).apply();
         }
         if(manualRequest){explicitRead=true;quietUntil=0;burstStart=SystemClock.elapsedRealtime();}
         oneShot=MANUAL.equals(m);
@@ -231,8 +241,11 @@ public final class ObdAutoService extends Service {
         final boolean reuse;
         synchronized(lock){reuse=socket!=null&&socket.isOpen();}
         if(!reuse){flushSnapshot();sessionSnapshot=null;persistedAt=0;fuelGuard.reset();phase=ObdStatus.Stage.CONNECTING;publish("Apertura collegamento Bluetooth…",true,true,null,0);}
+        final boolean canTest=fiatEligible(this)&&(!fiatAttempted||fiatRequested);
+        final String reportKey=fiatKey(this,vehicle);
         worker.execute(()->{
             ObdSession local=null;ObdSession.Result result=null;
+            String fiatReport=null;
             final ObdStatus.Stage[] reached={reuse?ObdStatus.Stage.ECU:ObdStatus.Stage.CONNECTING};
             try{
                 synchronized(lock){if(token!=generation)return;local=socket;}
@@ -241,11 +254,16 @@ public final class ObdAutoService extends Service {
                     synchronized(lock){if(token!=generation){local.close();return;}socket=local;}
                 }
                 result=local.read(stage->{reached[0]=stage;h.post(()->{if(token==generation&&!stopped&&busy){phase=stage;publish(ObdStatus.label(stage),true,true,null,0);}});});
+                Double speed=result.values.get(0x0D);Long speedAt=result.sampled.get(0x0D);
+                if(canTest&&speed!=null&&speed==0&&speedAt!=null&&SystemClock.elapsedRealtime()-speedAt<=15000L&&!result.values.containsKey(0xA6)){
+                    try{fiatReport=local.testFiatOdometer();}catch(IOException|RuntimeException ex){fiatReport="NO|0|Interfaccia non risponde alla lettura avanzata";}
+                }
             }catch(Exception ignored){}
             finally{if(result==null&&local!=null){local.close();synchronized(lock){if(socket==local)socket=null;}}}
             final ObdSession.Result data=result;
             final ObdStatus.Stage reachedStage=reached[0];
-            h.post(()->complete(token,data,reachedStage));
+            final String tested=fiatReport;
+            h.post(()->{if(token!=generation||stopped)return;if(tested!=null&&valid()&&reportKey.equals(fiatKey(this,vehicle))){fiatAttempted=true;fiatRequested=false;links(this).edit().putString(reportKey,tested).apply();}complete(token,data,reachedStage);});
         });
     }
     private void complete(int token,ObdSession.Result data,ObdStatus.Stage reached){

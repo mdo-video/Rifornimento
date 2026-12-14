@@ -8,7 +8,7 @@ import java.util.concurrent.*;
 /** One bounded, explicitly requested read-only snapshot. No background polling. */
 final class ObdSession implements Closeable {
     private static final UUID SPP=UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
-    private static final Set<String> ALLOWED=new HashSet<>(Arrays.asList("ATZ","ATE0","ATL0","ATS0","ATH0","ATSP0","0100","0120","0140","0160","0180","01A0","01C0","01E0"));
+    private static final Set<String> ALLOWED=new HashSet<>(Arrays.asList("ATZ","ATE0","ATL0","ATS0","ATH0","ATSP0","0100","0120","0140","0160","0180","01A0","01C0","01E0","01A6","ATDPN","ATSH7E0","ATSH7DF","ATSHDA10F1","ATSHDB33F1","222001"));
     static{for(ObdMetrics.Metric m:ObdMetrics.ALL)ALLOWED.add(String.format(Locale.ROOT,"01%02X",m.pid));}
     private final Set<Integer> supported=new LinkedHashSet<>();
     private final Map<Integer,Double> values=new LinkedHashMap<>();
@@ -71,6 +71,29 @@ final class ObdSession implements Closeable {
             Result r=new Result();r.supported.addAll(supported);r.values.putAll(values);r.sampled.putAll(sampled);r.raw.putAll(raw);return r;
         }catch(IOException|RuntimeException e){close();throw e;}
         finally{deadline.cancel(false);}
+    }
+    String testFiatOdometer()throws IOException {
+        // Only called by the existing socket owner after a fresh stationary sample.
+        String standard=command("01A6");
+        Double standardKm=ObdData.decode(0xA6,standard);
+        if(standardKm!=null&&standardKm>0&&standardKm<=3000000)return "STANDARD|"+standardKm+"|01 A6";
+        String protocolRaw=command("ATDPN");
+        int protocol=FiatOdometer.protocol(protocolRaw);
+        if(protocol<0)return "NO|0|Protocollo CAN non identificato: "+FiatOdometer.response(protocolRaw);
+        boolean extended=protocol==7||protocol==9;
+        String physical=extended?"ATSHDA10F1":"ATSH7E0";
+        String restore=extended?"ATSHDB33F1":"ATSH7DF";
+        try{
+            String ack=command(physical);
+            if(!ack.trim().equalsIgnoreCase("OK"))return "NO|0|Header rifiutato dal modulo: "+FiatOdometer.response(ack);
+            String raw=command("222001");
+            Double km=FiatOdometer.decode(raw);
+            String path=extended?"CAN 29 bit":"CAN 11 bit (variante sperimentale)";
+            return km==null?"NO|0|"+path+" · "+FiatOdometer.response(raw):"FIAT|"+km+"|"+path+" · "+FiatOdometer.response(raw);
+        }finally{
+            // Restore the standard functional address, otherwise discard socket.
+            if(!closed){try{if(!command(restore).trim().equalsIgnoreCase("OK"))close();}catch(IOException|RuntimeException e){close();}}
+        }
     }
     private boolean allowedDeclared(String cmd){return cmd.matches("01[0-9A-F]{2}")&&supported.contains(Integer.parseInt(cmd.substring(2),16));}
     private String command(String cmd)throws IOException{

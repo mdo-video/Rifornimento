@@ -17,10 +17,10 @@ public class ObdActivity extends ThemedActivity {
     private final Handler refresh=new Handler(Looper.getMainLooper());
     private ObdAutoService.State displayed;
     private boolean initialSuggestionShown;
-    private final Runnable observe=new Runnable(){public void run(){ObdAutoService.State s=ObdAutoService.state(ObdActivity.this,vehicleId);if(s!=displayed){ObdAutoService.State before=displayed;displayed=s;readState();if(before==null||s==null||before.stage!=s.stage||before.monitor!=s.monitor||!sameTopology(before.data,s.data))build();else updateLive();}else updateCountdown();refresh.postDelayed(this,500);}};
+    private final Runnable observe=new Runnable(){public void run(){ObdAutoService.State s=ObdAutoService.state(ObdActivity.this,vehicleId);if(s!=displayed){ObdAutoService.State before=displayed;displayed=s;readState();if(before==null||s==null||before.stage!=s.stage||before.monitor!=s.monitor||!sameTopology(before.data,s.data))build();else updateLive();}else updateCountdown();updateFiat();refresh.postDelayed(this,500);}};
     private final Map<Integer,TextView> metricViews=new LinkedHashMap<>();
     private final Map<Integer,TextView> rawViews=new LinkedHashMap<>();
-    private TextView liveMessage,liveTime,liveStatus;
+    private TextView liveMessage,liveTime,liveStatus,fiatResult;
     private static boolean sameTopology(ObdSession.Result a,ObdSession.Result b){return a==null?b==null:b!=null&&a.supported.equals(b.supported);}
     private boolean running;
     private ObdSession.Result result;
@@ -126,7 +126,7 @@ public class ObdActivity extends ThemedActivity {
     private void build(){
         if(vehicleId==null)return;
         int scroll=0;if(layoutPage!=null&&layoutPage.content.getParent() instanceof ScrollView)scroll=((ScrollView)layoutPage.content.getParent()).getScrollY();
-        metricViews.clear();rawViews.clear();liveMessage=null;liveTime=null;liveStatus=null;
+        metricViews.clear();rawViews.clear();liveMessage=null;liveTime=null;liveStatus=null;fiatResult=null;
         Ui.Page p=Ui.page(this,"Diagnostica OBD",true);layoutPage=p;LinearLayout c=p.content;
         final int restore=scroll;if(c.getParent() instanceof ScrollView){ScrollView sv=(ScrollView)c.getParent();sv.post(()->sv.scrollTo(0,restore));}
         LinearLayout h=Ui.hero(this);h.addView(Ui.heading(this,Garage.title(this,vehicleId),20));h.addView(Ui.text(this,"ELM327 · Bluetooth Classic · sola lettura",13,Ui.MUTED),Ui.wide(this,6));
@@ -170,12 +170,35 @@ public class ObdActivity extends ThemedActivity {
                 c.addView(other,Ui.wide(this,8));
             }
         }
+        if(ObdAutoService.fiatEligible(this)){
+            Ui.section(c,"Contachilometri Fiat · verifica sperimentale");
+            LinearLayout test=Ui.card(this);
+            test.addView(Ui.text(this,"Lettura avanzata in sola lettura, ad auto ferma. Il risultato non modifica il chilometraggio del Garage finché non è verificato sul quadro.",13,Ui.MUTED),Ui.wide(this,4));
+            fiatResult=Ui.heading(this,"In attesa della verifica",17);test.addView(fiatResult,Ui.wide(this,8));
+            button(test,"Verifica contachilometri Fiat",Ui.OUTLINED,()->{ObdAutoService.requestFiatTest(this);Toast.makeText(this,"Verifica richiesta: mantieni l’auto ferma con quadro acceso.",Toast.LENGTH_LONG).show();},!address().isEmpty());
+            c.addView(test,Ui.wide(this,8));updateFiat();
+        }
         updateLive();
         LinearLayout info=Ui.card(this);info.addView(Ui.heading(this,"Prima prova",17));info.addView(Ui.text(this,"Con auto ferma e quadro acceso, collega il modulo e abbinalo al telefono. Non usare durante la guida. La modalità automatica mantiene il collegamento durante la lettura e aggiorna i dati continuamente. Il livello e il contachilometri totale, se supportato, vengono sincronizzati senza conferma. Con risveglio Bluetooth auto autorizzato attende il prossimo collegamento del dispositivo. Senza risveglio, cerca il modulo Bluetooth Classic e usa tentativi di compatibilità se non è visibile. Dopo il rilevamento riprova ogni 30 secondi, per circa due minuti; una notifica propone il collegamento manuale solo in caso di fallimento. Il risveglio dipende dal sistema Android. Scollega il modulo quando non serve: alcuni adattatori economici rimangono alimentati anche a motore spento.",14,Ui.MUTED),Ui.wide(this,6));c.addView(info);
     }
     private void metric(LinearLayout p,int pid,String label,String unit,int decimals){
         Ui.rule(p,8);p.addView(Ui.text(this,label,13,Ui.MUTED),Ui.wide(this,8));
         TextView v=Ui.heading(this,"—",22);metricViews.put(pid,v);p.addView(v,Ui.wide(this,4));
+    }
+    private void updateFiat(){
+        if(fiatResult==null)return;
+        String saved=ObdAutoService.fiatReport(this,vehicleId);
+        String label="In attesa della prima verifica ad auto ferma";
+        if(!saved.isEmpty()){
+            String[] parts=saved.split("\\|",3);
+            if(parts.length==3){
+                if("STANDARD".equals(parts[0])||"FIAT".equals(parts[0])){
+                    try{label=String.format(Locale.ITALY,"%,.1f km",Double.parseDouble(parts[1]))+" · da confrontare con il quadro\n"+parts[2];}
+                    catch(NumberFormatException ignored){}
+                }else label="Non disponibile con questa prova\n"+parts[2];
+            }
+        }
+        if(!label.contentEquals(fiatResult.getText()))fiatResult.setText(label);
     }
     private void updateCountdown(){
         if(liveMessage==null)return;
