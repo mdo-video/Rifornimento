@@ -15,7 +15,10 @@ public class ObdActivity extends ThemedActivity {
     private final Handler refresh=new Handler(Looper.getMainLooper());
     private ObdAutoService.State displayed;
     private boolean initialSuggestionShown;
-    private final Runnable observe=new Runnable(){public void run(){ObdAutoService.State s=ObdAutoService.state(ObdActivity.this,vehicleId);if(s!=displayed){displayed=s;readState();build();}refresh.postDelayed(this,800);}};
+    private final Runnable observe=new Runnable(){public void run(){ObdAutoService.State s=ObdAutoService.state(ObdActivity.this,vehicleId);if(s!=displayed){ObdAutoService.State before=displayed;displayed=s;readState();if(before==null||s==null||before.stage!=s.stage||before.monitor!=s.monitor||!sameTopology(before.data,s.data))build();else updateLive();}refresh.postDelayed(this,500);}};
+    private final Map<Integer,TextView> metricViews=new LinkedHashMap<>();
+    private TextView liveMessage,liveTime,liveStatus;
+    private static boolean sameTopology(ObdSession.Result a,ObdSession.Result b){return a==null?b==null:b!=null&&a.supported.equals(b.supported);}
     private boolean running;
     private ObdSession.Result result;
     private long resultAt;
@@ -70,17 +73,13 @@ public class ObdActivity extends ThemedActivity {
         }).setNegativeButton("Annulla",null).show();
     }
     private String modeLabel(){String m=ObdAutoService.mode(this,vehicleId);return ObdAutoService.MANUAL.equals(m)?"Manuale":ObdAutoService.VISIBLE.equals(m)?"Solo con app aperta":"Automatica";}
-    private void applyLevel(){
-        if(!canApply())return;final int level=(int)Math.round(result.values.get(0x2F));final int fuel=Prefs.supportedFuels(this)[0];
-        new AlertDialog.Builder(this).setTitle("Aggiornare il serbatoio?").setMessage("Valore OBD: "+level+"%. Verifica che corrisponda all'indicatore reale dell'auto. Non verrà registrato un rifornimento.")
-            .setPositiveButton("Applica",(d,w)->{if(canApply()&&(int)Math.round(result.values.get(0x2F))==level){Prefs.setFillLevelFor(this,fuel,level);message="Livello aggiornato manualmente dal dato OBD.";result=null;build();}})
-            .setNegativeButton("Annulla",null).show();
-    }
-    private boolean canApply(){return !running&&result!=null&&result.values.containsKey(0x2F)&&SystemClock.elapsedRealtime()-resultAt<120000&&vehicleId.equals(Garage.active(this))&&Prefs.supportedFuels(this).length==1;}
     private void button(LinearLayout p,String text,int style,Runnable action,boolean enabled){Button b=Ui.button(this,text,style);b.setEnabled(enabled);b.setOnClickListener(v->action.run());p.addView(b,Ui.wide(this,8));}
     private void build(){
         if(vehicleId==null)return;
+        int scroll=0;if(layoutPage!=null&&layoutPage.content.getParent() instanceof ScrollView)scroll=((ScrollView)layoutPage.content.getParent()).getScrollY();
+        metricViews.clear();liveMessage=null;liveTime=null;liveStatus=null;
         Ui.Page p=Ui.page(this,"Diagnostica OBD",true);layoutPage=p;LinearLayout c=p.content;
+        final int restore=scroll;if(c.getParent() instanceof ScrollView){ScrollView sv=(ScrollView)c.getParent();sv.post(()->sv.scrollTo(0,restore));}
         LinearLayout h=Ui.hero(this);h.addView(Ui.heading(this,Garage.title(this,vehicleId),20));h.addView(Ui.text(this,"ELM327 · Bluetooth Classic · sola lettura",13,Ui.MUTED),Ui.wide(this,6));
         h.addView(Ui.text(this,address().isEmpty()?"Modulo da associare":"Modulo associato · "+address(),13,Ui.MUTED),Ui.wide(this,4));
         ObdAutoService.State status=ObdAutoService.state(this,vehicleId);
@@ -90,28 +89,46 @@ public class ObdActivity extends ThemedActivity {
         android.view.View dot=new android.view.View(this);dot.setBackground(Ui.shape(this,tint,6));
         indicator.addView(dot,new LinearLayout.LayoutParams(Ui.dp(this,10),Ui.dp(this,10)));
         TextView stateLabel=Ui.heading(this,ObdAutoService.summary(this,vehicleId),18);stateLabel.setPadding(Ui.dp(this,10),0,0,0);indicator.addView(stateLabel,new LinearLayout.LayoutParams(0,-2,1));
-        h.addView(indicator,Ui.wide(this,12));
-        h.addView(Ui.text(this,message,14,Ui.TEXT),Ui.wide(this,8));
-        if(result!=null&&resultAt>0)h.addView(Ui.text(this,"Ultima lettura: "+android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(System.currentTimeMillis()-(SystemClock.elapsedRealtime()-resultAt))),12,Ui.MUTED),Ui.wide(this,4));
+        h.addView(indicator,Ui.wide(this,12));liveStatus=stateLabel;
+        liveMessage=Ui.text(this,message,14,Ui.TEXT);h.addView(liveMessage,Ui.wide(this,8));
+        liveTime=Ui.text(this,"",12,Ui.MUTED);h.addView(liveTime,Ui.wide(this,4));
         if(running){ProgressBar progress=new ProgressBar(this);h.addView(progress,new LinearLayout.LayoutParams(Ui.dp(this,32),Ui.dp(this,32)));}
         button(h,"Modalità: "+modeLabel(),Ui.OUTLINED,()->chooseMode(),true);
-        button(h,address().isEmpty()?"Collega modulo già abbinato":"Collega e leggi ora",Ui.FILLED,()->scan(),!running);
+        if(address().isEmpty()||ObdAutoService.MANUAL.equals(ObdAutoService.mode(this,vehicleId)))button(h,address().isEmpty()?"Collega modulo già abbinato":"Leggi ora",Ui.FILLED,()->scan(),!running);
+        else if(status==null||!status.monitor)button(h,"Riattiva monitoraggio",Ui.OUTLINED,()->scan(),!running);
         button(h,"Seleziona modulo associato",Ui.OUTLINED,()->choose(),!running);
         button(h,"Impostazioni Bluetooth",Ui.TEXT_ONLY,()->pair(),!running);c.addView(h);
         if(result!=null){
-            Ui.section(c,"Parametri rilevati");
-            LinearLayout values=Ui.card(this);
-            metric(values,0x2F,"Livello carburante","%",1);
-            if(canApply())button(values,"Usa livello nel garage",Ui.OUTLINED,()->applyLevel(),true);
-            if(Prefs.supportedFuels(this).length>1)values.addView(Ui.text(this,"Doppia alimentazione: il PID standard non identifica il serbatoio GPL/metano. Nessun aggiornamento automatico.",12,Ui.MUTED),Ui.wide(this,8));
-            metric(values,0x5E,"Portata carburante"," L/h",2);metric(values,0x0D,"Velocità"," km/h",0);metric(values,0x0C,"Giri motore"," rpm",0);metric(values,0x05,"Temperatura liquido"," °C",0);metric(values,0x42,"Tensione centralina"," V",2);metric(values,0x10,"Flusso aria MAF"," g/s",2);
-            c.addView(values);
+            Ui.section(c,"Dati centralina · "+result.supported.size()+" PID dichiarati");
+            String group="";LinearLayout values=null;
+            for(ObdMetrics.Metric m:ObdMetrics.ALL){
+                if(!result.supported.contains(m.pid)&&m.pid!=0x2F&&m.pid!=0xA6)continue;
+                if(!group.equals(m.group)){group=m.group;Ui.section(c,group);values=Ui.card(this);c.addView(values,Ui.wide(this,4));}
+                metric(values,m.pid,m.label,m.unit,m.decimals);
+                if(m.pid==0x2F)values.addView(Ui.text(this,Prefs.supportedFuels(this).length==1?"Sincronizzazione automatica con Garage, Home e autonomia.":"Doppia alimentazione: serbatoio non identificabile dal PID standard; nessuna sovrascrittura.",12,Ui.MUTED),Ui.wide(this,4));
+            }
+            List<String> unknown=new ArrayList<>();for(int pid:result.supported)if(ObdMetrics.get(pid)==null)unknown.add(String.format(Locale.ROOT,"%02X",pid));
+            if(!unknown.isEmpty()){LinearLayout other=Ui.card(this);other.addView(Ui.heading(this,"Altri PID dichiarati",16));other.addView(Ui.text(this,String.join(" · ",unknown)+" — decodifica non ancora disponibile",13,Ui.MUTED),Ui.wide(this,4));c.addView(other,Ui.wide(this,8));}
         }
-        LinearLayout info=Ui.card(this);info.addView(Ui.heading(this,"Prima prova",17));info.addView(Ui.text(this,"Con auto ferma e quadro acceso, collega il modulo e abbinalo al telefono. Non usare durante la guida. La modalità automatica usa una notifica Android e ripete letture brevi, con intervalli più lunghi a motore fermo. Dopo 30 minuti di inattività si sospende: riapri l’app per riattivarla. Scollega il modulo quando non serve: alcuni adattatori economici rimangono alimentati anche a motore spento.",14,Ui.MUTED),Ui.wide(this,6));c.addView(info);
+        updateLive();
+        LinearLayout info=Ui.card(this);info.addView(Ui.heading(this,"Prima prova",17));info.addView(Ui.text(this,"Con auto ferma e quadro acceso, collega il modulo e abbinalo al telefono. Non usare durante la guida. La modalità automatica mantiene il collegamento durante la lettura e aggiorna i dati continuamente. Il livello e il contachilometri totale, se supportato, vengono sincronizzati senza conferma. Dopo 30 minuti di inattività si sospende: riapri l’app per riattivarla. Scollega il modulo quando non serve: alcuni adattatori economici rimangono alimentati anche a motore spento.",14,Ui.MUTED),Ui.wide(this,6));c.addView(info);
     }
     private void metric(LinearLayout p,int pid,String label,String unit,int decimals){
         Ui.rule(p,8);p.addView(Ui.text(this,label,13,Ui.MUTED),Ui.wide(this,8));
-        Double v=result.values.get(pid);String text=v==null?(result.supported.contains(pid)?"Risposta non valida":"Non dichiarato dalla centralina"):String.format(Locale.ITALY,"%."+decimals+"f",v)+unit;
-        p.addView(Ui.heading(this,text,v==null?15:22),Ui.wide(this,4));
+        TextView v=Ui.heading(this,"—",22);metricViews.put(pid,v);p.addView(v,Ui.wide(this,4));
+    }
+    private void updateLive(){
+        if(liveStatus!=null)liveStatus.setText(ObdAutoService.summary(this,vehicleId));
+        if(liveMessage!=null)liveMessage.setText(message);
+        ObdAutoService.State state=ObdAutoService.state(this,vehicleId);
+        boolean live=state!=null&&state.monitor&&state.stage==ObdStatus.Stage.READ_OK;
+        if(liveTime!=null)liveTime.setText(resultAt>0?(live?"LIVE · ":"Ultimo campione · ")+android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(System.currentTimeMillis()-(SystemClock.elapsedRealtime()-resultAt))):"In attesa di dati");
+        if(result==null)return;
+        for(Map.Entry<Integer,TextView> e:metricViews.entrySet()){
+            int pid=e.getKey();ObdMetrics.Metric m=ObdMetrics.get(pid);Double v=result.values.get(pid);
+            String text=v==null?(result.supported.contains(pid)?"Risposta non disponibile":"Non supportato dalla centralina"):String.format(Locale.ITALY,"%,."+m.decimals+"f",v).trim()+(m.unit.isEmpty()?"":" "+m.unit);
+            Long at=result.sampled.get(pid);if(v!=null&&(!live||at==null||SystemClock.elapsedRealtime()-at>60000))text+=" · ultimo dato";
+            e.getValue().setText(text);
+        }
     }
 }

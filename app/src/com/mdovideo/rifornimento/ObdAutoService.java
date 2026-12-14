@@ -52,7 +52,7 @@ public final class ObdAutoService extends Service {
     static String summary(Context c,String id){
         if(!permitted(c))return "Permesso Bluetooth da concedere";
         if(address(c,id).isEmpty())return "Modulo da selezionare";
-        State s=state(c,id);return s==null?"Associato · non collegato":ObdStatus.label(s.stage);
+        State s=state(c,id);return s==null?"Associato · non collegato":s.stage==ObdStatus.Stage.READ_OK&&s.monitor?"Centralina collegata · LIVE":ObdStatus.label(s.stage);
     }
     static boolean visible(){return visibleCount>0;}
     static void shown(){visibleCount++;}
@@ -108,12 +108,12 @@ public final class ObdAutoService extends Service {
             (oneShot||!MANUAL.equals(mode(this,vehicle)))&&(!VISIBLE.equals(mode(this,vehicle))||visible());
     }
     private void publish(String message,boolean reading,boolean monitor,ObdSession.Result data,long at){
+        State previous=last;
         last=new State(vehicle,mac,message,reading,monitor,data,at,phase);
-        if(monitor)getSystemService(NotificationManager.class).notify(NOTICE,notification(message));
+        if(monitor&&(previous==null||!previous.message.equals(message)||!previous.vehicle.equals(vehicle)))getSystemService(NotificationManager.class).notify(NOTICE,notification(message));
     }
     private void probe(){
         if(busy)return;
-        phase=ObdStatus.Stage.CONNECTING;
         if(!valid()){stopMonitor("Monitoraggio sospeso");return;}
         BluetoothDevice d;
         try{
@@ -126,16 +126,21 @@ public final class ObdAutoService extends Service {
         final int token=++generation;
         busy=true;
         State old=state(this,vehicle);
-        publish("Apertura collegamento Bluetooth…",true,true,null,0);
+        final boolean reuse;
+        synchronized(lock){reuse=socket!=null&&socket.isOpen();}
+        if(!reuse){phase=ObdStatus.Stage.CONNECTING;publish("Apertura collegamento Bluetooth…",true,true,old==null?null:old.data,old==null?0:old.at);}
         worker.execute(()->{
             ObdSession local=null;ObdSession.Result result=null;
-            final ObdStatus.Stage[] reached={ObdStatus.Stage.CONNECTING};
+            final ObdStatus.Stage[] reached={reuse?ObdStatus.Stage.ECU:ObdStatus.Stage.CONNECTING};
             try{
-                local=new ObdSession(d);
-                synchronized(lock){if(token!=generation){local.close();return;}socket=local;}
+                synchronized(lock){if(token!=generation)return;local=socket;}
+                if(local==null||!local.isOpen()){
+                    local=new ObdSession(d);
+                    synchronized(lock){if(token!=generation){local.close();return;}socket=local;}
+                }
                 result=local.read(stage->{reached[0]=stage;h.post(()->{if(token==generation&&!stopped&&busy){phase=stage;publish(ObdStatus.label(stage),true,true,null,0);}});});
             }catch(Exception ignored){}
-            finally{if(local!=null)local.close();synchronized(lock){if(socket==local)socket=null;}}
+            finally{if(result==null&&local!=null){local.close();synchronized(lock){if(socket==local)socket=null;}}}
             final ObdSession.Result data=result;
             final ObdStatus.Stage reachedStage=reached[0];
             h.post(()->complete(token,data,reachedStage));
@@ -148,14 +153,25 @@ public final class ObdAutoService extends Service {
         if(data==null||data.values.isEmpty()){failed(ObdStatus.failure(reached));return;}
         phase=ObdStatus.Stage.READ_OK;
         failures=0;
+        syncVehicle(data);
         Double rpm=data.values.get(0x0C),speed=data.values.get(0x0D);
         boolean moving=(rpm!=null&&rpm>0)||(speed!=null&&speed>0);
+        boolean engineUnknown=rpm==null&&speed==null;
         long now=SystemClock.elapsedRealtime();
-        if(moving)idleSince=0;else if(idleSince==0)idleSince=now;
+        if(moving||engineUnknown)idleSince=0;else if(idleSince==0)idleSince=now;
         if(oneShot){publish("Lettura conclusa · modulo disconnesso",false,false,data,now);finish();return;}
-        publish("Lettura riuscita · "+(moving?"motore attivo":"in attesa")+". Bluetooth disconnesso tra le letture.",false,true,data,now);
+        publish("Centralina collegata · aggiornamento continuo",false,true,data,now);
         if(idleSince!=0&&now-idleSince>=ObdRetry.MAX_IDLE_MS){stopMonitor("Monitoraggio sospeso dopo inattività");return;}
-        schedule(moving?ObdRetry.SAMPLE_MS:120000L);
+        schedule(moving||engineUnknown?1500L:5000L);
+    }
+    private void syncVehicle(ObdSession.Result data){
+        if(!vehicle.equals(Garage.active(this))||!mac.equals(address(this,vehicle)))return;
+        int[] fuels=Prefs.supportedFuels(this);
+        Integer level=ObdMetrics.fuelPercent(data.values.get(0x2F));
+        if(fuels.length==1&&level!=null&&level!=Prefs.fillLevelFor(this,fuels[0]))Prefs.setFillLevelFor(this,fuels[0],level);
+        int old=VehicleCare.odometer(this,vehicle);
+        Integer km=ObdMetrics.odometer(data.values.get(0xA6),old);
+        if(km!=null&&km!=old)VehicleCare.record(this,vehicle,km,System.currentTimeMillis());
     }
     private void failed(String reason){
         busy=false;failures++;phase=ObdStatus.Stage.ERROR;
@@ -163,7 +179,8 @@ public final class ObdAutoService extends Service {
         if(oneShot){publish(reason,false,false,null,0);finish();return;}
         if(now-idleSince>=ObdRetry.MAX_IDLE_MS){stopMonitor("Monitoraggio sospeso dopo inattività");return;}
         long delay=ObdRetry.delay(failures);
-        publish(reason+" · riprovo tra "+delay/1000+" s",false,true,null,0);
+        State old=state(this,vehicle);
+        publish(reason+" · riprovo tra "+delay/1000+" s",false,true,old==null?null:old.data,old==null?0:old.at);
         schedule(delay);
     }
     private void schedule(long delay){h.removeCallbacks(tick);scheduled=true;h.postDelayed(tick,delay);}

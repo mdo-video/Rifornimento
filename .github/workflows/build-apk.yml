@@ -54,8 +54,9 @@ jobs:
       - name: Test parser OBD
         run: |
           mkdir -p /tmp/obd-test
-          javac -encoding UTF-8 -d /tmp/obd-test "$PROJ/src/com/mdovideo/rifornimento/ObdData.java" "$PROJ/tests/ObdDataTest.java"
+          javac -encoding UTF-8 -d /tmp/obd-test "$PROJ/src/com/mdovideo/rifornimento/ObdData.java" "$PROJ/src/com/mdovideo/rifornimento/ObdMetrics.java" "$PROJ/tests/ObdDataTest.java" "$PROJ/tests/ObdMetricsTest.java"
           java -cp /tmp/obd-test com.mdovideo.rifornimento.ObdDataTest
+          java -cp /tmp/obd-test com.mdovideo.rifornimento.ObdMetricsTest
           javac -encoding UTF-8 -d /tmp/obd-test "$PROJ/src/com/mdovideo/rifornimento/ObdRetry.java" "$PROJ/tests/ObdRetryTest.java"
           java -cp /tmp/obd-test com.mdovideo.rifornimento.ObdRetryTest
           javac -encoding UTF-8 -d /tmp/obd-test "$PROJ/src/com/mdovideo/rifornimento/ObdStatus.java" "$PROJ/tests/ObdStatusTest.java"
@@ -199,7 +200,7 @@ jobs:
           test -n "$OLD"
           test "$OLD" = "$NEW"
           AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
-          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='150' versionName='1.91'"
+          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='151' versionName='1.92'"
           echo "Firma, package e versione compatibili"
       - name: Pubblica cataloghi aggiornabili (beta)
         env:

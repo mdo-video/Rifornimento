@@ -11,9 +11,13 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class GarageActivity extends ThemedActivity {
+    private final android.os.Handler obdUi=new android.os.Handler(android.os.Looper.getMainLooper());
+    private String obdKey="";
+    private final Runnable obdTick=new Runnable(){public void run(){String id=Garage.active(GarageActivity.this);String key=id+"|"+Prefs.fillLevel(GarageActivity.this)+"|"+VehicleCare.odometer(GarageActivity.this,id)+"|"+ObdAutoService.summary(GarageActivity.this,id);if(!key.equals(obdKey)){obdKey=key;build();}obdUi.postDelayed(this,1500L);}};
     @Override protected void onCreate(Bundle b){super.onCreate(b);}
+    @Override protected void onPause(){obdUi.removeCallbacks(obdTick);super.onPause();}
     @Override protected void onResume(){
-        super.onResume();build();completeActive();
+        super.onResume();build();completeActive();obdUi.removeCallbacks(obdTick);obdUi.post(obdTick);
         android.content.SharedPreferences migration=getSharedPreferences("profile_refresh",0);
         if(!migration.getBoolean("photo_v13_attempted",false)){
             migration.edit().putBoolean("photo_v13_attempted",true).apply();

@@ -100,6 +100,8 @@ public class MainActivity extends ThemedActivity {
     private int sortOrder=0;
     private int visibleOthers=20, visibleMissing=10;
     private String updateStatus = "";
+    private String obdUiKey="";
+    private final Runnable obdUiTick=new Runnable(){public void run(){if(!foreground)return;String id=Garage.active(MainActivity.this);ObdAutoService.State s=ObdAutoService.state(MainActivity.this,id);String key=id+"|"+Prefs.fillLevel(MainActivity.this)+"|"+(s==null?"":s.stage+"|"+s.monitor);if(!key.equals(obdUiKey)){obdUiKey=key;if(Prefs.setupDone(MainActivity.this))render();}ui.postDelayed(this,1500L);}};
 
     @Override
     protected void onCreate(Bundle state) {
@@ -113,6 +115,7 @@ public class MainActivity extends ThemedActivity {
     protected void onResume() {
         super.onResume();
         foreground = true;
+        ui.removeCallbacks(obdUiTick);ui.post(obdUiTick);
         UpdateJob.ensureChannel(this);
         UpdateJob.schedule(this);
         PriceJob.schedule(this);
@@ -139,7 +142,7 @@ public class MainActivity extends ThemedActivity {
         super.onPause();
         pullTriggered=false;pullEligible=false;settlePull();
         foreground = false;
-        ui.removeCallbacks(priceTick);
+        ui.removeCallbacks(priceTick);ui.removeCallbacks(obdUiTick);
         stopTracking();
         pendingPosition = null;
         stopLocation();
@@ -1053,6 +1056,11 @@ public class MainActivity extends ThemedActivity {
             int selected=fuels[index];
             if(selected==Prefs.fuel(this))levelDialog();else VehicleParameters.pickLevel(this,selected,()->render());
         }),Ui.wide(this,expanded?2:12));
+        String obdId=Garage.active(this);
+        if(!ObdAutoService.address(this,obdId).isEmpty()){
+            TextView obdLine=Ui.text(this,"OBD · "+ObdAutoService.summary(this,obdId),12,Ui.MUTED);
+            obdLine.setOnClickListener(v->startActivity(new Intent(this,ObdActivity.class)));statePane.addView(obdLine,Ui.wide(this,6));
+        }
         if(dual&&!Prefs.completeRange(this))statePane.addView(Ui.text(this,"Autonomia parziale: completa i dati dei serbatoi nel Garage.",12,Ui.MUTED),Ui.wide(this,4));
         if(range==0)statePane.addView(Ui.text(this,"Autonomia esaurita secondo i livelli indicati.",13,Ui.DANGER),Ui.wide(this,4));
         Button log=Ui.button(this,"Registra rifornimento",Ui.FILLED);Ui.icon(log,R.drawable.i_fuel);log.setOnClickListener(v->recordRefuel());

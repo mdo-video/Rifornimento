@@ -22,19 +22,23 @@ final class ObdData {
         return bitmap!=null&&bitmap.length==4&&bit>=0&&bit<32&&((bitmap[bit/8]&255)&(128>>(bit%8)))!=0;
     }
     static Double decode(int pid,String raw){
-        int n=(pid==0x0C||pid==0x10||pid==0x42||pid==0x5E)?2:1;
-        byte[] p=payload(raw,pid,n);
-        if(p==null)return null;
-        int a=p[0]&255,b=n==2?p[1]&255:0;
+        ObdMetrics.Metric m=ObdMetrics.get(pid);if(m==null)return null;
+        byte[] p=payload(raw,pid,m.bytes);if(p==null)return null;
+        int a=p[0]&255,b=p.length>1?p[1]&255:0;
+        int ab=a*256+b;
         switch(pid){
-            case 0x2F:return a*100.0/255;
-            case 0x0C:return (a*256+b)/4.0;
-            case 0x0D:return (double)a;
-            case 0x05:return (double)(a-40);
-            case 0x10:return (a*256+b)/100.0;
-            case 0x42:return (a*256+b)/1000.0;
-            case 0x5E:return (a*256+b)/20.0;
-            default:return null;
+            case 0x2F:case 0x04:case 0x11:return a*100.0/255;
+            case 0x0C:return ab/4.0;
+            case 0x05:case 0x0F:case 0x46:case 0x5C:return (double)(a-40);
+            case 0x06:case 0x07:case 0x08:case 0x09:return (a-128)*100.0/128;
+            case 0x0E:return a/2.0-64;
+            case 0x0A:return a*3.0;
+            case 0x10:return ab/100.0;
+            case 0x42:return ab/1000.0;
+            case 0x5E:return ab/20.0;
+            case 0xA6:return ((a*16777216L)+(b*65536L)+((p[2]&255)*256L)+(p[3]&255))/10.0;
+            case 0x1F:case 0x21:case 0x31:case 0x4D:case 0x4E:return (double)ab;
+            default:return (double)a;
         }
     }
 }

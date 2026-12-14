@@ -8,7 +8,13 @@ import java.util.concurrent.*;
 /** One bounded, explicitly requested read-only snapshot. No background polling. */
 final class ObdSession implements Closeable {
     private static final UUID SPP=UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
-    private static final Set<String> ALLOWED=new HashSet<>(Arrays.asList("ATZ","ATE0","ATL0","ATS0","ATH0","ATSP0","0100","0120","0140","010C","010D","0105","0110","012F","0142","015E"));
+    private static final Set<String> ALLOWED=new HashSet<>(Arrays.asList("ATZ","ATE0","ATL0","ATS0","ATH0","ATSP0","0100","0120","0140","0160","0180","01A0","01C0","01E0"));
+    static{for(ObdMetrics.Metric m:ObdMetrics.ALL)ALLOWED.add(String.format(Locale.ROOT,"01%02X",m.pid));}
+    private final Set<Integer> supported=new LinkedHashSet<>();
+    private final Map<Integer,Double> values=new LinkedHashMap<>();
+    private final Map<Integer,Long> sampled=new LinkedHashMap<>();
+    private boolean ready;
+    private long slowAt;
     private final BluetoothSocket socket;
     private final ScheduledExecutorService timer=Executors.newSingleThreadScheduledExecutor();
     private volatile boolean closed=false;
@@ -16,36 +22,43 @@ final class ObdSession implements Closeable {
     static final class Result {
         final Map<Integer,Double> values=new LinkedHashMap<>();
         final Set<Integer> supported=new LinkedHashSet<>();
+        final Map<Integer,Long> sampled=new LinkedHashMap<>();
     }
     interface Progress { void stage(ObdStatus.Stage stage); }
+    boolean isOpen(){return !closed&&ready;}
     Result read(Progress progress)throws IOException {
-        ScheduledFuture<?> deadline=timer.schedule(()->close(),45,TimeUnit.SECONDS);
+        ScheduledFuture<?> deadline=timer.schedule(()->close(),60,TimeUnit.SECONDS);
         try{
-            progress.stage(ObdStatus.Stage.CONNECTING);
-            socket.connect();
-            progress.stage(ObdStatus.Stage.ADAPTER);
-            for(String cmd:new String[]{"ATZ","ATE0","ATL0","ATS0","ATH0","ATSP0"}){
-                String response=command(cmd);
-                if(!cmd.equals("ATZ")&&!response.toUpperCase(Locale.ROOT).contains("OK"))
-                    throw new IOException("Inizializzazione ELM327 non riuscita: "+cmd);
+            if(!ready){
+                progress.stage(ObdStatus.Stage.CONNECTING);
+                socket.connect();progress.stage(ObdStatus.Stage.ADAPTER);
+                for(String cmd:new String[]{"ATZ","ATE0","ATL0","ATS0","ATH0","ATSP0"}){
+                    String response=command(cmd);
+                    if(!cmd.equals("ATZ")&&!response.toUpperCase(Locale.ROOT).contains("OK"))throw new IOException("ELM327 init: "+cmd);
+                }
+                progress.stage(ObdStatus.Stage.WAIT_ECU);
+                for(int base=0;base<=0xE0;base+=0x20){
+                    byte[] map=ObdData.payload(command(String.format(Locale.ROOT,"01%02X",base)),base,4);
+                    if(map==null){if(base==0)throw new IOException("Centralina senza risposta");break;}
+                    for(int pid=base+1;pid<=base+32&&pid<=255;pid++)if((pid%32)!=0&&ObdData.supports(map,base,pid))supported.add(pid);
+                    if(!ObdData.supports(map,base,base+32))break;
+                }
+                ready=true;progress.stage(ObdStatus.Stage.ECU);
             }
-            progress.stage(ObdStatus.Stage.WAIT_ECU);
-            byte[] b0=ObdData.payload(command("0100"),0,4);
-            if(b0==null)throw new IOException("Centralina senza risposta OBD valida. Verifica quadro acceso e adattatore.");
-            progress.stage(ObdStatus.Stage.ECU);
-            byte[] b20=ObdData.supports(b0,0,0x20)?ObdData.payload(command("0120"),0x20,4):null;
-            byte[] b40=ObdData.supports(b20,0x20,0x40)?ObdData.payload(command("0140"),0x40,4):null;
-            Result result=new Result();
-            for(int pid:new int[]{0x2F,0x5E,0x0D,0x0C,0x05,0x42,0x10}){
-                int base=pid<=0x20?0:pid<=0x40?0x20:0x40;
-                byte[] map=base==0?b0:base==0x20?b20:b40;
-                if(!ObdData.supports(map,base,pid))continue;
-                result.supported.add(pid);
-                Double v=ObdData.decode(pid,command(String.format(Locale.ROOT,"01%02X",pid)));
-                if(v!=null)result.values.put(pid,v);
+            long now=SystemClock.elapsedRealtime();
+            boolean slow=slowAt==0||now-slowAt>=15000L;
+            int received=0;
+            for(ObdMetrics.Metric m:ObdMetrics.ALL){
+                if(!supported.contains(m.pid)||(!slow&&!ObdMetrics.fast(m.pid)))continue;
+                Double v=ObdData.decode(m.pid,command(String.format(Locale.ROOT,"01%02X",m.pid)));
+                if(v!=null){values.put(m.pid,v);sampled.put(m.pid,SystemClock.elapsedRealtime());received++;}
+                else{values.remove(m.pid);sampled.remove(m.pid);}
             }
-            return result;
-        }finally{deadline.cancel(false);close();}
+            if(slow)slowAt=now;
+            if(received==0)throw new IOException("Nessuna risposta valida al campione");
+            Result r=new Result();r.supported.addAll(supported);r.values.putAll(values);r.sampled.putAll(sampled);return r;
+        }catch(IOException|RuntimeException e){close();throw e;}
+        finally{deadline.cancel(false);}
     }
     private String command(String cmd)throws IOException{
         if(closed||!ALLOWED.contains(cmd))throw new IOException("Sessione chiusa o comando non consentito");
