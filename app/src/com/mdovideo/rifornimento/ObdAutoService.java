@@ -55,6 +55,7 @@ public final class ObdAutoService extends Service {
     private String vehicle="",mac="";
     private boolean busy,oneShot,stopped,scheduled,explicitRead,hadLive;
     private int failures;
+    private final ObdFuelGuard fuelGuard=new ObdFuelGuard();
     private ObdStatus.Stage phase=ObdStatus.Stage.IDLE;
     private long idleSince;
     private final Runnable tick=()->{scheduled=false;probe();};
@@ -155,7 +156,7 @@ public final class ObdAutoService extends Service {
         State old=state(this,vehicle);
         final boolean reuse;
         synchronized(lock){reuse=socket!=null&&socket.isOpen();}
-        if(!reuse){flushSnapshot();sessionSnapshot=null;persistedAt=0;phase=ObdStatus.Stage.CONNECTING;publish("Apertura collegamento Bluetooth…",true,true,null,0);}
+        if(!reuse){flushSnapshot();sessionSnapshot=null;persistedAt=0;fuelGuard.reset();phase=ObdStatus.Stage.CONNECTING;publish("Apertura collegamento Bluetooth…",true,true,null,0);}
         worker.execute(()->{
             ObdSession local=null;ObdSession.Result result=null;
             final ObdStatus.Stage[] reached={reuse?ObdStatus.Stage.ECU:ObdStatus.Stage.CONNECTING};
@@ -178,6 +179,21 @@ public final class ObdAutoService extends Service {
         busy=false;
         if(!valid()){stopMonitor("Monitoraggio sospeso");return;}
         if(data==null||(data.values.isEmpty()&&data.raw.isEmpty())){failed(ObdStatus.failure(reached));return;}
+        long checkedAt=SystemClock.elapsedRealtime();
+        Double reportedFuel=data.values.get(0x2F);
+        Long fuelAt=data.sampled.get(0x2F);
+        Integer level=ObdMetrics.fuelPercent(reportedFuel);
+        int[] fuels=Prefs.supportedFuels(this);
+        int previous=fuels.length==1?Prefs.fillLevelFor(this,fuels[0]):-1;
+        boolean active=engineActive(data,checkedAt);
+        boolean fuelRejected=level!=null&&(fuelAt==null||checkedAt-fuelAt>30000L||!fuelGuard.accept(previous,level,active,fuelAt));
+        if(fuelRejected){
+            // Do not write, publish or persist a suspect reading as actual fuel.
+            data.values.remove(0x2F);data.sampled.remove(0x2F);
+            if(!active&&level==0){
+                failed("Lettura carburante zero non confermata · ultimo livello conservato");return;
+            }
+        }
         phase=ObdStatus.Stage.READ_OK;
         failures=0;hadLive=true;
         syncVehicle(data);
@@ -193,9 +209,15 @@ public final class ObdAutoService extends Service {
         long now=SystemClock.elapsedRealtime();
         if(moving||engineUnknown)idleSince=0;else if(idleSince==0)idleSince=now;
         if(oneShot){publish("Lettura conclusa · modulo disconnesso",false,false,data,now);finish();return;}
-        publish("Centralina collegata · aggiornamento continuo",false,true,data,now);
+        publish(fuelRejected?"Centralina collegata · livello carburante da confermare; ultimo livello conservato":"Centralina collegata · aggiornamento continuo",false,true,data,now);
         if(idleSince!=0&&now-idleSince>=ObdRetry.PARKED_MS){stopMonitor("Monitoraggio sospeso dopo inattività");return;}
         schedule(moving||engineUnknown?1500L:15000L);
+    }
+    private static boolean engineActive(ObdSession.Result data,long now){
+        Double rpm=data.values.get(0x0C),speed=data.values.get(0x0D);
+        Long r=data.sampled.get(0x0C),s=data.sampled.get(0x0D);
+        if(rpm!=null&&r!=null&&now-r<=15000L)return rpm>0;
+        return speed!=null&&s!=null&&now-s<=15000L&&speed>0;
     }
     private void syncVehicle(ObdSession.Result data){
         if(!vehicle.equals(Garage.active(this))||!mac.equals(address(this,vehicle)))return;
@@ -214,7 +236,7 @@ public final class ObdAutoService extends Service {
     }
     private void failed(String reason){
         flushSnapshot();
-        busy=false;failures++;phase=ObdStatus.Stage.ERROR;
+        busy=false;failures++;phase=ObdStatus.Stage.ERROR;fuelGuard.reset();
         synchronized(lock){if(socket!=null)socket.close();socket=null;}
         long now=SystemClock.elapsedRealtime();if(idleSince==0)idleSince=now;
         if(oneShot){publish(reason,false,false,null,0);finish();return;}

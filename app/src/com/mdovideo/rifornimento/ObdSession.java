@@ -65,7 +65,7 @@ final class ObdSession implements Closeable {
                 String value=ObdData.rawPayload(command(String.format(Locale.ROOT,"01%02X",pid)),pid);
                 if(value!=null){raw.put(pid,value);sampled.put(pid,SystemClock.elapsedRealtime());received++;}else{raw.remove(pid);sampled.remove(pid);}
             }
-            if(received==0&&values.isEmpty()&&raw.isEmpty())throw new IOException("Nessuna risposta valida al campione");
+            if(received==0)throw new IOException("Nessuna risposta nuova valida al campione");
             Result r=new Result();r.supported.addAll(supported);r.values.putAll(values);r.sampled.putAll(sampled);r.raw.putAll(raw);return r;
         }catch(IOException|RuntimeException e){close();throw e;}
         finally{deadline.cancel(false);}

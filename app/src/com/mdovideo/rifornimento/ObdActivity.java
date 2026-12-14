@@ -186,6 +186,7 @@ public class ObdActivity extends ThemedActivity {
         for(Map.Entry<Integer,TextView> e:metricViews.entrySet()){
             int pid=e.getKey();ObdMetrics.Metric m=ObdMetrics.get(pid);Double v=result.values.get(pid);
             String text=v==null?(result.supported.contains(pid)?"Risposta non disponibile":"Non supportato dalla centralina"):String.format(Locale.ITALY,"%,."+m.decimals+"f",v).trim()+(m.unit.isEmpty()?"":" "+m.unit);
+            if(pid==0x2F&&v==null&&Prefs.supportedFuels(this).length==1&&vehicleId.equals(Garage.active(this))){int saved=Prefs.fillLevelFor(this,Prefs.supportedFuels(this)[0]);if(saved>=0)text=saved+"% · ultimo livello salvato, non verificato";}
             Long at=result.sampled.get(pid);if(v!=null&&(!live||at==null||SystemClock.elapsedRealtime()-at>60000))text+=" · ultimo dato";
             e.getValue().setText(text);
         }
