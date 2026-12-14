@@ -4,7 +4,7 @@ import java.io.*;
 import java.util.*;
 import java.util.regex.*;
 final class TankCatalog {
-    static final String CREDIT="vehicle-makes-models / autoevolution.com · ODbL 1.0; schede ufficiali Lancia, Fiat e Dacia (fonti in TANK-DATA.md)";
+    static final String CREDIT="vehicle-makes-models / autoevolution.com · ODbL 1.0; schede ufficiali Lancia, Fiat, Dacia e Toyota (fonti in TANK-DATA.md)";
     static String canonical(String name){
         String s=VehicleCatalog.norm(name==null?"":name).replaceAll("\\s+"," ");
         return s.replaceFirst("^vw ","volkswagen ").replaceFirst("^mercedes(?: benz)? ","mercedes benz ").replaceFirst("^alfa romeo ","alfaromeo ").replaceFirst("^land rover ","landrover ").replaceFirst("^ssang yong ","ssangyong ").replaceFirst("^skoda auto ","skoda ");
@@ -39,6 +39,23 @@ final class TankCatalog {
         Spec s=Spec.parse(details);
         return s!=null&&canonical(name).equals("fiat qubo 1.4l natural power 5mt fwd 70 hp")&&(s.cc==1368||s.cc==1360)&&(s.hp==70||s.hp==77)&&s.start>=2008&&s.end<=2019;
     }
+    // Normalize only equivalent spelling/units and redundant power suffix.
+    // Keep engine, body, transmission, drivetrain and fuel qualifiers intact.
+    static String variantKey(String name){
+        return canonical(name).replaceAll("\\b(\\d[.,]\\d+)l\\b","$1")
+            .replaceAll("\\be cvt\\b","ecvt")
+            .replaceAll("\\btwin air\\b","twinair")
+            .replaceAll("\\blpg\\b","gpl").replaceAll("\\bcng\\b","metano")
+            .replaceFirst("\\s+\\d{2,4}\\s*(?:hp|cv|ps)\\s*$","").trim();
+    }
+    static boolean yarisHybrid(String name,String details){
+        Spec s=Spec.parse(details);
+        String n=variantKey(name);
+        return s!=null&&s.cc==1490&&s.start>=2020&&s.end<=2023&&
+            (Math.abs(s.hp-91)<=1||Math.abs(s.hp-116)<=1)&&
+            n.matches("toyota yaris 1\\.5(?: (?:hybrid|ibrida|vvt i|vvt ie|ecvt|fwd))*")&&
+            n.matches(".*\\b(?:hybrid|ibrida|ecvt)\\b.*");
+    }
     static Candidate manufacturerCandidate(String name,String details,int fuel){
         return manufacturerCandidate(name,details,fuel,false);
     }
@@ -49,7 +66,10 @@ final class TankCatalog {
         if(s==null)return null;
         int from=0,to=0,cc=0,hp=0;double cap=0;String label="",source="";
         // Explicit factory equipment for automatic use; generic 1.2 Ypsilon can only be suggested.
-        if(quboNaturalPower(name,details)){
+        if(yarisHybrid(name,details)&&fuel==0){
+            from=2020;to=2023;cc=1490;hp=s.hp;cap=36;
+            label="Toyota Yaris 1.5 Hybrid XP210";source="Toyota · scheda tecnica Yaris 2020 / gamma 2023";
+        }else if(quboNaturalPower(name,details)){
             from=2008;to=2019;cc=1368;hp=s.hp;cap=fuel==0?45:fuel==3?13:0;
             label="Fiat Qubo 1.4 Natural Power 77/70 CV";source="Fiat · scheda tecnica 2009 / libretto 2017 (metano circa 13 kg)";
         }else if(n.startsWith("lancia ypsilon ")&&s.cc==1242&&n.matches(".*\\b1\\.2l?\\b.*")&&(n.matches(".*\\b(?:lpg|gpl|ecochic)\\b.*")||suggestion&&fuel==0&&!bifuelName(n))){
@@ -87,10 +107,10 @@ final class TankCatalog {
     static double lookup(InputStream in,String name,int start,int end,int cc,int hp,int fuel)throws IOException{
         double result=0;
         try(BufferedReader reader=new BufferedReader(new InputStreamReader(in,"UTF-8"))){
-            String line;String key=canonical(name);
+            String line;String key=variantKey(name);
             while((line=reader.readLine())!=null){
                 String[] a=line.split("\t",-1);
-                if(a.length!=7||!canonical(a[0]).equals(key))continue;
+                if(a.length!=7||!variantKey(a[0]).equals(key))continue;
                 try{
                     // Auto-fill only if matching rows cover the requested interval and agree.
                     int ys=Integer.parseInt(a[1]),ye=Integer.parseInt(a[2]);

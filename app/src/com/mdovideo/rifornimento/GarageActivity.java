@@ -150,6 +150,7 @@ public class GarageActivity extends ThemedActivity {
             head.addView(glyph,new LinearLayout.LayoutParams(Ui.dp(this,24),Ui.dp(this,24)));
             LinearLayout labels=Ui.column(this);labels.setPadding(Ui.dp(this,10),0,Ui.dp(this,8),0);
             labels.addView(Ui.heading(this,Fuel.NAMES[fuel],16));
+            labels.addView(Ui.heading(this,cap>0?Fuel.n1(cap)+unit+" · capacità totale":"Capacità non disponibile",15),Ui.wide(this,4));
             if(dual)labels.addView(Ui.text(this,range>=0?range+" km stimati":"Autonomia non disponibile",13,Ui.MUTED),Ui.wide(this,3));
             head.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
             LinearLayout rightValue=Ui.column(this);rightValue.setGravity(android.view.Gravity.END);
@@ -163,7 +164,7 @@ public class GarageActivity extends ThemedActivity {
                 View progress=Ui.meter(this,level,level<=15?Ui.WARNING:Ui.ACCENT);
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.dp(this,8));lp.topMargin=Ui.dp(this,8);tank.addView(progress,lp);
             }
-            tank.addView(Ui.text(this,(cap>0?"Capacità "+Fuel.n1(cap)+unit:"Capacità da verificare")+" · "+(cons>0?Fuel.n1(cons)+unit+"/100 km":"Consumo da configurare"),12,Ui.MUTED),Ui.wide(this,7));
+            tank.addView(Ui.text(this,cons>0?"Consumo "+Fuel.n1(cons)+unit+"/100 km":"Consumo da configurare",12,Ui.MUTED),Ui.wide(this,7));
             if(cons>0)tank.addView(Ui.text(this,ConsumptionPlan.catalog(Prefs.consumptionSourceFor(this,fuel))?Prefs.consumptionDescription(this,fuel):VehicleParameters.consumptionLabel(Prefs.consumptionSourceFor(this,fuel)),12,Ui.MUTED),Ui.wide(this,4));
             if(VehicleParameters.tankConflictFor(this,fuel)||VehicleParameters.consumptionConflictFor(this,fuel))tank.addView(Ui.text(this,"Dati da verificare",13,Ui.WARNING),Ui.wide(this,4));
             tank.setFocusable(true);tank.setContentDescription(Fuel.NAMES[fuel]+", "+(level<0?"livello non registrato":level+" percento")+", "+(range<0?"autonomia non disponibile":range+" km stimati")+", aggiorna livello");

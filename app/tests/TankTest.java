@@ -52,6 +52,15 @@ public class TankTest{
         String okay=dup.replace("6.0","5.0");
         cars=VehicleCatalog.search(new ByteArrayInputStream(okay.getBytes("UTF-8")),"Test Auto 2021");
         if(cars.size()!=1||cars.get(0).consumption!=5)throw new AssertionError("identical duplicate grouped");
+        String yaris="Toyota Yaris 1.5L eCVT FWD (91 HP)", yd="1490 / 2020 · 91 CV";
+        if(TankCatalog.officialCapacity(yaris,yd,0)!=36)throw new AssertionError("saved Yaris profile");
+        if(TankCatalog.officialCapacity("Toyota Yaris 1.5 Hybrid e-CVT", "1490 / 2021 · 92 CV",0)!=36)throw new AssertionError("Yaris alias");
+        if(TankCatalog.officialCapacity("Toyota Yaris Cross 1.5 eCVT FWD",yd,0)!=0||TankCatalog.officialCapacity("Toyota Yaris 1.5 CVT FWD",yd,0)!=0||TankCatalog.officialCapacity(yaris,yd,2)!=0||TankCatalog.officialCapacity(yaris,"1497 / 2020 · 91 CV",0)!=0)throw new AssertionError("reject incompatible variant");
+        String equivalent="Test Model 1.2L TwinAir 5MT FWD (85 HP)\t2014\t2018\t1242\t85\t0\t42\n";
+        if(TankCatalog.lookup(new ByteArrayInputStream(equivalent.getBytes("UTF-8")),"Test Model 1.2 Twin Air 5MT FWD 86 CV",2015,2015,1242,86,0)!=42)throw new AssertionError("equivalent technical spelling");
+        if(TankCatalog.lookup(new ByteArrayInputStream(equivalent.getBytes("UTF-8")),"Test Model 1.2 Twin Air 5MT AWD 86 CV",2015,2015,1242,86,0)!=0)throw new AssertionError("different drivetrain");
+        String disagree=equivalent+"Test Model 1.2 Twin Air 5MT FWD 86 CV\t2014\t2018\t1242\t86\t0\t45\n";
+        if(TankCatalog.lookup(new ByteArrayInputStream(disagree.getBytes("UTF-8")),"Test Model 1.2 Twin Air 5MT FWD 86 CV",2015,2015,1242,86,0)!=0)throw new AssertionError("reject normalized conflicts");
         System.out.println("Tank catalog tests OK");
     }
 }
