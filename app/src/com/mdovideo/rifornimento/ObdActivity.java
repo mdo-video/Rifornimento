@@ -22,14 +22,14 @@ public class ObdActivity extends ThemedActivity {
     private static boolean sameTopology(ObdSession.Result a,ObdSession.Result b){return a==null?b==null:b!=null&&a.supported.equals(b.supported);}
     private boolean running;
     private ObdSession.Result result;
-    private long resultAt;
+    private long resultAt,resultWallAt;
     private String message="Associa prima l'adattatore ELM327 nelle impostazioni Bluetooth del telefono.";
     private android.content.SharedPreferences links(){return getSharedPreferences("obd_device_links",MODE_PRIVATE);}
     private String address(){return links().getString(vehicleId,"");}
-    @Override protected void onCreate(Bundle b){super.onCreate(b);vehicleId=Garage.active(this);build();}
-    @Override protected void onResume(){super.onResume();if(vehicleId!=null){readState();build();refresh.removeCallbacks(observe);refresh.post(observe);suggest();}}
+    @Override protected void onCreate(Bundle b){super.onCreate(b);vehicleId=Garage.active(this);readState();build();}
+    @Override protected void onResume(){super.onResume();if(vehicleId!=null){displayed=ObdAutoService.state(this,vehicleId);readState();build();refresh.removeCallbacks(observe);refresh.post(observe);suggest();}}
     @Override protected void onStop(){refresh.removeCallbacks(observe);super.onStop();}
-    private void readState(){ObdAutoService.State s=ObdAutoService.state(this,vehicleId);if(s!=null){running=s.busy;result=s.data;resultAt=s.at;message=s.message;}else{running=false;result=null;resultAt=0;message=address().isEmpty()?"Seleziona il modulo già abbinato al telefono.":"Modulo associato, collegamento non attivo.";}}
+    private void readState(){ObdAutoService.State s=ObdAutoService.state(this,vehicleId);if(s!=null){running=s.busy;result=s.data;resultAt=s.at;resultWallAt=s.wallAt;message=s.message;}else{running=false;result=null;resultAt=0;resultWallAt=0;message=address().isEmpty()?"Seleziona il modulo già abbinato al telefono.":"Modulo associato, collegamento non attivo.";}}
     private boolean permitted(){return Build.VERSION.SDK_INT<31||checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED;}
     private BluetoothAdapter adapter(){BluetoothManager m=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);return m==null?null:m.getAdapter();}
     private void pair(){startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));}
@@ -101,6 +101,7 @@ public class ObdActivity extends ThemedActivity {
         button(h,"Impostazioni Bluetooth",Ui.TEXT_ONLY,()->pair(),!running);c.addView(h);
         if(result!=null){
             Ui.section(c,"Dati centralina · "+result.supported.size()+" PID dichiarati");
+            TextView history=Ui.text(this,"Una sola sessione salvata per automobile. La successiva lettura valida sostituisce la precedente; nessuno storico accumulato.",12,Ui.MUTED);c.addView(history,Ui.wide(this,4));
             String group="";LinearLayout values=null;
             for(ObdMetrics.Metric m:ObdMetrics.ALL){
                 if(!result.supported.contains(m.pid)&&m.pid!=0x2F&&m.pid!=0xA6)continue;
@@ -128,7 +129,11 @@ public class ObdActivity extends ThemedActivity {
         if(liveMessage!=null)liveMessage.setText(message);
         ObdAutoService.State state=ObdAutoService.state(this,vehicleId);
         boolean live=state!=null&&state.monitor&&state.stage==ObdStatus.Stage.READ_OK;
-        if(liveTime!=null)liveTime.setText(resultAt>0?(live?"LIVE · ":"Ultimo campione · ")+android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(System.currentTimeMillis()-(SystemClock.elapsedRealtime()-resultAt))):"In attesa di dati");
+        if(liveTime!=null){
+            java.util.Date date=new java.util.Date(resultWallAt);
+            String stamp=resultWallAt>0?android.text.format.DateFormat.getDateFormat(this).format(date)+" · "+android.text.format.DateFormat.getTimeFormat(this).format(date):"";
+            liveTime.setText(resultWallAt>0?(live?"LIVE · ":"Ultima sessione · ")+stamp:"In attesa della prima lettura");
+        }
         if(result==null)return;
         for(Map.Entry<Integer,TextView> e:metricViews.entrySet()){
             int pid=e.getKey();ObdMetrics.Metric m=ObdMetrics.get(pid);Double v=result.values.get(pid);

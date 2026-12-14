@@ -7,6 +7,7 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.os.*;
 import java.util.concurrent.*;
+import java.util.*;
 
 /** User-visible, read-only OBD monitor. One socket owner for both manual and automatic reads.
  * Starts only from visible UI. No reboot receiver, no wake lock, no ECU writes.
@@ -23,15 +24,29 @@ public final class ObdAutoService extends Service {
         final boolean busy,monitor;
         final ObdStatus.Stage stage;
         final ObdSession.Result data;
-        final long at;
+        final long at,wallAt;
         State(String vehicle,String mac,String message,boolean busy,boolean monitor,ObdSession.Result data,long at){
             this(vehicle,mac,message,busy,monitor,data,at,ObdStatus.Stage.IDLE);
         }
         State(String vehicle,String mac,String message,boolean busy,boolean monitor,ObdSession.Result data,long at,ObdStatus.Stage stage){
-            this.vehicle=vehicle;this.mac=mac;this.message=message;this.busy=busy;this.monitor=monitor;this.data=data;this.at=at;this.stage=stage;
+            this(vehicle,mac,message,busy,monitor,data,at,stage,at>0?System.currentTimeMillis()-Math.max(0,SystemClock.elapsedRealtime()-at):0);
+        }
+        State(String vehicle,String mac,String message,boolean busy,boolean monitor,ObdSession.Result data,long at,ObdStatus.Stage stage,long wallAt){
+            this.vehicle=vehicle;this.mac=mac;this.message=message;this.busy=busy;this.monitor=monitor;this.data=data;this.at=at;this.stage=stage;this.wallAt=wallAt;
         }
     }
     private static volatile State last;
+    private static final Map<String,State> savedStates=new HashMap<>();
+    private ObdSnapshot sessionSnapshot;
+    private long persistedAt;
+    private static State savedState(Context c,String id){
+        if(!Garage.ids(c).contains(id))return null;
+        State cached=savedStates.get(id);String mac=address(c,id);
+        if(cached!=null&&cached.mac.equals(mac))return cached;
+        ObdSnapshot saved=ObdSnapshotStore.read(c,id);if(saved==null)return null;
+        State s=new State(id,mac,"Ultima sessione salvata · OBD non collegato",false,false,ObdSnapshotStore.display(saved),0,ObdStatus.Stage.IDLE,saved.at);
+        savedStates.put(id,s);return s;
+    }
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler h=new Handler(Looper.getMainLooper());
     private final Object lock=new Object();
@@ -48,7 +63,7 @@ public final class ObdAutoService extends Service {
     static String mode(Context c,String id){String m=links(c).getString("mode:"+id,AUTO);return VISIBLE.equals(m)||MANUAL.equals(m)?m:AUTO;}
     static void setMode(Context c,String id,String mode){links(c).edit().putString("mode:"+id,mode).apply();}
     static boolean permitted(Context c){return Build.VERSION.SDK_INT<31||c.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED;}
-    static State state(Context c,String id){State s=last;return s!=null&&s.vehicle.equals(id)&&s.mac.equals(address(c,id))?s:null;}
+    static State state(Context c,String id){State s=last;return s!=null&&s.vehicle.equals(id)&&s.mac.equals(address(c,id))?s:savedState(c,id);}
     static String summary(Context c,String id){
         if(!permitted(c))return "Permesso Bluetooth da concedere";
         if(address(c,id).isEmpty())return "Modulo da selezionare";
@@ -70,7 +85,7 @@ public final class ObdAutoService extends Service {
     static void readNow(Context c){if(permitted(c)&&!address(c,Garage.active(c)).isEmpty())start(c,true);}
     private static void start(Context c,boolean read){
         try{Intent i=new Intent(c,ObdAutoService.class);if(read)i.setAction(READ);c.startForegroundService(i);}
-        catch(RuntimeException e){String id=Garage.active(c);last=new State(id,address(c,id),"Android non ha consentito l'avvio. Riapri Rifornimento.",false,false,null,0);}
+        catch(RuntimeException e){String id=Garage.active(c);State saved=savedState(c,id);last=new State(id,address(c,id),"Android non ha consentito l'avvio. Riapri Rifornimento.",false,false,saved==null?null:saved.data,0,ObdStatus.Stage.ERROR,saved==null?0:saved.wallAt);}
     }
     @Override public void onCreate(){super.onCreate();current=this;
         NotificationManager nm=getSystemService(NotificationManager.class);
@@ -95,7 +110,7 @@ public final class ObdAutoService extends Service {
         if(!permitted(this)||a.isEmpty()||(!manualRequest&&MANUAL.equals(m))){stopMonitor("Modulo non configurato");return START_NOT_STICKY;}
         boolean changed=!id.equals(vehicle)||!a.equals(mac)||stopped;
         if(changed){
-            cancelProbe();vehicle=id;mac=a;failures=0;idleSince=0;stopped=false;
+            flushSnapshot();cancelProbe();vehicle=id;mac=a;failures=0;idleSince=0;stopped=false;sessionSnapshot=null;persistedAt=0;
         }
         oneShot=MANUAL.equals(m);
         if(!busy&&(changed||manualRequest||last==null||!last.monitor)){
@@ -109,7 +124,8 @@ public final class ObdAutoService extends Service {
     }
     private void publish(String message,boolean reading,boolean monitor,ObdSession.Result data,long at){
         State previous=last;
-        last=new State(vehicle,mac,message,reading,monitor,data,at,phase);
+        if(data==null||at<=0){State saved=savedState(this,vehicle);if(saved!=null)last=new State(vehicle,mac,message,reading,monitor,saved.data,0,phase,saved.wallAt);else last=new State(vehicle,mac,message,reading,monitor,data,at,phase);}
+        else last=new State(vehicle,mac,message,reading,monitor,data,at,phase);
         if(monitor&&(previous==null||!previous.message.equals(message)||!previous.vehicle.equals(vehicle)))getSystemService(NotificationManager.class).notify(NOTICE,notification(message));
     }
     private void probe(){
@@ -128,7 +144,7 @@ public final class ObdAutoService extends Service {
         State old=state(this,vehicle);
         final boolean reuse;
         synchronized(lock){reuse=socket!=null&&socket.isOpen();}
-        if(!reuse){phase=ObdStatus.Stage.CONNECTING;publish("Apertura collegamento Bluetooth…",true,true,old==null?null:old.data,old==null?0:old.at);}
+        if(!reuse){flushSnapshot();sessionSnapshot=null;persistedAt=0;phase=ObdStatus.Stage.CONNECTING;publish("Apertura collegamento Bluetooth…",true,true,null,0);}
         worker.execute(()->{
             ObdSession local=null;ObdSession.Result result=null;
             final ObdStatus.Stage[] reached={reuse?ObdStatus.Stage.ECU:ObdStatus.Stage.CONNECTING};
@@ -154,6 +170,12 @@ public final class ObdAutoService extends Service {
         phase=ObdStatus.Stage.READ_OK;
         failures=0;
         syncVehicle(data);
+        ObdSnapshot fresh=ObdSnapshotStore.capture(data);
+        if(fresh.usable()){
+            sessionSnapshot=ObdSnapshot.merge(sessionSnapshot,fresh);
+            // First valid read, then at most every five seconds, plus disconnect/stop flush.
+            if(persistedAt==0||SystemClock.elapsedRealtime()-persistedAt>=5000)flushSnapshot();
+        }
         Double rpm=data.values.get(0x0C),speed=data.values.get(0x0D);
         boolean moving=(rpm!=null&&rpm>0)||(speed!=null&&speed>0);
         boolean engineUnknown=rpm==null&&speed==null;
@@ -175,7 +197,12 @@ public final class ObdAutoService extends Service {
         Integer km=kmAt!=null&&now-kmAt<30000?ObdMetrics.odometer(data.values.get(0xA6),old):null;
         if(km!=null&&km!=old)VehicleCare.record(this,vehicle,km,System.currentTimeMillis());
     }
+    private void flushSnapshot(){
+        if(sessionSnapshot==null||!sessionSnapshot.usable()||!Garage.ids(this).contains(vehicle))return;
+        ObdSnapshotStore.write(this,vehicle,sessionSnapshot);savedStates.remove(vehicle);persistedAt=SystemClock.elapsedRealtime();
+    }
     private void failed(String reason){
+        flushSnapshot();
         busy=false;failures++;phase=ObdStatus.Stage.ERROR;
         synchronized(lock){if(socket!=null)socket.close();socket=null;}
         long now=SystemClock.elapsedRealtime();if(idleSince==0)idleSince=now;
@@ -183,7 +210,7 @@ public final class ObdAutoService extends Service {
         if(now-idleSince>=ObdRetry.MAX_IDLE_MS){stopMonitor("Monitoraggio sospeso dopo inattività");return;}
         long delay=ObdRetry.delay(failures);
         State old=state(this,vehicle);
-        publish(reason+" · riprovo tra "+delay/1000+" s",false,true,old==null?null:old.data,old==null?0:old.at);
+        publish(reason+" · riprovo tra "+delay/1000+" s",false,true,null,0);
         schedule(delay);
     }
     private void schedule(long delay){h.removeCallbacks(tick);scheduled=true;h.postDelayed(tick,delay);}
@@ -192,15 +219,15 @@ public final class ObdAutoService extends Service {
         synchronized(lock){generation++;if(socket!=null)socket.close();socket=null;}
         busy=false;
     }
-    private void finish(){stopped=true;cancelProbe();stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();}
+    private void finish(){stopped=true;flushSnapshot();cancelProbe();stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();}
     private void stopMonitor(String reason){
         State s=state(this,vehicle);
         phase=ObdStatus.Stage.IDLE;
-        publish(reason,false,false,s==null?null:s.data,s==null?0:s.at);finish();
+        flushSnapshot();publish(reason,false,false,null,0);finish();
     }
     @Override public void onDestroy(){
-        cancelProbe();worker.shutdownNow();
-        if(current==this){current=null;State s=last;if(s!=null&&s.monitor)last=new State(s.vehicle,s.mac,"Monitoraggio terminato",false,false,s.data,s.at);}
+        flushSnapshot();cancelProbe();worker.shutdownNow();
+        if(current==this){current=null;State s=last;if(s!=null&&s.monitor){State saved=savedState(this,s.vehicle);last=saved==null?new State(s.vehicle,s.mac,"Monitoraggio terminato",false,false,s.data,s.at):saved;}}
         super.onDestroy();
     }
     @Override public IBinder onBind(Intent intent){return null;}
