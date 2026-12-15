@@ -67,11 +67,11 @@ object LocalAi {
             } finally { if (image !== bitmap) image.recycle() }
         }
         parts.add(Content.Text(prompt.take(16000)))
-        val config = EngineConfig(modelPath = file(c).absolutePath, backend = Backend.CPU(), visionBackend = if (bitmap != null) Backend.CPU() else null, maxNumTokens = 4096)
+        val config = EngineConfig(modelPath = file(c).absolutePath, backend = Backend.CPU(), visionBackend = if (bitmap != null) Backend.GPU() else null, maxNumTokens = 4096)
         return Engine(config).use { engine ->
             engine.initialize()
             engine.createConversation().use { conversation ->
-                conversation.sendMessage(Contents.of(*parts.toTypedArray())).toString().trim()
+                conversation.sendMessage(Contents.of(parts)).toString().trim()
             }
         }
     }
