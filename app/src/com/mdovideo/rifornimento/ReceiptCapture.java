@@ -65,6 +65,15 @@ public final class ReceiptCapture extends Fragment {
                         if(!OdometerReader.parse(alternate).candidates.isEmpty()||text==null||text.trim().isEmpty())text=alternate;
                     }
                 }
+                if(!cancelled&&com.mdovideo.localai.LocalAi.ready(a)){
+                    boolean incomplete=dashboard?OdometerReader.parse(text).candidates.isEmpty():(!Double.isFinite(ReceiptParser.parse(text).total)||!Double.isFinite(ReceiptParser.parse(text).quantity));
+                    if(incomplete){
+                        try{
+                            String ai=com.mdovideo.localai.LocalAi.ask(a,dashboard?"Trascrivi solo i valori km totali e autonomia visibili; scrivi contachilometri: numero e autonomia: numero km, ometti valori illeggibili. Non inventare.":"Trascrivi solo i dati stampati sullo scontrino in italiano: carburante, totale pagato, quantità con unità, prezzo €/L o €/kg, data. Non calcolare o inventare numeri.",bitmap);
+                            if(dashboard?!OdometerReader.parse(ai).candidates.isEmpty():Double.isFinite(ReceiptParser.parse(ai).total)&&Double.isFinite(ReceiptParser.parse(ai).quantity)&&!ReceiptParser.parse(ai).conflict)text=ai;
+                        }catch(Exception|LinkageError ignored){}
+                    }
+                }
             }catch(Exception|LinkageError e){android.util.Log.w("Rifornimento","OCR receipt",e);error="Lettura non riuscita. Riprova con una foto nitida oppure incolla il testo.";}
             finally{if(bitmap!=null)bitmap.recycle();if(temp!=null)temp.delete();if(request==CAMERA)GaugePhotoProvider.receiptFile(a).delete();}
             final String output=text,message=error;

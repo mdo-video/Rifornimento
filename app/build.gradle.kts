@@ -1,7 +1,7 @@
 plugins {
-    id("com.android.application") version "8.10.1"
-    id("org.jetbrains.kotlin.android") version "2.1.21"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.1.21"
+    id("com.android.application") version "8.13.2"
+    id("org.jetbrains.kotlin.android") version "2.3.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.3.21"
 }
 android {
     namespace = "com.mdovideo.rifornimento"
@@ -10,8 +10,8 @@ android {
         applicationId = "com.mdovideo.rifornimento"
         minSdk = 26
         targetSdk = 34
-        versionCode = 171
-        versionName = "1.112"
+        versionCode = 172
+        versionName = "1.113"
     }
     sourceSets {
         getByName("main") {
@@ -28,6 +28,8 @@ android {
     buildTypes { getByName("debug") { isMinifyEnabled = false } }
 }
 dependencies {
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation(files("fluid-deps/brouter.jar", "fluid-deps/ocr/classes.jar"))
     implementation(platform("androidx.compose:compose-bom:2024.09.00"))
     implementation("androidx.compose.material3:material3")

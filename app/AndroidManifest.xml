@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="171"
-    android:versionName="1.112">
+    android:versionCode="172"
+    android:versionName="1.113">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -39,6 +39,7 @@
             </intent-filter>
         </activity>
         <provider android:name=".GaugePhotoProvider" android:authorities="com.mdovideo.rifornimento.gaugephoto" android:exported="false" android:grantUriPermissions="true" />
+        <activity android:name=".LocalAiActivity" android:exported="false" />
         <activity android:name=".ProfessionalActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden" />
         <activity android:name=".MaintenanceActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden" />
         <activity android:name=".ObdActivity" android:exported="false" />

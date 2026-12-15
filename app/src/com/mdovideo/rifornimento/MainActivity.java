@@ -829,6 +829,7 @@ public class MainActivity extends ThemedActivity {
         void readPhotoText(android.graphics.Bitmap image,int generation){
             String raw="";
             try{if(!Thread.currentThread().isInterrupted()){raw=ReceiptOcr.read(MainActivity.this,image,11);if(OdometerReader.parse(raw).candidates.isEmpty()&&!Thread.currentThread().isInterrupted()){String retry=ReceiptOcr.read(MainActivity.this,image,6);if(!OdometerReader.parse(retry).candidates.isEmpty()||OdometerReader.range(retry)>=0)raw=retry;}}}catch(Exception|LinkageError ex){android.util.Log.w("Rifornimento","Dashboard OCR",ex);}
+            if(!Thread.currentThread().isInterrupted()&&OdometerReader.parse(raw).candidates.isEmpty()&&com.mdovideo.localai.LocalAi.ready(MainActivity.this)){try{String ai=com.mdovideo.localai.LocalAi.ask(MainActivity.this,"Trascrivi solo contachilometri totale e autonomia visibili nella foto: contachilometri: numero km; autonomia: numero km. Non confondere parziale e totale, non inventare.",image);if(!OdometerReader.parse(ai).candidates.isEmpty())raw=ai;}catch(Exception|LinkageError ignored){}}
             final OdometerReader.Result od=OdometerReader.parse(raw);final int autonomy=OdometerReader.range(raw);
             ui.post(()->{
                 if(!dialog.isShowing()||isDestroyed()||generation!=scanGeneration||!fillProfile().equals(profile)||textCard==null)return;
