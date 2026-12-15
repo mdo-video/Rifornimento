@@ -23,7 +23,7 @@ class LocalAiActivity : ThemedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val scroll = ScrollView(this)
-        scroll.setBackgroundColor(Ui.BG)
+        scroll.setBackgroundColor(Ui.SURFACE)
         val root = Ui.column(this); root.setPadding(Ui.dp(this,20),Ui.dp(this,24),Ui.dp(this,20),Ui.dp(this,24))
         scroll.addView(root); setContentView(scroll)
         val back = Ui.button(this,"Indietro",Ui.OUTLINED); back.setOnClickListener { finish() }; root.addView(back)

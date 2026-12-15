@@ -713,6 +713,30 @@ public class MainActivity extends ThemedActivity {
             final DashboardVision.Kind kind=DashboardVision.kind(selectedModel,selectedFuel);
             final GaugeSelection preview=new GaugeSelection(MainActivity.this,image,kind,new GaugeSelection.Listener(){public void onEstimate(int percent){choose(percent);if(kind==DashboardVision.Kind.CNG_STEPS)photoMessage.setText("CNG: "+(percent/25)+"/4 tacche · stima indicativa. "+(percent<=25?"Possibile riserva: verifica prima di confermare.":"Verifica prima di confermare."));}public void onHint(String text){photoMessage.setText(text);}public void onRegion(GaugeReader.Hit hit){if(kind==DashboardVision.Kind.HORIZONTAL&&levelOnly)rememberHit(hit,image);}});
             photoPanel.addView(preview,new LinearLayout.LayoutParams(-1,Ui.dp(MainActivity.this,230)));
+            final Button aiGauge=Ui.button(MainActivity.this,"AI Vision · leggi indicatore",Ui.OUTLINED);
+            aiGauge.setEnabled(false);
+            aiGauge.setOnClickListener(v->{
+                if(!com.mdovideo.localai.LocalAi.ready(MainActivity.this)){startActivity(new Intent(MainActivity.this,LocalAiActivity.class));return;}
+                aiGauge.setEnabled(false);photoMessage.setText("AI Vision: analisi locale in corso…");
+                final String model=selectedModel;
+                final String fuelName=Fuel.NAMES[selectedFuel];
+                new Thread(()->{
+                    String answer;
+                    try{
+                        answer=com.mdovideo.localai.LocalAi.ask(MainActivity.this,"Analizza SOLO l'indicatore carburante "+fuelName+" del veicolo "+model+". Non confonderlo con temperatura, autonomia o altro carburante. Se leggibile rispondi soltanto con un intero da 0 a 100 per la percentuale approssimativa. Se incerto rispondi NON_LEGGIBILE. Non inventare.",image);
+                    }catch(Exception|LinkageError e){answer="NON_LEGGIBILE";}
+                    final String result=answer.trim();
+                    ui.post(()->{
+                        if(!dialog.isShowing()||isDestroyed()||generation!=scanGeneration)return;
+                        aiGauge.setEnabled(true);
+                        if(result.matches("(?:100|[0-9]{1,2})")){
+                            int value=Integer.parseInt(result);
+                            if(kind==DashboardVision.Kind.CNG_STEPS&&value%25!=0){photoMessage.setText("Stima AI non coerente con le quattro tacche CNG. Indica manualmente.");return;}
+                            choose(value);photoMessage.setText("AI Vision: stima "+value+"%. Controlla la foto e conferma manualmente.");
+                        }else photoMessage.setText("AI Vision: indicatore non leggibile. Nessun valore salvato.");
+                    });
+                },"gauge-local-ai").start();
+            });photoPanel.addView(aiGauge,Ui.wide(MainActivity.this,6));
             final Button manual=Ui.button(MainActivity.this,kind==DashboardVision.Kind.CNG_STEPS?"Indica tacche CNG":kind==DashboardVision.Kind.ANALOG?"Leggi lancetta sulla foto":"Seleziona barra nella foto",Ui.OUTLINED);
             manual.setEnabled(false);manual.setOnClickListener(v->{
                 if(kind==DashboardVision.Kind.CNG_STEPS)new AlertDialog.Builder(MainActivity.this).setTitle("Tacche CNG accese").setItems(new String[]{"0 di 4","1 di 4 · possibile riserva","2 di 4","3 di 4","4 di 4"},(d,n)->{choose(n*25);photoMessage.setText("CNG: "+n+"/4 tacche · stima indicativa. "+(n<=1?"Possibile riserva: verifica prima di confermare.":"Verifica prima di confermare."));}).setNegativeButton("Annulla",null).show();
@@ -745,7 +769,7 @@ public class MainActivity extends ThemedActivity {
                 final GaugeReader.Hit remembered=learned==null?null:learned.match(hits,image.getWidth(),image.getHeight());
                 ui.post(new Runnable(){public void run(){
                     if(!dialog.isShowing()||isDestroyed()||generation!=scanGeneration)return;
-                    reading=false;preview.setHits(hits);manual.setEnabled(true);
+                    reading=false;preview.setHits(hits);manual.setEnabled(true);aiGauge.setEnabled(true);
                     if(kind==DashboardVision.Kind.CNG_STEPS){
                         if(hits.isEmpty()){photoMessage.setText("Lettura CNG non riuscita: il valore precedente non è stato aggiornato. Fotografa più da vicino il display originale oppure indica le tacche accese.");update();}
                         else{int percent=hits.get(0).percent;choose(percent);photoMessage.setText("CNG: "+(percent/25)+"/4 tacche · stima indicativa. "+(percent<=25?"Possibile riserva: verifica prima di confermare.":"Verifica prima di confermare."));}
