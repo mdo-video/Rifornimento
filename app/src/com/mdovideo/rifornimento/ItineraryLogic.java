@@ -6,8 +6,9 @@ final class ItineraryLogic {
     interface Router {TripLogic.Route route(TripLogic.Point... points)throws Exception;}
     interface Progress {void leg(int done,int total);}
     static final class Verified {
-        final double km,minutes;final double[] stopKm,arrivalKm,legMinutes;
-        Verified(double k,double m,double[] s,double[] a,double[] t){km=k;minutes=m;stopKm=s;arrivalKm=a;legMinutes=t;}
+        final double km,minutes,tollKm;final double[] stopKm,arrivalKm,legMinutes;
+        Verified(double k,double m,double[] s,double[] a,double[] t){this(k,m,s,a,t,Double.NaN);}
+        Verified(double k,double m,double[] s,double[] a,double[] t,double toll){km=k;minutes=m;stopKm=s;arrivalKm=a;legMinutes=t;tollKm=toll;}
     }
     static List<TripLogic.Point> ordered(List<TripLogic.Point> destinations,boolean round){
         if(destinations==null||destinations.size()<2||destinations.size()>MAX_DESTINATIONS+1)throw new IllegalArgumentException("Destinazioni non valide");
@@ -22,12 +23,12 @@ final class ItineraryLogic {
     static Verified verify(List<TripLogic.Point> points,List<TripLogic.Route> base,List<TripMulti.Stop> stops,Router router,Progress progress)throws Exception{
         if(points.size()!=base.size()+1||stops.size()>TripMulti.MAX_STOPS)throw new IllegalArgumentException("Itinerario non valido");
         int prevLeg=-1;double prevPosition=-1;for(TripMulti.Stop s:stops){if(s.leg<prevLeg||s.leg<0||s.leg>=base.size()||s.progress<prevPosition)throw new IllegalArgumentException("Soste fuori ordine");prevLeg=s.leg;prevPosition=s.progress;}
-        double km=0,minutes=0;int index=0,done=0,totalLegs=base.size()+stops.size();
+        double km=0,minutes=0,toll=0;int index=0,done=0,totalLegs=base.size()+stops.size();
         double[] at=new double[stops.size()],arrivals=new double[base.size()],times=new double[base.size()];
         for(int leg=0;leg<base.size();leg++){
             if(Thread.currentThread().isInterrupted())throw new InterruptedException();
             int first=index;while(index<stops.size()&&stops.get(index).leg==leg)index++;
-            if(first==index){TripLogic.Route r=base.get(leg);km+=r.km;minutes+=r.minutes;times[leg]=r.minutes;done++;if(progress!=null)progress.leg(done,totalLegs);}
+            if(first==index){TripLogic.Route r=base.get(leg);km+=r.km;minutes+=r.minutes;toll+=r.tollKm;times[leg]=r.minutes;done++;if(progress!=null)progress.leg(done,totalLegs);}
             else{
                 List<TripLogic.Point> p=new ArrayList<>();p.add(points.get(leg));for(int j=first;j<index;j++)p.add(new TripLogic.Point(stops.get(j).station.lat,stops.get(j).station.lng));p.add(points.get(leg+1));
                 double before=minutes;
@@ -45,13 +46,13 @@ final class ItineraryLogic {
                         }
                         done++;if(progress!=null)progress.leg(done,totalLegs);
                     }
-                    minutes+=route.minutes;start=end;
+                    minutes+=route.minutes;toll+=route.tollKm;start=end;
                 }
                 times[leg]=minutes-before;
             }
             arrivals[leg]=km;
         }
         if(index!=stops.size())throw new java.io.IOException("Soste non verificate");
-        return new Verified(km,minutes,at,arrivals,times);
+        return new Verified(km,minutes,at,arrivals,times,toll);
     }
 }
