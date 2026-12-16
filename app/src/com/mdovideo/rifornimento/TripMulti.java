@@ -12,6 +12,7 @@ final class TripMulti {
     }
     static final class Plan {
         final List<Purchase> purchases=new ArrayList<Purchase>();
+        double tollKm=Double.NaN;
         double km,minutes,pump,extraKm,extraMinutes,initial,arrival,range,burn,reserve;
         boolean fresh=true;
     }
