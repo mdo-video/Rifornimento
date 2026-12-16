@@ -200,7 +200,7 @@ final class TripRouting {
         List<TripLogic.Route> legs=new ArrayList<TripLogic.Route>();
         for(int i=0;i<points.length-1;i++){
             if(Thread.currentThread().isInterrupted())throw new InterruptedException();
-            String key=(embedded?"embedded-"+EmbeddedRouting.VERSION+"-"+profile+"-v1-"+RoutingMapStore.revision(context)+"|":"brouter-car-fast-v1|")+coordinate(points[i])+";"+coordinate(points[i+1]);
+            String key=(embedded?"embedded-"+EmbeddedRouting.VERSION+"-"+profile+"-v2-"+RoutingMapStore.revision(context)+"|":"brouter-car-fast-v2|")+coordinate(points[i])+";"+coordinate(points[i+1]);
             JSONObject root=null;TripLogic.Route leg=memory(key);boolean fetched=false;
             if(leg==null){root=readCache(key);if(root!=null)try{leg=parseRoute(root,2);}catch(Exception e){try{cacheFile(key).delete();}catch(Exception ignored){}}}
             if(leg==null){root=embedded?EmbeddedRouting.leg(context,points[i],points[i+1],profile):BRouterRouting.leg(context,points[i],points[i+1]);leg=parseRoute(root,2);fetched=true;}
@@ -223,6 +223,8 @@ final class TripRouting {
         if(!TripLogic.validRouteShape(count,km.length,geometry.size(),total,time))throw new IOException("Percorso non valido");
         double sum=0,duration=0;for(int i=0;i<km.length;i++){sum+=km[i];duration+=minutes[i];}
         if(Math.abs(sum-total)>Math.max(.05,total*.001)||Math.abs(duration-time)>Math.max(.1,time*.001))throw new IOException("Percorso non valido: totali incoerenti");
-        return new TripLogic.Route(geometry,total,time,km,minutes);
+        double toll=route.optDouble("toll_km",Double.NaN);
+        if(!Double.isFinite(toll)||toll<0||toll>total+.1)toll=Double.NaN;
+        return new TripLogic.Route(geometry,total,time,km,minutes,toll);
     }
 }
