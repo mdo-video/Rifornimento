@@ -23,7 +23,7 @@ final class TripDual {
     static final class Plan {
         final List<Change> changes=new ArrayList<Change>();
         final List<Purchase> purchases=new ArrayList<Purchase>();
-        double[] arrival,used=new double[2];double km,minutes,pump;int first;boolean fresh=true;
+        double[] arrival,used=new double[2];double tollKm=Double.NaN;double km,minutes,pump;int first;boolean fresh=true;
     }
     static double range(Tank[] t,double[] state){
         return Math.max(0,state[0]-t[0].reserve)/t[0].burn+Math.max(0,state[1]-t[1].reserve)/t[1].burn;
