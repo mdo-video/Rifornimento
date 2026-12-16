@@ -174,7 +174,16 @@ public class ItineraryActivity extends ThemedActivity {
         results.removeAllViews();status.setText(r==null?"Percorso trovato · piano carburante non verificato":"Itinerario calcolato");
         LinearLayout hero=Ui.hero(this);hero.addView(Ui.text(this,r==null?"Distanza del percorso":"Spesa prevista alla pompa",13,Ui.MUTED));
         hero.addView(Ui.value(this,r==null?Fuel.n1(base.km)+" km":Fuel.e2(r.cost)+" €",true),Ui.wide(this,5));
-        ItineraryLogic.Verified route=r==null?base:r.route;line(hero,"Distanza",Fuel.n1(route.km)+" km");line(hero,"Durata di guida",duration(route.minutes));line(hero,"Destinazioni",Integer.toString(visits.size()-1-(input.round?1:0)));
+        ItineraryLogic.Verified route=r==null?base:r.route;
+        if(Double.isFinite(route.tollKm)&&route.tollKm>0){
+            double toll=TripLogic.estimatedToll(route.tollKm);Ui.rule(hero,12);
+            hero.addView(Ui.text(this,"Pedaggio stimato",14,Ui.MUTED),Ui.wide(this,10));
+            LinearLayout prices=Ui.row(this);prices.setGravity(android.view.Gravity.BOTTOM);
+            TextView value=Ui.text(this,Fuel.e2(toll)+" €",40,Ui.ACCENT);value.setTypeface(Ui.medium());prices.addView(value,new LinearLayout.LayoutParams(0,-2,1));
+            if(r!=null){LinearLayout total=Ui.column(this);total.setGravity(android.view.Gravity.END);total.addView(Ui.text(this,"Totale viaggio",12,Ui.MUTED));total.addView(Ui.heading(this,Fuel.e2(r.cost+toll)+" €",20));prices.addView(total);}
+            hero.addView(prices,Ui.wide(this,8));hero.addView(Ui.text(this,"Stima classe A · "+Fuel.n1(route.tollKm)+" km a pedaggio · non prezzo del casello",12,Ui.MUTED),Ui.wide(this,5));
+        }else if(!Double.isFinite(route.tollKm))hero.addView(Ui.text(this,"Pedaggio non verificabile con i dati del percorso.",12,Ui.MUTED),Ui.wide(this,5));
+        line(hero,"Distanza",Fuel.n1(route.km)+" km");line(hero,"Durata di guida",duration(route.minutes));line(hero,"Destinazioni",Integer.toString(visits.size()-1-(input.round?1:0)));
         if(r==null)hero.addView(Ui.text(this,"Non è stato trovato un piano di rifornimento verificato. Non partire contando su questo risultato.",14,Ui.DANGER),Ui.wide(this,8));
         else{line(hero,"Soste carburante",Integer.toString(r.purchases.size()));if(r.cost>input.budget+.005)hero.addView(Ui.text(this,"Budget insufficiente di "+Fuel.e2(r.cost-input.budget)+" €",14,Ui.DANGER),Ui.wide(this,6));if(!r.fresh)hero.addView(Ui.text(this,"Alcuni prezzi non sono recenti.",13,Ui.WARNING),Ui.wide(this,5));}
         results.addView(hero,Ui.wide(this,8));Ui.section(results,"Tappe in ordine");
@@ -195,7 +204,7 @@ public class ItineraryActivity extends ThemedActivity {
         LinearLayout professional=Ui.card(this);professional.addView(Ui.heading(this,"Trasferta professionale",17));double rate=TripOptions.cachedRate(this);if(rate>0)line(professional,"Rimborso indicativo",Fuel.e2(route.km*rate)+" €");
         final StringBuilder path=new StringBuilder();for(TripRouting.Place p:visits){if(path.length()>0)path.append(" → ");path.append(p.displayLabel());}
         professional.addView(action("Registra trasferta",Ui.OUTLINED,()->{Intent i=new Intent(this,ProfessionalActivity.class);i.putExtra("vehicle",vehicle);i.putExtra("trips",true);i.putExtra("newTrip",true);i.putExtra("km",route.km);i.putExtra("route",path.toString());startActivity(i);}),Ui.wide(this,8));results.addView(professional,Ui.wide(this,12));
-        results.addView(Ui.text(this,checked+" piani carburante verificati. Ordine delle tappe invariato; percorso indicativo, senza traffico, tempi di visita o pedaggi. Controlla prezzi e accessibilità prima della partenza.",12,Ui.MUTED),Ui.wide(this,10));
+        results.addView(Ui.text(this,checked+" piani carburante verificati. Ordine delle tappe invariato; percorso indicativo, senza traffico o tempi di visita; eventuali pedaggi sono indicativi. Controlla prezzi e accessibilità prima della partenza.",12,Ui.MUTED),Ui.wide(this,10));
     }
     private void navigate(List<TripLogic.Point> points){
         TripLogic.Point a=points.get(0),b=points.get(points.size()-1);Uri.Builder u=Uri.parse("https://www.google.com/maps/dir/").buildUpon().appendQueryParameter("api","1").appendQueryParameter("origin",a.lat+","+a.lng).appendQueryParameter("destination",b.lat+","+b.lng).appendQueryParameter("travelmode","driving");

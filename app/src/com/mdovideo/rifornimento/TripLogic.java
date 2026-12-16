@@ -121,14 +121,19 @@ final class TripLogic {
         final double lat,lng;
         Point(double a,double b){lat=a;lng=b;}
     }
+    // 2026 ASPI class A: mean of plain and mountain rates, incl. ANAS and VAT.
+    // Other concessionaires and fixed charges differ. This is not a toll quotation.
+    static double estimatedToll(double km){return Double.isFinite(km)&&km>=0?Math.round(km*((0.05850+0.07035)/2+0.00600)*1.22*10)/10.0:Double.NaN;}
     static final class Route{
         final List<Point> points;final double km,minutes;
-        final double[] legKm,legMin;
-        Route(List<Point> p,double k,double m,double[] l,double[] t){points=p;km=k;minutes=m;legKm=l;legMin=t;}
+        final double[] legKm,legMin;final double tollKm;
+        Route(List<Point> p,double k,double m,double[] l,double[] t){this(p,k,m,l,t,Double.NaN);}
+        Route(List<Point> p,double k,double m,double[] l,double[] t,double toll){points=p;km=k;minutes=m;legKm=l;legMin=t;tollKm=toll;}
+    
     }
     static Route joinLegs(List<Route> legs)throws java.io.IOException{
         if(legs.isEmpty())throw new java.io.IOException("BRouter: percorso vuoto.");
-        List<Point> geometry=new ArrayList<Point>();double[] km=new double[legs.size()],minutes=new double[km.length];double total=0,time=0;
+        List<Point> geometry=new ArrayList<Point>();double[] km=new double[legs.size()],minutes=new double[km.length];double total=0,time=0,toll=0;
         for(int i=0;i<legs.size();i++){
             Route leg=legs.get(i);
             if(!validRouteShape(2,leg.legKm.length,leg.points.size(),leg.km,leg.minutes))throw new java.io.IOException("BRouter: tappa non valida.");
@@ -136,9 +141,9 @@ final class TripLogic {
                 Point a=geometry.get(geometry.size()-1),b=leg.points.get(0);
                 if(Fuel.haversine(a.lat,a.lng,b.lat,b.lng)>.02)throw new java.io.IOException("BRouter: raccordo tra tappe non verificato.");
             }
-            geometry.addAll(leg.points);km[i]=leg.km;minutes[i]=leg.minutes;total+=km[i];time+=minutes[i];
+            geometry.addAll(leg.points);km[i]=leg.km;minutes[i]=leg.minutes;total+=km[i];time+=minutes[i];toll+=leg.tollKm;
         }
-        return new Route(geometry,total,time,km,minutes);
+        return new Route(geometry,total,time,km,minutes,toll);
     }
     // Only explicit direction labels: never infer a carriageway from a station's brand or city.
     private static final java.util.regex.Pattern DIRECTION=java.util.regex.Pattern.compile("\\bdir(?:ezione)?\\.?\\s*[:\\-]?\\s*(nord|sud|est|ovest|north|south|east|west)\\b",java.util.regex.Pattern.CASE_INSENSITIVE);
@@ -222,7 +227,7 @@ final class TripLogic {
         Fuel.Station station;int group,leg;double rank,progress,distance;boolean fresh;
     }
     static final class Result{
-        Candidate candidate;double price,quantity,pump,extraKm,extraMin,extraCost,score,beforeKm,afterKm,arrivalFuel=Double.NaN,arrivalRange=Double.NaN,initialFuel=Double.NaN,afterRefuel=Double.NaN;boolean verifiedRange;
+        Candidate candidate;double tollKm=Double.NaN;double price,quantity,pump,extraKm,extraMin,extraCost,score,beforeKm,afterKm,arrivalFuel=Double.NaN,arrivalRange=Double.NaN,initialFuel=Double.NaN,afterRefuel=Double.NaN;boolean verifiedRange;
     }
     static String groupName(int n){return n==0?"Prima di partire":n==1?"Lungo il percorso":n==2?"All'arrivo":"Durante il ritorno";}
     static boolean fresh(Fuel.Station s,int fuel,int mode,long now){
@@ -325,7 +330,7 @@ final class TripLogic {
         if(known&&remaining+quantity-after*burn<reserve)return null;
         if(manualRange>=0){double kmPerUnit=100/consumption;if(known&&level>0&&manualRange>0)kmPerUnit=Math.min(kmPerUnit,manualRange/(capacity*level/100.0));if(total>Math.max(0,manualRange*.9)+quantity*kmPerUnit*.9)return null;}
         double price=c.station.priceFor(fuel,mode);if(!(price>0)||!Double.isFinite(price))return null;
-        Result r=new Result();r.candidate=c;r.price=price;r.quantity=quantity;r.pump=quantity*price;r.extraKm=extra;r.extraMin=Math.max(0,totalMin-baseMin);r.extraCost=extra*burn*reference;r.beforeKm=before;r.afterKm=after;r.verifiedRange=known;
+        Result r=new Result();r.tollKm=via.tollKm+(c.leg==0?(back==null?0:back.tollKm):out.tollKm);r.candidate=c;r.price=price;r.quantity=quantity;r.pump=quantity*price;r.extraKm=extra;r.extraMin=Math.max(0,totalMin-baseMin);r.extraCost=extra*burn*reference;r.beforeKm=before;r.afterKm=after;r.verifiedRange=known;
         // Compare equal final fuel: additional fuel bought is credited at reference price.
         r.score=r.pump+r.extraCost+(target-quantity)*reference;
         if(known){r.initialFuel=capacity*level/100.0;r.afterRefuel=remaining+quantity;r.arrivalFuel=Math.max(0,remaining+quantity-after*burn);r.arrivalRange=r.arrivalFuel/burn;if(manualRange>=0){double efficiency=100/consumption;if(r.initialFuel>0&&manualRange>0)efficiency=Math.min(efficiency,manualRange/r.initialFuel);r.arrivalRange=Math.min(r.arrivalRange,Math.max(0,manualRange+quantity*efficiency-total));}}

@@ -3,7 +3,22 @@ import java.util.*;
 public class TripTest{
     static void check(boolean b,String m){if(!b)throw new AssertionError(m);}
     static TripLogic.Route route(double km,double... legs){return new TripLogic.Route(Arrays.asList(new TripLogic.Point(42,14),new TripLogic.Point(42.1,14)),km,km,legs,legs);}
-    public static void main(String[] args){
+    static TripLogic.Route tollRoute(double km,double toll,double... legs){return new TripLogic.Route(Arrays.asList(new TripLogic.Point(42,14),new TripLogic.Point(42,14)),km,km,legs,legs,toll);}
+    static void tollTests()throws Exception{
+        TripLogic.Route free=tollRoute(10,0,10),paid=tollRoute(20,15,20),unknown=route(10,10);
+        check(TripLogic.joinLegs(Arrays.asList(free,paid)).tollKm==15,"sum toll distance");
+        check(TripLogic.joinLegs(Arrays.asList(free,free)).tollKm==0,"known free route");
+        check(Double.isNaN(TripLogic.joinLegs(Arrays.asList(paid,unknown)).tollKm),"unknown is not free");
+        TripLogic.Candidate c=new TripLogic.Candidate();c.station=new Fuel.Station();c.station.price[0][0]=1.8;c.leg=0;
+        TripLogic.Result r=TripLogic.evaluate(c,tollRoute(10,7,10),tollRoute(10,4,10),tollRoute(11,8,5,6),0,0,10,2,5,40,50,false);
+        check(r!=null&&r.tollKm==12,"outbound detour replaces base toll distance");
+        c.leg=1;r=TripLogic.evaluate(c,tollRoute(10,7,10),tollRoute(10,4,10),tollRoute(12,9,4,8),0,0,10,2,5,40,50,false);
+        check(r!=null&&r.tollKm==16,"return detour replaces base toll distance");
+    }
+    public static void main(String[] args)throws Exception{
+        tollTests();
+        check(TripLogic.estimatedToll(100)==8.6,"class A tariff reference");
+        check(TripLogic.estimatedToll(0)==0&&Double.isNaN(TripLogic.estimatedToll(Double.NaN)),"unknown versus free toll");
         TripLogic.Candidate c=new TripLogic.Candidate();c.station=new Fuel.Station();c.station.price[0][0]=1.8;c.leg=0;
         TripLogic.Result r=TripLogic.evaluate(c,route(10,10),null,route(11,5,6),0,0,10,2,5,40,50,false);
         check(r!=null&&Math.abs(r.score-18.1)<1e-8,"only extra distance");

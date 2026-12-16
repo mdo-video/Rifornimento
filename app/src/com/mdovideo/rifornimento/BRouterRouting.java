@@ -74,6 +74,25 @@ final class BRouterRouting {
         throw new IOException("BRouter: percorso non disponibile. Controlla segmenti stradali, profilo car-fast e lunghezza della tappa.");
     }
 
+    // BRouter reports aggregated distance in metres and OSM way tags. Missing metadata is unknown, not zero.
+    static double tollDistance(JSONArray rows,double distance){
+        if(rows==null||rows.length()<2||!Double.isFinite(distance)||distance<=0)return Double.NaN;
+        JSONArray header=rows.optJSONArray(0);if(header==null)return Double.NaN;
+        int d=-1,w=-1,n=-1;for(int i=0;i<header.length();i++){String h=header.optString(i);if("Distance".equals(h))d=i;else if("WayTags".equals(h))w=i;else if("NodeTags".equals(h))n=i;}
+        if(d<0||w<0)return Double.NaN;
+        double covered=0,paid=0;boolean fixed=false;
+        for(int i=1;i<rows.length();i++){
+            JSONArray row=rows.optJSONArray(i);if(row==null||row.length()<=Math.max(d,w))return Double.NaN;
+            double metres=row.optDouble(d,Double.NaN);String tags=row.optString(w,"");if(!Double.isFinite(metres)||metres<0||tags.trim().isEmpty())return Double.NaN;
+            covered+=metres;
+            java.util.List<String> tokens=java.util.Arrays.asList(tags.trim().split("\\s+"));
+            if(tokens.contains("toll=yes")||tokens.contains("toll=true"))paid+=metres;
+            if(tokens.contains("highway=toll_bridge")||tokens.contains("highway=toll_gantry")||(n>=0&&row.optString(n,"").contains("barrier=toll_booth")))fixed=true;
+        }
+        if(Math.abs(covered-distance)>Math.max(100,distance*.05)||(fixed&&paid==0))return Double.NaN;
+        return Math.min(paid,distance)/1000.0;
+    }
+
     // Adapt BRouter GeoJSON to the existing validated route schema, preserving road distances.
     static JSONObject convert(String json)throws Exception{
         JSONObject root=new JSONObject(json);
@@ -93,6 +112,8 @@ final class BRouterRouting {
             }
             JSONObject leg=new JSONObject().put("distance",distance).put("duration",duration);
             JSONObject route=new JSONObject().put("distance",distance).put("duration",duration).put("geometry",new JSONObject().put("coordinates",clean)).put("legs",new JSONArray().put(leg));
+            double tollKm=tollDistance(props.optJSONArray("messages"),distance);
+            if(Double.isFinite(tollKm))route.put("toll_km",tollKm);
             return new JSONObject().put("code","Ok").put("routes",new JSONArray().put(route));
         }
         throw new IOException("BRouter: geometria stradale assente.");
