@@ -557,7 +557,7 @@ public class TripActivity extends ThemedActivity {
         TextView money=Ui.text(this,Fuel.e2(cost)+" €",40,Ui.ACCENT);money.setTypeface(Ui.medium());hero.addView(money,Ui.wide(this,8));
         if(Double.isFinite(tollKm)&&tollKm>0){
             // Indicative class-A reference: midpoint of the ASPI plain/mountain tariffs, not an official quotation.
-            double toll=Math.round(tollKm*0.08592*10)/10.0;
+            double toll=TripLogic.estimatedToll(tollKm);
             separator(hero,12);
             hero.addView(Ui.text(this,"Pedaggio stimato",14,Ui.MUTED),Ui.wide(this,10));
             LinearLayout prices=Ui.row(this);prices.setGravity(Gravity.BOTTOM);
