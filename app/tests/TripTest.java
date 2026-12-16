@@ -17,6 +17,8 @@ public class TripTest{
     }
     public static void main(String[] args)throws Exception{
         tollTests();
+        check(TripLogic.estimatedToll(100)==8.6,"class A tariff reference");
+        check(TripLogic.estimatedToll(0)==0&&Double.isNaN(TripLogic.estimatedToll(Double.NaN)),"unknown versus free toll");
         TripLogic.Candidate c=new TripLogic.Candidate();c.station=new Fuel.Station();c.station.price[0][0]=1.8;c.leg=0;
         TripLogic.Result r=TripLogic.evaluate(c,route(10,10),null,route(11,5,6),0,0,10,2,5,40,50,false);
         check(r!=null&&Math.abs(r.score-18.1)<1e-8,"only extra distance");
