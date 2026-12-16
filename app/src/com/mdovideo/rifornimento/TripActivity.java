@@ -432,6 +432,12 @@ public class TripActivity extends ThemedActivity {
     private TripMulti.Plan verifyMulti(TripRouting api,TripRouting.Place a,TripRouting.Place b,TripLogic.Route out,TripLogic.Route back,List<TripMulti.Stop> stops,double capacity,int level,double consumption,int manual,boolean full,int percent,final int token,final int lo,final int hi,final String label)throws Exception{
         VerifiedLegs v=verifyLegs(api,a,b,out,back,stops,token,lo,hi,label);
         TripMulti.Plan plan=TripMulti.evaluate(stops,v.positions,v.km,v.minutes,out.km+(back==null?0:back.km),out.minutes+(back==null?0:back.minutes),capacity,level,consumption,manual,full,percent);
+        if(plan!=null&&plan.purchases.size()!=stops.size()){
+            List<TripMulti.Stop> reduced=new ArrayList<>();for(TripMulti.Purchase q:plan.purchases)reduced.add(q.stop);
+            v=verifyLegs(api,a,b,out,back,reduced,token,lo,hi,label);
+            plan=TripMulti.evaluate(reduced,v.positions,v.km,v.minutes,out.km+(back==null?0:back.km),out.minutes+(back==null?0:back.minutes),capacity,level,consumption,manual,full,percent);
+            if(plan!=null&&plan.purchases.size()!=reduced.size())plan=null;
+        }
         if(plan!=null)plan.tollKm=v.tollKm;
         return plan;
     }
