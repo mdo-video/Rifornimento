@@ -121,6 +121,9 @@ final class TripLogic {
         final double lat,lng;
         Point(double a,double b){lat=a;lng=b;}
     }
+    // 2026 ASPI class A: mean of plain and mountain rates, incl. ANAS and VAT.
+    // Other concessionaires and fixed charges differ. This is not a toll quotation.
+    static double estimatedToll(double km){return Double.isFinite(km)&&km>=0?Math.round(km*((0.05850+0.07035)/2+0.00600)*1.22*10)/10.0:Double.NaN;}
     static final class Route{
         final List<Point> points;final double km,minutes;
         final double[] legKm,legMin;final double tollKm;
