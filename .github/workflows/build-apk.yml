@@ -250,6 +250,12 @@ jobs:
           AAPT=$(command -v aapt)
           "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='173' versionName='1.114'"
           echo "Firma, package e versione compatibili"
+      - name: APK di prova (branch)
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rifornimento-prova
+          path: ${{ env.PROJ }}/build/Rifornimento.apk
       - name: Pubblica cataloghi aggiornabili (beta)
         if: github.ref == 'refs/heads/main'
         env:

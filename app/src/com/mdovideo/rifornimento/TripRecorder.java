@@ -58,6 +58,12 @@ final class TripRecorder {
             Files.write(done,(t.line()+"\n").getBytes("UTF-8"),StandardOpenOption.CREATE,StandardOpenOption.APPEND);
         Files.deleteIfExists(open);
     }
+    void delete(long start)throws IOException{
+        StringBuilder keep=new StringBuilder();
+        for(Trip t:history())if(t.start!=start)keep.append(t.line()).append('\n');
+        Files.write(done,keep.toString().getBytes("UTF-8"));
+        Trip o=current();if(o!=null&&o.start==start)Files.delete(open);
+    }
     List<Trip> history()throws IOException{
         List<Trip> list=new ArrayList<>();
         if(Files.exists(done))for(String s:Files.readAllLines(done)){Trip t=Trip.parse(s);if(t!=null)list.add(t);}
