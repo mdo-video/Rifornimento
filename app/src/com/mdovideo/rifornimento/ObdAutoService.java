@@ -347,6 +347,7 @@ public final class ObdAutoService extends Service {
         phase=ObdStatus.Stage.READ_OK;
         failures=0;hadLive=true;burstStart=0;quietUntil=0;discovered=false;getSystemService(NotificationManager.class).cancel(NOTICE+1);
         syncVehicle(data);
+        recordTrip(data);
         ObdSnapshot fresh=ObdSnapshotStore.capture(data);
         if(fresh.usable()){
             sessionSnapshot=ObdSnapshot.merge(sessionSnapshot,fresh);
@@ -362,6 +363,14 @@ public final class ObdAutoService extends Service {
         publish(fuelRejected?"Centralina collegata · livello carburante da confermare; ultimo livello conservato":"Centralina collegata · aggiornamento continuo",false,true,data,now);
         if(idleSince!=0&&now-idleSince>=ObdRetry.PARKED_MS){flushSnapshot();cancelProbe();idleSince=0;hadLive=false;phase=ObdStatus.Stage.IDLE;publish("Motore inattivo · attesa del modulo",false,true,null,0);schedule(ObdRetry.DISCOVERY_PAUSE_MS);return;}
         schedule(moving||engineUnknown?1500L:15000L);
+    }
+    private void recordTrip(ObdSession.Result data){
+        long now=SystemClock.elapsedRealtime();
+        Long at=data.sampled.get(0x0D);if(at==null)at=data.sampled.get(0x0C);
+        if(at==null||now-at>15000L)return;
+        try{new TripRecorder(new java.io.File(getFilesDir(),"obd_trips/"+vehicle))
+            .add(System.currentTimeMillis()-(now-at),data.values.get(0x0D),data.values.get(0x0C),data.values.get(0x5E));
+        }catch(IOException e){android.util.Log.w("TripRecorder","Salvataggio viaggio non riuscito",e);}
     }
     private static boolean engineActive(ObdSession.Result data,long now){
         Double rpm=data.values.get(0x0C),speed=data.values.get(0x0D);

@@ -104,6 +104,8 @@ jobs:
           javac -encoding UTF-8 -d /tmp/obd-test "$PROJ/src/com/mdovideo/rifornimento/FiatOdometer.java" "$PROJ/tests/FiatOdometerTest.java"
           java -cp /tmp/obd-test com.mdovideo.rifornimento.FiatOdometerTest
           javac -encoding UTF-8 -d /tmp/obd-test "$PROJ/src/com/mdovideo/rifornimento/ObdRange.java" "$PROJ/tests/ObdRangeTest.java"
+          javac -encoding UTF-8 -d /tmp/obd-test "$PROJ/src/com/mdovideo/rifornimento/TripRecorder.java" "$PROJ/tests/TripRecorderTest.java"
+          java -cp /tmp/obd-test com.mdovideo.rifornimento.TripRecorderTest
           java -cp /tmp/obd-test com.mdovideo.rifornimento.ObdRangeTest
       - name: Test logiche Java
         run: |
@@ -249,6 +251,7 @@ jobs:
           "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='173' versionName='1.114'"
           echo "Firma, package e versione compatibili"
       - name: Pubblica cataloghi aggiornabili (beta)
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -289,6 +292,7 @@ jobs:
           V=$(grep -o 'versionName="[^"]*"' "$PROJ/AndroidManifest.xml" | head -1 | cut -d'"' -f2)
           echo "tag=v$V" >> "$GITHUB_OUTPUT"
       - name: Pubblica la release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.ver.outputs.tag }}
