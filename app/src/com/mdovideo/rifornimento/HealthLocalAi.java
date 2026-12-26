@@ -18,6 +18,7 @@ final class HealthLocalAi {
     private static final Uri URI=Uri.parse("content://"+AUTHORITY);
     private static final String SIGNER="8dc1b102bb425e2881db6792f0b2b9df32c133b9f1c80fdecd3445507859d1e6";
     enum State { CHECKING, MISSING, UNAUTHORIZED, MODEL_MISSING, READY, UNTRUSTED, UNAVAILABLE }
+    enum CloudState { CHECKING, MISSING, UNAUTHORIZED, NEEDS_UPDATE, NOT_CONFIGURED, DISABLED, READY, UNTRUSTED, UNAVAILABLE }
     private static final ExecutorService WORK=Executors.newSingleThreadExecutor();
     private static State verify(Context c){
         try {
@@ -69,6 +70,53 @@ final class HealthLocalAi {
                 else cb.result(answer.trim(),null);
             }catch(SecurityException e){cb.result(null,description(State.UNAUTHORIZED));}
             catch(Exception e){cb.result(null,"MDO AI non disponibile. Riprova dopo aver aperto l'app MDO AI.");}
+        });
+    }
+    private static CloudState inspectCloud(Context c){
+        State trust=verify(c);
+        if(trust==State.MISSING)return CloudState.MISSING;
+        if(trust==State.UNTRUSTED)return CloudState.UNTRUSTED;
+        if(trust!=State.READY)return CloudState.UNAVAILABLE;
+        try{
+            Bundle b=c.getContentResolver().call(URI,"status",null,null);
+            if(b==null)return CloudState.UNAVAILABLE;
+            if(!b.containsKey("cloud_configured"))return CloudState.NEEDS_UPDATE;
+            if(!b.getBoolean("cloud_configured"))return CloudState.NOT_CONFIGURED;
+            if(!b.getBoolean("cloud_enabled"))return CloudState.DISABLED;
+            if(!b.getBoolean("cloud_authorized"))return CloudState.UNAUTHORIZED;
+            return CloudState.READY;
+        }catch(SecurityException e){return CloudState.UNAUTHORIZED;}
+        catch(Exception e){return CloudState.UNAVAILABLE;}
+    }
+    static void cloudStatus(Context c,Consumer<CloudState> cb){
+        Context ctx=c.getApplicationContext();WORK.execute(()->cb.accept(inspectCloud(ctx)));
+    }
+    static String cloudDescription(CloudState s){
+        switch(s){
+            case READY:return "Gemini online · tramite MDO AI. Dati inviati solo dopo conferma.";
+            case MISSING:return "Installa MDO AI da MDO Store.";
+            case NEEDS_UPDATE:return "Aggiorna MDO AI da MDO Store.";
+            case NOT_CONFIGURED:return "In attesa della predisposizione del servizio gratuito in MDO AI.";
+            case DISABLED:return "Attiva Gemini esclusivamente in MDO AI → Modello.";
+            case UNAUTHORIZED:return "In MDO AI → Modello → App collegate, autorizza Rifornimento e Gemini.";
+            case UNTRUSTED:return "Firma del motore AI non riconosciuta. Nessun dato inviato.";
+            case UNAVAILABLE:return "MDO AI non raggiungibile. Riprova.";
+            default:return "Controllo disponibilità di Gemini…";
+        }
+    }
+    static void askCloud(Context c,String report,HealthAiCallback cb){
+        Context ctx=c.getApplicationContext();
+        WORK.execute(()->{
+            CloudState status=inspectCloud(ctx);
+            if(status!=CloudState.READY){cb.result(null,cloudDescription(status));return;}
+            try{
+                Bundle args=new Bundle();args.putString("prompt",HealthAiPrompt.build(report));
+                Bundle result=ctx.getContentResolver().call(URI,"generate_cloud",null,args);
+                String answer=result==null?null:result.getString("text");
+                if(answer==null||answer.trim().isEmpty())cb.result(null,result==null?"Gemini non raggiungibile.":result.getString("error","Analisi Gemini non disponibile."));
+                else cb.result(answer.trim(),null);
+            }catch(SecurityException e){cb.result(null,cloudDescription(CloudState.UNAUTHORIZED));}
+            catch(Exception e){cb.result(null,"Gemini non disponibile. Riprova da MDO AI.");}
         });
     }
 }
