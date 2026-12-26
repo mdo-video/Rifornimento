@@ -14,8 +14,8 @@ android {
         applicationId = "com.mdovideo.rifornimento"
         minSdk = 26
         targetSdk = 34
-        versionCode = 176
-        versionName = "1.117"
+        versionCode = 177
+        versionName = "1.118"
         if (!universalApk) {
             ndk { abiFilters.add("arm64-v8a") }
         }
