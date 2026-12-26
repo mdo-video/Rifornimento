@@ -713,10 +713,11 @@ public class MainActivity extends ThemedActivity {
             final DashboardVision.Kind kind=DashboardVision.kind(selectedModel,selectedFuel);
             final GaugeSelection preview=new GaugeSelection(MainActivity.this,image,kind,new GaugeSelection.Listener(){public void onEstimate(int percent){choose(percent);if(kind==DashboardVision.Kind.CNG_STEPS)photoMessage.setText("CNG: "+(percent/25)+"/4 tacche · stima indicativa. "+(percent<=25?"Possibile riserva: verifica prima di confermare.":"Verifica prima di confermare."));}public void onHint(String text){photoMessage.setText(text);}public void onRegion(GaugeReader.Hit hit){if(kind==DashboardVision.Kind.HORIZONTAL&&levelOnly)rememberHit(hit,image);}});
             photoPanel.addView(preview,new LinearLayout.LayoutParams(-1,Ui.dp(MainActivity.this,230)));
-            final Button aiGauge=Ui.button(MainActivity.this,"AI Vision · leggi indicatore",Ui.OUTLINED);
+            final Button aiGauge=Ui.button(MainActivity.this,"Visione avanzata offline · leggi indicatore",Ui.OUTLINED);
+            aiGauge.setVisibility(com.mdovideo.localai.LocalAi.ready(MainActivity.this)?android.view.View.VISIBLE:android.view.View.GONE);
             aiGauge.setEnabled(false);
             aiGauge.setOnClickListener(v->{
-                if(!com.mdovideo.localai.LocalAi.ready(MainActivity.this)){startActivity(new Intent(MainActivity.this,LocalAiActivity.class));return;}
+                if(!com.mdovideo.localai.LocalAi.ready(MainActivity.this)){photoMessage.setText("Visione avanzata non installata. Usa la lettura locale o seleziona manualmente il livello. Nessun download necessario.");return;}
                 aiGauge.setEnabled(false);photoMessage.setText("AI Vision: analisi locale in corso…");
                 final String model=selectedModel;
                 final String fuelName=Fuel.NAMES[selectedFuel];
@@ -769,7 +770,7 @@ public class MainActivity extends ThemedActivity {
                 final GaugeReader.Hit remembered=learned==null?null:learned.match(hits,image.getWidth(),image.getHeight());
                 ui.post(new Runnable(){public void run(){
                     if(!dialog.isShowing()||isDestroyed()||generation!=scanGeneration)return;
-                    reading=false;preview.setHits(hits);manual.setEnabled(true);aiGauge.setEnabled(true);
+                    reading=false;preview.setHits(hits);manual.setEnabled(true);aiGauge.setEnabled(com.mdovideo.localai.LocalAi.ready(MainActivity.this));
                     if(kind==DashboardVision.Kind.CNG_STEPS){
                         if(hits.isEmpty()){photoMessage.setText("Lettura CNG non riuscita: il valore precedente non è stato aggiornato. Fotografa più da vicino il display originale oppure indica le tacche accese.");update();}
                         else{int percent=hits.get(0).percent;choose(percent);photoMessage.setText("CNG: "+(percent/25)+"/4 tacche · stima indicativa. "+(percent<=25?"Possibile riserva: verifica prima di confermare.":"Verifica prima di confermare."));}
