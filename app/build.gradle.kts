@@ -5,7 +5,7 @@ plugins {
 }
 // The store release is optimized for the user's ARM64 phones/tablets.
 // A separate compatibility build is available with -PuniversalApk=true.
-val healthFirebase = providers.gradleProperty("healthFirebase").orNull == "true" || file("assets/firebase-health.json").isFile
+val healthFirebase = true
 val universalApk = providers.gradleProperty("universalApk").orNull == "true"
 android {
     namespace = "com.mdovideo.rifornimento"
@@ -14,8 +14,8 @@ android {
         applicationId = "com.mdovideo.rifornimento"
         minSdk = 26
         targetSdk = 34
-        versionCode = 177
-        versionName = "1.118"
+        versionCode = 178
+        versionName = "1.119"
         if (!universalApk) {
             ndk { abiFilters.add("arm64-v8a") }
         }
