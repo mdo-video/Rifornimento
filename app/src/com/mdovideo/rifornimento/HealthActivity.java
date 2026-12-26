@@ -32,7 +32,7 @@ public class HealthActivity extends ThemedActivity {
         if(localState==HealthLocalAi.State.UNTRUSTED)return;
         String pkg=localState==HealthLocalAi.State.MISSING?"it.mdovideo.store":HealthLocalAi.PACKAGE;
         Intent launch=getPackageManager().getLaunchIntentForPackage(pkg);
-        if(launch!=null){try{startActivity(launch);return;}catch(ActivityNotFoundException ignored){}}
+        if(launch!=null){try{if(HealthLocalAi.PACKAGE.equals(pkg))startActivityForResult(new Intent().setClassName(pkg,"it.mdovideo.ai.MainActivity"),853);else startActivity(launch);return;}catch(ActivityNotFoundException ignored){}}
         Toast.makeText(this,"Apri MDO App Store e installa MDO AI, poi autorizza Rifornimento.",Toast.LENGTH_LONG).show();
     }
     private String date(long at){return new SimpleDateFormat("d MMM yyyy · HH:mm",Locale.ITALY).format(new Date(at));}
@@ -70,7 +70,7 @@ public class HealthActivity extends ThemedActivity {
         LinearLayout gemini=Ui.card(this);gemini.addView(Ui.heading(this,"Gemini online",17));
         boolean configured=cloudState==HealthLocalAi.CloudState.READY;
         gemini.addView(Ui.text(this,HealthLocalAi.cloudDescription(cloudState),13,Ui.MUTED),Ui.wide(this,6));
-        Button cloud=Ui.button(this,"Analizza con Gemini",Ui.FILLED);
+        Button cloud=Ui.button(this,"Analisi automatica · Gemini / Gemma",Ui.FILLED);
         cloud.setEnabled(configured&&!asking&&!events.isEmpty());cloud.setOnClickListener(v->confirmAnalysis());gemini.addView(cloud,Ui.wide(this,8));
         if(!configured&&cloudState!=HealthLocalAi.CloudState.CHECKING&&cloudState!=HealthLocalAi.CloudState.UNTRUSTED){
             Button setupCloud=Ui.button(this,cloudState==HealthLocalAi.CloudState.MISSING||cloudState==HealthLocalAi.CloudState.NEEDS_UPDATE?"Apri MDO Store":"Apri MDO AI",Ui.OUTLINED);
@@ -105,7 +105,7 @@ public class HealthActivity extends ThemedActivity {
         if(cloudState==HealthLocalAi.CloudState.UNTRUSTED)return;
         String pkg=(cloudState==HealthLocalAi.CloudState.MISSING||cloudState==HealthLocalAi.CloudState.NEEDS_UPDATE)?"it.mdovideo.store":HealthLocalAi.PACKAGE;
         Intent launch=getPackageManager().getLaunchIntentForPackage(pkg);
-        if(launch!=null){try{startActivity(launch);return;}catch(ActivityNotFoundException ignored){}}
+        if(launch!=null){try{if(HealthLocalAi.PACKAGE.equals(pkg))startActivityForResult(new Intent().setClassName(pkg,"it.mdovideo.ai.MainActivity"),853);else startActivity(launch);return;}catch(ActivityNotFoundException ignored){}}
         Toast.makeText(this,"Apri MDO AI o aggiornalo da MDO Store.",Toast.LENGTH_LONG).show();
     }
     private void allowNotifications(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},701);}
@@ -124,7 +124,7 @@ public class HealthActivity extends ThemedActivity {
     private void confirmAnalysis(){
         if(asking||cloudState!=HealthLocalAi.CloudState.READY)return;
         final String report=HealthStore.report(this,vehicle);final String id=vehicle;
-        new AlertDialog.Builder(this).setTitle("Inviare dati a Gemini?").setMessage("Saranno inviati a Google solo i dati tecnici mostrati qui. Nessuna posizione, targa, VIN o account. Il risultato non è una diagnosi e non modifica il monitoraggio locale.\n\n"+report)
+        new AlertDialog.Builder(this).setTitle("Inviare dati a Gemini?").setMessage("Con la modalità automatica, MDO AI può inviare a Google solo i dati tecnici mostrati qui. Se Gemini non è disponibile, usa Gemma offline. Nessuna posizione, targa o VIN. Il risultato non è una diagnosi.\n\n"+report)
             .setNegativeButton("Annulla",null).setPositiveButton("Invia analisi",(d,w)->ask(id,report)).show();
     }
     private void ask(String id,String report){
@@ -134,6 +134,6 @@ public class HealthActivity extends ThemedActivity {
         int count=day.equals(p.getString("day",""))?p.getInt("count",0):0;
         if(count>=3){Toast.makeText(this,"Limite locale di 3 analisi giornaliere raggiunto",Toast.LENGTH_LONG).show();return;}
         p.edit().putString("day",day).putInt("count",count+1).apply();asking=true;build();
-        HealthLocalAi.askCloud(this,report,(answer,error)->runOnUiThread(()->finishAnalysis(id,"MDO AI · Gemini online",answer,error)));
+        HealthLocalAi.askAuto(this,report,(answer,engine,error)->runOnUiThread(()->finishAnalysis(id,"MDO AI · "+("Gemini".equals(engine)?"Gemini online":"Gemma offline"),answer,error)));
     }
 }
