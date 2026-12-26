@@ -11,19 +11,22 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class HealthActivity extends ThemedActivity {
-    private String vehicle;private boolean asking, importing;
-    private static final int REQUEST_FIREBASE=702;
+    private String vehicle;private boolean asking;
+    private HealthLocalAi.CloudState cloudState=HealthLocalAi.CloudState.CHECKING;
     private HealthLocalAi.State localState=HealthLocalAi.State.CHECKING;
     @Override public void onCreate(Bundle b){
         super.onCreate(b);vehicle=b==null?getIntent().getStringExtra("vehicle"):b.getString("vehicle");
         if(!Garage.ids(this).contains(vehicle))vehicle=Garage.active(this);
+        // Remove the superseded per-app Firebase client configuration; MDO AI owns it now.
+        getSharedPreferences("health_firebase_config",MODE_PRIVATE).edit().clear().apply();
     }
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("vehicle",vehicle);}
     @Override public void onResume(){super.onResume();build();refreshLocal();}
     private void refreshLocal(){
         if(asking)return;
-        localState=HealthLocalAi.State.CHECKING;build();
+        localState=HealthLocalAi.State.CHECKING;cloudState=HealthLocalAi.CloudState.CHECKING;build();
         HealthLocalAi.status(this,state->runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){localState=state;build();}}));
+        HealthLocalAi.cloudStatus(this,state->runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){cloudState=state;build();}}));
     }
     private void openLocalSetup(){
         if(localState==HealthLocalAi.State.UNTRUSTED)return;
@@ -65,13 +68,15 @@ public class HealthActivity extends ThemedActivity {
         }
         if(localState!=HealthLocalAi.State.READY&&!asking){Button retry=Ui.button(this,"Verifica collegamento",Ui.TEXT_ONLY);retry.setOnClickListener(v->refreshLocal());ai.addView(retry,Ui.wide(this,4));}
         LinearLayout gemini=Ui.card(this);gemini.addView(Ui.heading(this,"Gemini online",17));
-        boolean configured=HealthGemini.available(this);
-        gemini.addView(Ui.text(this,configured?"Configurazione presente · richiede Internet e quota Firebase":"Da configurare · piano gratuito Firebase Spark",13,Ui.MUTED),Ui.wide(this,6));
+        boolean configured=cloudState==HealthLocalAi.CloudState.READY;
+        gemini.addView(Ui.text(this,HealthLocalAi.cloudDescription(cloudState),13,Ui.MUTED),Ui.wide(this,6));
         Button cloud=Ui.button(this,"Analizza con Gemini",Ui.FILLED);
-        cloud.setEnabled(configured&&!asking&&!importing&&!events.isEmpty());cloud.setOnClickListener(v->confirmAnalysis());gemini.addView(cloud,Ui.wide(this,8));
-        Button setupCloud=Ui.button(this,importing?"Importazione…":configured?"Modifica configurazione":"Configura Gemini",Ui.OUTLINED);
-        setupCloud.setEnabled(!asking&&!importing);setupCloud.setOnClickListener(v->setupGemini());gemini.addView(setupCloud,Ui.wide(this,6));
-        if(configured){Button remove=Ui.button(this,"Rimuovi configurazione importata",Ui.TEXT_ONLY);remove.setEnabled(!asking&&!importing);remove.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Rimuovere la configurazione Gemini importata?").setNegativeButton("Annulla",null).setPositiveButton("Rimuovi",(d,w)->{HealthGemini.clearConfig(this);build();}).show());gemini.addView(remove,Ui.wide(this,4));}
+        cloud.setEnabled(configured&&!asking&&!events.isEmpty());cloud.setOnClickListener(v->confirmAnalysis());gemini.addView(cloud,Ui.wide(this,8));
+        if(!configured&&cloudState!=HealthLocalAi.CloudState.CHECKING&&cloudState!=HealthLocalAi.CloudState.UNTRUSTED){
+            Button setupCloud=Ui.button(this,cloudState==HealthLocalAi.CloudState.MISSING||cloudState==HealthLocalAi.CloudState.NEEDS_UPDATE?"Apri MDO Store":"Apri MDO AI",Ui.OUTLINED);
+            setupCloud.setEnabled(!asking);setupCloud.setOnClickListener(v->openCloudSetup());gemini.addView(setupCloud,Ui.wide(this,6));
+            Button retry=Ui.button(this,"Verifica collegamento",Ui.TEXT_ONLY);retry.setOnClickListener(v->refreshLocal());gemini.addView(retry,Ui.wide(this,4));
+        }
         gemini.addView(Ui.text(this,"I dati tecnici vengono inviati a Google solo dopo conferma. MDO AI e il monitoraggio locale restano indipendenti.",12,Ui.MUTED),Ui.wide(this,6));
         Button export=Ui.button(this,"Condividi report tecnico",Ui.OUTLINED);export.setEnabled(!events.isEmpty());export.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Condividere report?").setMessage("Il report contiene solo osservazioni tecniche senza targa, VIN, GPS o identificativi. Scegli tu il destinatario.").setNegativeButton("Annulla",null).setPositiveButton("Condividi",(d,w)->{Intent i=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,HealthStore.report(this,vehicle));startActivity(Intent.createChooser(i,"Condividi report"));}).show());ai.addView(export,Ui.wide(this,6));
         String answer=HealthStore.prefs(this,vehicle).getString("ai_answer","");
@@ -96,21 +101,12 @@ public class HealthActivity extends ThemedActivity {
         body.addView(Ui.text(this,"Controlli disponibili: refrigerante, tensione ECU, correzione breve B1, oscillazione del minimo a freddo con pedale rilevato. Le soglie sono indicative; non esegue scritture OBD né legge DTC.",12,Ui.MUTED),Ui.wide(this,12));
         page.setNavigation(4);
     }
-    private void setupGemini(){
-        new AlertDialog.Builder(this).setTitle("Configura Gemini")
-            .setMessage("1. Apri Firebase e crea un progetto Spark senza fatturazione.\n2. Registra l'app Android com.mdovideo.rifornimento.\n3. Abilita AI Logic con Gemini Developer API e App Check Play Integrity per app distribuite fuori Play Store.\n4. Scarica google-services.json e importalo qui. Non inserire chiavi Gemini o service account.")
-            .setNegativeButton("Annulla",null)
-            .setNeutralButton("Apri Firebase",(d,w)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://console.firebase.google.com/")));}catch(ActivityNotFoundException e){Toast.makeText(this,"Apri console.firebase.google.com",Toast.LENGTH_LONG).show();}})
-            .setPositiveButton("Importa file",(d,w)->{try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),REQUEST_FIREBASE);}catch(ActivityNotFoundException e){Toast.makeText(this,"Nessun gestore file disponibile",Toast.LENGTH_LONG).show();}}).show();
-    }
-    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
-        super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode!=REQUEST_FIREBASE||resultCode!=RESULT_OK||data==null||data.getData()==null||asking||importing)return;
-        importing=true;build();final android.net.Uri uri=data.getData();
-        new Thread(()->{
-            String error=HealthGemini.importConfig(getApplicationContext(),uri);
-            runOnUiThread(()->{importing=false;if(!isFinishing()&&!isDestroyed()){Toast.makeText(this,error==null?"Configurazione importata. Puoi provare Gemini.":error,Toast.LENGTH_LONG).show();build();}});
-        },"firebase-config-import").start();
+    private void openCloudSetup(){
+        if(cloudState==HealthLocalAi.CloudState.UNTRUSTED)return;
+        String pkg=(cloudState==HealthLocalAi.CloudState.MISSING||cloudState==HealthLocalAi.CloudState.NEEDS_UPDATE)?"it.mdovideo.store":HealthLocalAi.PACKAGE;
+        Intent launch=getPackageManager().getLaunchIntentForPackage(pkg);
+        if(launch!=null){try{startActivity(launch);return;}catch(ActivityNotFoundException ignored){}}
+        Toast.makeText(this,"Apri MDO AI o aggiornalo da MDO Store.",Toast.LENGTH_LONG).show();
     }
     private void allowNotifications(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},701);}
     private void askLocal(){
@@ -126,7 +122,7 @@ public class HealthActivity extends ThemedActivity {
         if(!isFinishing()&&!isDestroyed()){if(error!=null)Toast.makeText(this,error,Toast.LENGTH_LONG).show();build();if(error!=null&&engine.startsWith("MDO AI"))refreshLocal();}
     }
     private void confirmAnalysis(){
-        if(asking||!HealthGemini.available(this))return;
+        if(asking||cloudState!=HealthLocalAi.CloudState.READY)return;
         final String report=HealthStore.report(this,vehicle);final String id=vehicle;
         new AlertDialog.Builder(this).setTitle("Inviare dati a Gemini?").setMessage("Saranno inviati a Google solo i dati tecnici mostrati qui. Nessuna posizione, targa, VIN o account. Il risultato non è una diagnosi e non modifica il monitoraggio locale.\n\n"+report)
             .setNegativeButton("Annulla",null).setPositiveButton("Invia analisi",(d,w)->ask(id,report)).show();
@@ -138,6 +134,6 @@ public class HealthActivity extends ThemedActivity {
         int count=day.equals(p.getString("day",""))?p.getInt("count",0):0;
         if(count>=3){Toast.makeText(this,"Limite locale di 3 analisi giornaliere raggiunto",Toast.LENGTH_LONG).show();return;}
         p.edit().putString("day",day).putInt("count",count+1).apply();asking=true;build();
-        HealthGemini.ask(this,report,(answer,error)->runOnUiThread(()->finishAnalysis(id,"Gemini online",answer,error)));
+        HealthLocalAi.askCloud(this,report,(answer,error)->runOnUiThread(()->finishAnalysis(id,"MDO AI · Gemini online",answer,error)));
     }
 }
