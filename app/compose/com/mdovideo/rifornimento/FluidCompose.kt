@@ -80,21 +80,39 @@ object FluidCompose {
             }
         }
     }
-    @JvmStatic fun actions(context:Context,trip:Runnable,stats:Runnable,garage:Runnable):View = view(context) {
+    @JvmStatic fun actions(context:Context,trip:Runnable,garage:Runnable,history:Runnable):View = view(context) {
         val cs=MaterialTheme.colorScheme
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            listOf(Triple("Viaggio","Pianifica le soste",trip),Triple("Garage","Auto e serbatoi",garage)).forEachIndexed { index,item ->
-                val color=if(index==0)cs.primary else if(Ui.light)Color(0xFF305DA8) else Color(0xFF9AD4EC)
-                val base=if(Ui.light)color.copy(alpha=.12f) else if(index==0)Color(0xFF204D39) else Color(0xFF234655)
-                val shape=RoundedCornerShape(24.dp)
-                Column(Modifier.weight(1f).clip(shape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(base,cs.surface)))
-                    .clickable(role=Role.Button){item.third.run()}.heightIn(min=132.dp).padding(16.dp),verticalArrangement=Arrangement.SpaceBetween){
-                    Icon(painterResource(if(index==0)R.drawable.i_route else R.drawable.i_car),null,tint=color,modifier=Modifier.size(28.dp))
-                    Column{
-                        Text(item.first,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Medium,color=cs.onSurface)
-                        Text(item.second,style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
-                    }
+        val garageTint=if(Ui.light)Color(0xFF305DA8) else Color(0xFF9AD4EC)
+        val tripBase=if(Ui.light)cs.primary.copy(alpha=.12f) else Color(0xFF204D39)
+        val garageBase=if(Ui.light)garageTint.copy(alpha=.12f) else Color(0xFF234655)
+        val historyTint=if(Ui.light)Color(0xFF356D57) else Color(0xFF9AD9B9)
+        val historyBase=if(Ui.light)historyTint.copy(alpha=.12f) else Color(0xFF24493E)
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight().heightIn(min=132.dp).clip(RoundedCornerShape(24.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(tripBase,cs.surface)))
+                .clickable(role=Role.Button){trip.run()}.padding(16.dp),verticalArrangement=Arrangement.SpaceBetween){
+                Icon(painterResource(R.drawable.i_route),null,tint=cs.primary,modifier=Modifier.size(28.dp))
+                Column{
+                    Text("Viaggio",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Medium,color=cs.onSurface)
+                    Text("Pianifica le soste",style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
                 }
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                CompactAction(Modifier.weight(1f).fillMaxWidth(),"Garage","Auto e serbatoi",R.drawable.i_car,garageTint,garageBase,garage)
+                CompactAction(Modifier.weight(1f).fillMaxWidth(),"Cronologia","Viaggi OBD",R.drawable.i_history,historyTint,historyBase,history)
+            }
+        }
+    }
+    @Composable private fun CompactAction(modifier:Modifier,title:String,subtitle:String,icon:Int,tint:Color,base:Color,action:Runnable){
+        val cs=MaterialTheme.colorScheme
+        Row(modifier.heightIn(min=64.dp).clip(RoundedCornerShape(20.dp))
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(base,cs.surface)))
+            .clickable(role=Role.Button){action.run()}.padding(horizontal=12.dp,vertical=10.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Icon(painterResource(icon),null,tint=tint,modifier=Modifier.size(23.dp))
+            Column(Modifier.weight(1f)){
+                Text(title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Medium,color=cs.onSurface)
+                Text(subtitle,style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
             }
         }
     }

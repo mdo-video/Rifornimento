@@ -91,9 +91,6 @@ public class TripActivity extends ThemedActivity {
     private TripRouting.Place chosenOrigin,chosenDestination;
     private void build(){
         Ui.Page page=Ui.page(this,"Pianifica viaggio",false);
-        LinearLayout tabs=Ui.row(this);tabs.addView(Ui.chip(this,"Pianifica",true));
-        TextView obdTab=Ui.chip(this,"Storico OBD",false);obdTab.setOnClickListener(v->startActivity(new Intent(this,ObdTripsActivity.class)));
-        tabs.addView(obdTab);page.content.addView(tabs);
         LinearLayout[] panes=Ui.split(page.content,.43f);
         LinearLayout c=panes[0],plan=panes[1];
         tripForm=Ui.column(this);c.addView(tripForm);

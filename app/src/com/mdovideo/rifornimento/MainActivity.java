@@ -1116,7 +1116,7 @@ public class MainActivity extends ThemedActivity {
         if(!dual&&!ObdAutoService.address(this,Garage.active(this)).isEmpty())c.addView(Ui.text(this,Prefs.rangeSource(this,fuel),12,Ui.MUTED),Ui.wide(this,3));
         if(dual&&!Prefs.completeRange(this))c.addView(Ui.text(this,"Autonomia parziale: verifica i serbatoi nel Garage.",12,Ui.WARNING),Ui.wide(this,4));
         if(range==0)c.addView(Ui.text(this,"Autonomia esaurita secondo i livelli indicati.",13,Ui.DANGER),Ui.wide(this,4));
-        c.addView(FluidCompose.actions(this,()->{Intent i=new Intent(this,TripActivity.class);attachTripLocation(i);startActivity(i);},()->startActivity(new Intent(this,HistoryActivity.class)),()->startActivity(new Intent(this,GarageActivity.class))),Ui.wide(this,12));
+        c.addView(FluidCompose.actions(this,()->{Intent i=new Intent(this,TripActivity.class);attachTripLocation(i);startActivity(i);},()->startActivity(new Intent(this,GarageActivity.class)),()->startActivity(new Intent(this,ObdTripsActivity.class))),Ui.wide(this,12));
         double budget=Prefs.budget(this);
         if(data!=null){
             double ref=Fuel.referencePrice(data,fuel),qty=Fuel.comparisonQuantity(budget,ref,Prefs.tankCapacity(this),Prefs.fillLevel(this),isFullTank()),cons=Prefs.consumption(this);
@@ -1207,8 +1207,8 @@ public class MainActivity extends ThemedActivity {
             col.addView(Ui.heading(this,"Accesso rapido",18),Ui.wide(this,18));
         }else { col.addView(log,Ui.wide(this,12));col.addView(Ui.heading(this,"Accesso rapido",17),Ui.wide(this,16)); }
         col.addView(FluidCompose.actions(this,()->{Intent intent=new Intent(this,TripActivity.class);attachTripLocation(intent);startActivity(intent);},
-            ()->{Intent intent=new Intent(this,HistoryActivity.class);intent.putExtra("open_statistics",true);startActivity(intent);},
-            ()->startActivity(new Intent(this,GarageActivity.class))),Ui.wide(this,12));
+            ()->startActivity(new Intent(this,GarageActivity.class)),
+            ()->startActivity(new Intent(this,ObdTripsActivity.class))),Ui.wide(this,12));
         // Compact secondary content: keep the mockup's vehicle controls as the Home focus.
         LinearLayout expenses=Ui.card(this);
         List<History.Entry> entries=Prefs.history(this);double month=History.month(entries,System.currentTimeMillis(),0);
