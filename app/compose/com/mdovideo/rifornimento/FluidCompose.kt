@@ -100,10 +100,10 @@ object FluidCompose {
     }
     @JvmStatic fun navigation(context:Context,tab:Int,change:IntConsumer):View = view(context) {
         val cs=MaterialTheme.colorScheme
-        val icons=listOf(R.drawable.i_home,R.drawable.i_fuel,R.drawable.i_route,R.drawable.i_settings)
+        val icons=listOf(R.drawable.i_home,R.drawable.i_fuel,R.drawable.i_route,R.drawable.i_health,R.drawable.i_settings)
         FluidEngine.Panel(Modifier.fillMaxWidth(),radius=32.dp) {
             Row(Modifier.fillMaxWidth().padding(7.dp),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                listOf("Home","Rifornimenti","Viaggi","Altro").forEachIndexed { index,label ->
+                listOf("Home","Rifornimenti","Viaggi","Salute","Altro").forEachIndexed { index,label ->
                     val active=index==tab
                     val tint=if(active)cs.primary else cs.onSurfaceVariant
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(21.dp)).clickable(role=Role.Tab){change.accept(index)}
