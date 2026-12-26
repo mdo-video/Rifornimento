@@ -243,10 +243,10 @@ final class Ui {
     static void navigation(final Activity a, LinearLayout parent, int selected) {navigation(a,parent,selected,false);}
     private static void navigation(final Activity a, LinearLayout parent, int selected,boolean rail) {
         if(!rail && a instanceof ThemedActivity){
-            final int tab=selected==0?0:selected==1?1:selected==3?2:3;
+            final int tab=selected==0?0:selected==1?1:selected==3?2:selected==4?3:4;
             parent.addView(FluidCompose.navigation(a,tab,dest->{
                 if(dest==tab&&!(a instanceof GarageActivity))return;
-                Class<?> target=dest==0?MainActivity.class:dest==1?HistoryActivity.class:dest==2?TripActivity.class:SettingsActivity.class;
+                Class<?> target=dest==0?MainActivity.class:dest==1?HistoryActivity.class:dest==2?TripActivity.class:dest==3?HealthActivity.class:SettingsActivity.class;
                 android.content.Intent intent=new android.content.Intent(a,target);
                 if(dest==0)intent.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP|android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 if(dest==2&&a instanceof MainActivity)((MainActivity)a).attachTripLocation(intent);
@@ -261,9 +261,9 @@ final class Ui {
         LinearLayout nav=rail?column(a):row(a);nav.setGravity(Gravity.CENTER);
         panel.addView(nav,new LinearLayout.LayoutParams(-1,-2));
         a.getWindow().setNavigationBarColor(light&&android.os.Build.VERSION.SDK_INT<26?Color.BLACK:SURFACE);
-        String[] names={"Home","Rifornimenti","Viaggi","Altro"};
-        int[] icons={R.drawable.i_home,R.drawable.i_fuel,R.drawable.i_route,R.drawable.i_settings};
-        final int tab=selected==0?0:selected==1?1:selected==3?2:3;
+        String[] names={"Home","Rifornimenti","Viaggi","Salute","Altro"};
+        int[] icons={R.drawable.i_home,R.drawable.i_fuel,R.drawable.i_route,R.drawable.i_health,R.drawable.i_settings};
+        final int tab=selected==0?0:selected==1?1:selected==3?2:selected==4?3:4;
         for(int i=0;i<names.length;i++){
             final int dest=i;
             LinearLayout item=column(a);
@@ -289,7 +289,7 @@ final class Ui {
             item.setBackground(ripple(null,shape(a,Color.WHITE,20)));
             item.setOnClickListener(new View.OnClickListener(){public void onClick(View view){
                 if(dest==tab&&!(a instanceof GarageActivity))return;
-                Class<?> target=dest==0?MainActivity.class:dest==1?HistoryActivity.class:dest==2?TripActivity.class:SettingsActivity.class;
+                Class<?> target=dest==0?MainActivity.class:dest==1?HistoryActivity.class:dest==2?TripActivity.class:dest==3?HealthActivity.class:SettingsActivity.class;
                 android.content.Intent intent=new android.content.Intent(a,target);
                 if(dest==0)intent.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP|android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 if(dest==2&&a instanceof MainActivity)((MainActivity)a).attachTripLocation(intent);
