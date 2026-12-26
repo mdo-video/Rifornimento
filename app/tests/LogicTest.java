@@ -44,6 +44,18 @@ public class LogicTest {
         check(Math.abs(Fuel.comparisonQuantity(100,2,35,25,false)-26.25)<1e-9,"capacity limit");
         check(Math.abs(Fuel.comparisonQuantity(20,2,35,25,true)-26.25)<1e-9,"full tank volume");
         check(Fuel.comparisonQuantity(20,2,35,100,true)==0,"already full");
+        check(Fuel.priceOnlyRequired(Fuel.comparisonQuantity(20,2,35,100,true),6),"full tank switches to price browsing");
+        check(Fuel.priceOnlyRequired(10,0),"unknown consumption switches to prices");
+        check(!Fuel.priceOnlyRequired(10,6),"normal personalised comparison remains unchanged");
+        second.air=3;
+        List<Fuel.Option> prices=Fuel.priceOptions(d,0,Fuel.AUTO);
+        check(prices.size()==2&&prices.get(0).s==second&&prices.get(0).price==1.6,"unit price ranking independent of tank and trip");
+        check(Double.isNaN(prices.get(0).total),"don't manufacture total cost for other cars");
+        check(Fuel.priceOptions(d,0,Fuel.FULL).get(0).mode==Fuel.FULL,"browse served");
+        second.price[1][Fuel.SELF]=1.5;
+        check(Fuel.priceOptions(d,1,Fuel.AUTO).size()==1&&Fuel.priceOptions(d,1,Fuel.AUTO).get(0).s==second,"browse another fuel");
+        second.air=26;
+        check(Fuel.priceOptions(d,0,Fuel.AUTO).size()==1,"browse radius");
         check(Fuel.comparisonQuantity(20,2,0,-1,false)==10,"no capacity");
         check(Math.abs(Fuel.dynamicThreshold(20)-.20)<1e-9,"dynamic threshold 20");
         check(Math.abs(Fuel.dynamicThreshold(80)-.80)<1e-9,"dynamic threshold 80");
