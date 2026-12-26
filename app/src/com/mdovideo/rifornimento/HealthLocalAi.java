@@ -119,4 +119,22 @@ final class HealthLocalAi {
             catch(Exception e){cb.result(null,"Gemini non disponibile. Riprova da MDO AI.");}
         });
     }
+    interface AutoCallback { void result(String answer,String engine,String error); }
+    static void askAuto(Context c,String report,AutoCallback cb){
+        Context ctx=c.getApplicationContext();
+        WORK.execute(()->{
+            State trust=verify(ctx);
+            if(trust!=State.READY){cb.result(null,null,description(trust));return;}
+            try{
+                Bundle args=new Bundle();args.putString("prompt",HealthAiPrompt.build(report));
+                Bundle status=ctx.getContentResolver().call(URI,"status",null,null);
+                boolean modern=status!=null&&status.getInt("protocol",1)>=2;
+                Bundle result=ctx.getContentResolver().call(URI,modern?"generate_auto":"generate",null,args);
+                String answer=result==null?null:result.getString("text");
+                if(answer==null||answer.trim().isEmpty())cb.result(null,null,result==null?"MDO AI non disponibile.":result.getString("error","Analisi non disponibile."));
+                else cb.result(answer.trim(),modern?result.getString("engine","Gemma"):"Gemma",null);
+            }catch(SecurityException e){cb.result(null,null,description(State.UNAUTHORIZED));}
+            catch(Exception e){cb.result(null,null,"MDO AI non raggiungibile. Riprova.");}
+        });
+    }
 }
