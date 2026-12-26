@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.3.21"
     id("org.jetbrains.kotlin.plugin.compose") version "2.3.21"
 }
+// The store release is optimized for the user's ARM64 phones/tablets.
+// A separate compatibility build is available with -PuniversalApk=true.
+val universalApk = providers.gradleProperty("universalApk").orNull == "true"
 android {
     namespace = "com.mdovideo.rifornimento"
     compileSdk = 36
@@ -10,8 +13,11 @@ android {
         applicationId = "com.mdovideo.rifornimento"
         minSdk = 26
         targetSdk = 34
-        versionCode = 174
-        versionName = "1.115"
+        versionCode = 175
+        versionName = "1.116"
+        if (!universalApk) {
+            ndk { abiFilters.add("arm64-v8a") }
+        }
     }
     sourceSets {
         getByName("main") {
@@ -40,4 +46,5 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.activity:activity-compose:1.9.2")
 }
+
 
