@@ -171,8 +171,9 @@ public class SettingsActivity extends ThemedActivity {
         }}),Ui.wide(this,4));
         col=group(right,"Dati personali","Backup e ripristino",R.drawable.i_history);
         col.addView(Ui.settingRow(this,R.drawable.i_history,"Backup e ripristino","Esporta o trasferisci garage, storico e preferenze",0,null,new View.OnClickListener(){public void onClick(View v){startActivity(new Intent(SettingsActivity.this,BackupActivity.class));}}),Ui.wide(this,4));
-        col=group(right,"AI locale","Gemma 4 · testo, foto e calcoli",R.drawable.i_settings);
-        col.addView(Ui.settingRow(this,R.drawable.i_settings,"AI Vision e assistente","Modello offline opzionale · nessuna chiave API",0,null,v->startActivity(new Intent(SettingsActivity.this,LocalAiActivity.class))),Ui.wide(this,4));
+        col=group(right,"Salute e intelligenza artificiale","OBD · MDO AI offline · Gemini online",R.drawable.i_health);
+        col.addView(Ui.settingRow(this,R.drawable.i_health,"Salute veicolo","Bacheca anomalie, notifiche e analisi AI",0,null,v->startActivity(new Intent(SettingsActivity.this,HealthActivity.class))),Ui.wide(this,4));
+        col.addView(Ui.settingRow(this,R.drawable.i_settings,"Visione avanzata (facoltativa)","Gemma 4 separato · solo se desideri analisi foto offline",0,null,v->startActivity(new Intent(SettingsActivity.this,LocalAiActivity.class))),Ui.wide(this,4));
         // ---- App ----
         col=group(right,"Applicazione","Aggiornamenti e diagnostica",R.drawable.i_settings);
         col.addView(Ui.settingRow(this,R.drawable.i_update,"Notifiche aggiornamenti",UpdateJob.allowed(this)?"Attive · controllo ogni 15 min circa":"Disattivate · tocca per abilitarle",0,null,new View.OnClickListener(){public void onClick(View v){Intent i=new Intent("android.settings.APP_NOTIFICATION_SETTINGS");i.putExtra("android.provider.extra.APP_PACKAGE",getPackageName());try{startActivity(i);}catch(Exception e){startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));}}}),Ui.wide(this,4));
