@@ -99,7 +99,7 @@ object FluidCompose {
             }
             Column(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 CompactAction(Modifier.weight(1f).fillMaxWidth(),"Garage","Auto e serbatoi",R.drawable.i_car,garageTint,garageBase,garage)
-                CompactAction(Modifier.weight(1f).fillMaxWidth(),"Cronologia","Viaggi OBD",R.drawable.i_history,historyTint,historyBase,history)
+                CompactAction(Modifier.weight(1f).fillMaxWidth(),"Cronologia","Viaggi e consumi",R.drawable.i_history,historyTint,historyBase,history)
             }
         }
     }

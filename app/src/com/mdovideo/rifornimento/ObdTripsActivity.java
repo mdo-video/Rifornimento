@@ -64,7 +64,7 @@ public class ObdTripsActivity extends ThemedActivity {
     }
     private void build(){
         List<String> ids=Garage.ids(this);if(!ids.contains(vehicle))vehicle=Garage.active(this);
-        Ui.Page page=Ui.page(this,"Cronologia viaggi",true);
+        Ui.Page page=Ui.page(this,"Viaggi e consumi",true);
         LinearLayout filters=Ui.row(this);
         Button car=Ui.button(this,Garage.title(this,vehicle),Ui.TONAL);
         Button dates=Ui.button(this,PERIODS[period],Ui.OUTLINED);
