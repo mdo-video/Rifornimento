@@ -51,6 +51,15 @@ public class LogicTest {
         List<Fuel.Option> prices=Fuel.priceOptions(d,0,Fuel.AUTO);
         check(prices.size()==2&&prices.get(0).s==second&&prices.get(0).price==1.6,"unit price ranking independent of tank and trip");
         check(Double.isNaN(prices.get(0).total),"don't manufacture total cost for other cars");
+        Fuel.Station distant=new Fuel.Station();distant.air=22.3;distant.price[0][Fuel.SELF]=1.50;d.stations.add(distant);
+        List<Fuel.Option> extended=Fuel.priceOptions(d,0,Fuel.AUTO);
+        check(extended.get(0).s==distant,"unrestricted prices may suggest a station 29 km away");
+        check(Fuel.priceOptionsWithin(extended,5).size()==2,"default radius uses displayed estimated driving kilometres");
+        check(Fuel.priceSuggestion(extended,Fuel.PRICE_RADIUS_DEFAULT_KM).s==second,"reject distant cheapest for nearby suggestion");
+        check(Fuel.priceSuggestion(extended,0).s==distant,"explicitly browse entire area");
+        check(Fuel.priceSuggestion(extended,1).s==st,"if no nearby price, fallback to nearest, not distant cheapest");
+        check(Fuel.priceOptionsWithin(extended,1).isEmpty(),"empty radius accurately reported");
+        d.stations.remove(distant);
         check(Fuel.priceOptions(d,0,Fuel.FULL).get(0).mode==Fuel.FULL,"browse served");
         second.price[1][Fuel.SELF]=1.5;
         check(Fuel.priceOptions(d,1,Fuel.AUTO).size()==1&&Fuel.priceOptions(d,1,Fuel.AUTO).get(0).s==second,"browse another fuel");
