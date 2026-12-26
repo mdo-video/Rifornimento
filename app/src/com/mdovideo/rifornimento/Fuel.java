@@ -436,6 +436,22 @@ final class Fuel {
         return list;
     }
 
+    /** Browsing prices never requires free tank capacity or a known vehicle consumption. */
+    static boolean priceOnlyRequired(double quantity,double consumption){
+        return !(quantity>.001)||!(consumption>0);
+    }
+    /** Sorted by unit price, then distance. Total cost isn't applicable to a generic search. */
+    static List<Option> priceOptions(Dataset d,int fuel,int mode){
+        List<Option> result=options(d,fuel,mode,0,0);
+        result.removeIf(o->!Double.isFinite(o.price)||o.price<=0||!Double.isFinite(o.km)||o.km<0);
+        for(Option o:result)o.total=Double.NaN;
+        result.sort((a,b)->{
+            int price=Double.compare(a.price,b.price);
+            return price!=0?price:Double.compare(a.km,b.km);
+        });
+        return result;
+    }
+
     // Local round trip: selected fuel first, secondary fuel only if needed. Purchase occurs at the station.
     // Unknown range contributes zero; never recommend a station whose estimated legs cannot be covered.
     static List<Option> bifuelOptions(Dataset d,int fuel,int mode,double qty,double cons,int primaryRange,int otherRange,double otherCons,double otherPrice){
