@@ -1,6 +1,8 @@
 package com.mdovideo.rifornimento
 
 import android.content.Context
+import android.net.Uri
+import java.io.ByteArrayOutputStream
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -17,12 +19,50 @@ object HealthGemini {
     private const val APP = "mdo-health"
     private const val MODEL = "gemini-3.5-flash-lite"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private fun config(context: Context): JSONObject? = try {
-        context.assets.open("firebase-health.json").bufferedReader().use { JSONObject(it.readText()) }
-    } catch (_: Exception) { null }
+    private const val PREFS = "health_firebase_config"
+    private const val KEY = "client"
+    private fun config(context: Context): JSONObject? {
+        val imported = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+        if (imported != null) return try { JSONObject(imported) } catch (_: Exception) { null }
+        return try { context.assets.open("firebase-health.json").bufferedReader().use { JSONObject(it.readText()) } }
+        catch (_: Exception) { null }
+    }
     @JvmStatic fun available(context: Context): Boolean = config(context) != null
+    @JvmStatic fun importConfig(context: Context, uri: Uri): String? {
+        try {
+            val bytes = ByteArrayOutputStream()
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val buffer = ByteArray(4096)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    require(bytes.size() + n <= 131072)
+                    bytes.write(buffer, 0, n)
+                }
+            } ?: error("No file")
+            val root = JSONObject(bytes.toString("UTF-8"))
+            require(!root.has("private_key"))
+            val project = root.getJSONObject("project_info")
+            val clients = root.getJSONArray("client")
+            val client = (0 until clients.length()).map { clients.getJSONObject(it) }.firstOrNull {
+                it.getJSONObject("client_info").optJSONObject("android_client_info")?.optString("package_name") == context.packageName
+            } ?: return "Il file non contiene l'app Android com.mdovideo.rifornimento."
+            val normalized = JSONObject()
+                .put("appId", client.getJSONObject("client_info").getString("mobilesdk_app_id"))
+                .put("projectId", project.getString("project_id"))
+                .put("projectNumber", project.getString("project_number"))
+                .put("firebaseClientKey", client.getJSONArray("api_key").getJSONObject(0).getString("current_key"))
+            require(listOf("appId","projectId","projectNumber","firebaseClientKey").all { normalized.getString(it).isNotBlank() })
+            require(normalized.getString("appId").startsWith("1:"+normalized.getString("projectNumber")+":android:"))
+            if (!context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY,normalized.toString()).commit())
+                return "Impossibile salvare la configurazione."
+            return null
+        } catch (_: Exception) { return "File non valido. Seleziona google-services.json scaricato da Firebase." }
+    }
+    @JvmStatic fun clearConfig(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY).apply()
+    }
     @Synchronized private fun app(context: Context): FirebaseApp {
-        FirebaseApp.getApps(context).firstOrNull { it.name == APP }?.let { return it }
         val c = config(context) ?: error("No Firebase configuration")
         val opts = FirebaseOptions.Builder()
             .setApplicationId(c.getString("appId"))
@@ -30,6 +70,10 @@ object HealthGemini {
             .setApiKey(c.getString("firebaseClientKey"))
             .setGcmSenderId(c.getString("projectNumber"))
             .build()
+        FirebaseApp.getApps(context).firstOrNull { it.name == APP }?.let {
+            if (it.options == opts) return it
+            it.delete()
+        }
         val instance = FirebaseApp.initializeApp(context.applicationContext, opts, APP)
         FirebaseAppCheck.getInstance(instance).installAppCheckProviderFactory(
             PlayIntegrityAppCheckProviderFactory.getInstance()
