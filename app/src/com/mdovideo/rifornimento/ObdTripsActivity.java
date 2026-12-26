@@ -73,6 +73,7 @@ public class ObdTripsActivity extends ThemedActivity {
         car.setOnClickListener(v->{String[] names=new String[ids.size()];for(int i=0;i<names.length;i++)names[i]=Garage.title(this,ids.get(i));choose("Veicolo",names,ids.indexOf(vehicle),i->{vehicle=ids.get(i);limit=60;build();});});
         dates.setOnClickListener(v->choose("Periodo",PERIODS,period,i->{if(i==5)chooseCustom();else{period=i;limit=60;build();}}));
         page.content.addView(filters);
+        Button health=Ui.button(this,"Salute veicolo",Ui.TONAL);health.setOnClickListener(v->startActivity(new android.content.Intent(this,HealthActivity.class).putExtra("vehicle",vehicle)));page.content.addView(health,Ui.wide(this,8));
         if(period==5)page.content.addView(Ui.text(this,date(customFrom,"d MMM yyyy")+" – "+date(customTo-1,"d MMM yyyy"),13,Ui.MUTED),Ui.wide(this,6));
         live=null;hadLive=false;
         try{

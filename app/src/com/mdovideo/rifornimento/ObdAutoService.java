@@ -73,6 +73,7 @@ public final class ObdAutoService extends Service {
             else if(BluetoothAdapter.ACTION_STATE_CHANGED.equals(action)&&intent.getIntExtra(BluetoothAdapter.EXTRA_STATE,-1)==BluetoothAdapter.STATE_ON&&!stopped&&!busy){h.removeCallbacks(tick);scheduled=false;seek();}
         }
     };
+    private final HealthMonitor healthMonitor=new HealthMonitor();
     private final ObdFuelGuard fuelGuard=new ObdFuelGuard();
     private final ObdRange obdRange=new ObdRange();
     private String rangeProfile="";
@@ -348,6 +349,7 @@ public final class ObdAutoService extends Service {
         failures=0;hadLive=true;burstStart=0;quietUntil=0;discovered=false;getSystemService(NotificationManager.class).cancel(NOTICE+1);
         syncVehicle(data);
         recordTrip(data);
+        if(!oneShot)healthMonitor.inspect(this,vehicle,data);
         ObdSnapshot fresh=ObdSnapshotStore.capture(data);
         if(fresh.usable()){
             sessionSnapshot=ObdSnapshot.merge(sessionSnapshot,fresh);
@@ -440,6 +442,7 @@ public final class ObdAutoService extends Service {
         ObdSnapshotStore.write(this,vehicle,sessionSnapshot);savedStates.remove(vehicle);persistedAt=SystemClock.elapsedRealtime();
     }
     private void failed(String reason){
+        healthMonitor.reset();
         tripDisconnected();
         flushSnapshot();
         busy=false;failures++;phase=ObdStatus.Stage.ERROR;fuelGuard.reset();obdRange.reset();
@@ -464,6 +467,7 @@ public final class ObdAutoService extends Service {
     }
     private void schedule(long delay){h.removeCallbacks(tick);scheduled=true;nextTickUptime=SystemClock.uptimeMillis()+Math.max(0,delay);h.postAtTime(tick,nextTickUptime);}
     private void cancelProbe(){
+        healthMonitor.reset();
         tripDisconnected();
         h.removeCallbacks(tick);scheduled=false;nextTickUptime=0;stopDiscovery();
         synchronized(lock){generation++;if(socket!=null)socket.close();socket=null;}
@@ -482,4 +486,5 @@ public final class ObdAutoService extends Service {
     }
     @Override public IBinder onBind(Intent intent){return null;}
 }
+
 

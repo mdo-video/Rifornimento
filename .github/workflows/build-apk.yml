@@ -1,7 +1,7 @@
 name: release
 on:
   push:
-    branches: [main, master, feature/viaggi-obd, feature/apk-lean]
+    branches: [main, master, feature/viaggi-obd, feature/apk-lean, feature/obd-health]
     paths-ignore:
       - 'web/**'
       - '.github/workflows/web.yml'
@@ -111,6 +111,8 @@ jobs:
           javac -encoding UTF-8 -d /tmp/obd-test "$PROJ/src/com/mdovideo/rifornimento/ObdRange.java" "$PROJ/tests/ObdRangeTest.java"
           javac -encoding UTF-8 -d /tmp/obd-test "$PROJ/src/com/mdovideo/rifornimento/TripRecorder.java" "$PROJ/tests/TripRecorderTest.java"
           java -cp /tmp/obd-test com.mdovideo.rifornimento.TripRecorderTest
+          javac -encoding UTF-8 -d /tmp/obd-test "$PROJ/src/com/mdovideo/rifornimento/HealthRules.java" "$PROJ/tests/HealthRulesTest.java"
+          java -cp /tmp/obd-test com.mdovideo.rifornimento.HealthRulesTest
           java -cp /tmp/obd-test com.mdovideo.rifornimento.ObdRangeTest
       - name: Test logiche Java
         run: |
@@ -239,6 +241,15 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git hash-object app/compose/com/mdovideo/fluid/FluidEngine.kt)" = "369541862f5ff6cff2c7daedd29226d832153b40"
+      - name: Configura Gemini opzionale
+        env:
+          FIREBASE_CONFIG: ${{ secrets.RIFORNIMENTO_FIREBASE_CONFIG }}
+        run: |
+          if [ -n "$FIREBASE_CONFIG" ]; then
+            python3 "$PROJ/tools/configure_health_firebase.py" "$PROJ/assets/firebase-health.json"
+          else
+            echo "Gemini non configurato; monitoraggio locale attivo"
+          fi
       - name: Compila
         env:
           RIFORNIMENTO_UNIVERSAL_APK: ${{ inputs.universal_apk && 'true' || 'false' }}
@@ -259,8 +270,11 @@ jobs:
           test -n "$OLD"
           test "$OLD" = "$NEW"
           AAPT=$(command -v aapt)
-          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='175' versionName='1.116'"
+          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='176' versionName='1.117'"
           echo "Firma, package e versione compatibili"
+      - name: Verifica compilazione integrazione Gemini
+        if: github.ref == 'refs/heads/feature/obd-health'
+        run: gradle -p "$PROJ" compileReleaseKotlin --no-daemon -PhealthFirebase=true
       - name: APK di prova (branch)
         if: github.ref != 'refs/heads/main' || inputs.universal_apk
         uses: actions/upload-artifact@v4
@@ -328,5 +342,6 @@ jobs:
               gh release create "$TAG" "$PROJ/build/Rifornimento.apk" "$PROJ/build/update.json" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --generate-notes
             fi
           fi
+
 
 

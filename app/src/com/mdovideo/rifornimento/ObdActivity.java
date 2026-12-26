@@ -152,6 +152,7 @@ public class ObdActivity extends ThemedActivity {
         else if(status==null||!status.monitor||stage==ObdStatus.Stage.ERROR||stage==ObdStatus.Stage.IDLE)button(h,"Collega ora",Ui.OUTLINED,()->scan(),!running);
         button(h,"Seleziona modulo associato",Ui.OUTLINED,()->choose(),!running);
         button(h,"Impostazioni Bluetooth",Ui.TEXT_ONLY,()->pair(),!running);c.addView(h);
+        button(c,"Salute veicolo",Ui.FILLED,()->startActivity(new Intent(this,HealthActivity.class).putExtra("vehicle",vehicleId)),true);
         Ui.section(c,"Autonomia stimata");
         LinearLayout rangeCard=Ui.card(this);
         rangeValue=Ui.heading(this,"— km",28);rangeCard.addView(rangeValue,Ui.wide(this,6));
@@ -313,3 +314,4 @@ public class ObdActivity extends ThemedActivity {
         }
     }
 }
+
