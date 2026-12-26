@@ -250,7 +250,7 @@ jobs:
           if [ -n "$FIREBASE_CONFIG" ]; then
             python3 "$PROJ/tools/configure_health_firebase.py" "$PROJ/assets/firebase-health.json"
           else
-            echo "Gemini non configurato; monitoraggio locale attivo"
+            echo "Gemini configurabile in app; monitoraggio locale attivo"
           fi
       - name: Compila
         env:
@@ -272,7 +272,7 @@ jobs:
           test -n "$OLD"
           test "$OLD" = "$NEW"
           AAPT=$(command -v aapt)
-          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='177' versionName='1.118'"
+          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='178' versionName='1.119'"
           echo "Firma, package e versione compatibili"
       - name: Verifica compilazione integrazione Gemini
         if: github.ref == 'refs/heads/feature/obd-health'
