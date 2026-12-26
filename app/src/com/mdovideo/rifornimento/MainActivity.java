@@ -80,9 +80,9 @@ public class MainActivity extends ThemedActivity {
     private boolean comparisonPage=false;
     // Search filters for other people's vehicles do not write to the Garage or the OBD profile.
     private boolean browsePrices=false,browseNearest=false;
-    private int browseFuel=-1,browseMode=-1;
+    private int browseFuel=-1,browseMode=-1,browseRadius=Fuel.PRICE_RADIUS_DEFAULT_KM;
     private void openComparison(){openComparison(false);}
-    private void openComparison(boolean pricesOnly){comparisonPage=true;browsePrices=pricesOnly;browseFuel=-1;browseMode=-1;browseNearest=false;visibleOthers=20;visibleMissing=10;dashboardScroll=null;render();}
+    private void openComparison(boolean pricesOnly){comparisonPage=true;browsePrices=pricesOnly;browseFuel=-1;browseMode=-1;browseRadius=Fuel.PRICE_RADIUS_DEFAULT_KM;browseNearest=false;visibleOthers=20;visibleMissing=10;dashboardScroll=null;render();}
     private void chooseBrowseFuel(int f){browsePrices=true;browseFuel=f;visibleOthers=20;visibleMissing=10;render();}
     @Override public void onBackPressed(){if(comparisonPage){comparisonPage=false;dashboardScroll=null;render();}else super.onBackPressed();}
     private boolean vehicleExpanded, statusExpanded, averagesExpanded;
@@ -1420,9 +1420,11 @@ public class MainActivity extends ThemedActivity {
         return t;
     }
 
-    private View priceRecommendation(Fuel.Option best,int fuel){
+    private View priceRecommendation(Fuel.Option best,int fuel,int radius){
         LinearLayout card=Ui.hero(this);
-        TextView label=Ui.text(this,"Prezzo più basso in zona",12,Ui.SUCCESS);label.setTypeface(Ui.medium());card.addView(label,Ui.wide(this,4));
+        boolean outside=radius>0&&best.km>radius+1e-8;
+        String heading=outside?"Distributore più vicino disponibile":radius>0?"Prezzo più basso entro "+radius+" km":"Prezzo più basso nell'area caricata";
+        TextView label=Ui.text(this,heading,12,outside?Ui.MUTED:Ui.SUCCESS);label.setTypeface(Ui.medium());card.addView(label,Ui.wide(this,4));
         LinearLayout row=Ui.row(this);row.setGravity(Gravity.TOP);
         LinearLayout name=Ui.column(this);name.addView(Ui.heading(this,best.s.title,20));
         String address=readableAddress(best.s.address);if(!address.isEmpty())name.addView(Ui.text(this,address,13,Ui.MUTED),Ui.wide(this,3));
@@ -1434,15 +1436,29 @@ public class MainActivity extends ThemedActivity {
     private void addHomePrices(LinearLayout col,int fuel,int mode){
         List<Fuel.Option> opts=Fuel.priceOptions(data,fuel,mode);
         if(opts.isEmpty()){col.addView(Ui.text(this,"Nessun distributore con prezzo "+Fuel.NAMES[fuel]+" disponibile nella zona.",14,Ui.MUTED),Ui.wide(this,8));return;}
-        col.addView(priceRecommendation(opts.get(0),fuel),Ui.wide(this,8));
-        col.addView(Ui.text(this,"Solo prezzo alla pompa · indipendente dal tuo serbatoio.",12,Ui.MUTED),Ui.wide(this,4));
+        int radius=Fuel.PRICE_RADIUS_DEFAULT_KM;
+        Fuel.Option best=Fuel.priceSuggestion(opts,radius);
+        col.addView(priceRecommendation(best,fuel,radius),Ui.wide(this,8));
+        String note=best.km>radius+1e-8?"Nessun prezzo disponibile entro "+radius+" km. Mostro il più vicino, fuori raggio.":"Solo prezzo alla pompa · indipendente dal tuo serbatoio.";
+        col.addView(Ui.text(this,note,12,Ui.MUTED),Ui.wide(this,4));
         Button all=Ui.button(this,"Vedi tutti i distributori",Ui.TEXT_ONLY);all.setOnClickListener(v->openComparison(true));col.addView(all,Ui.wide(this,4));
     }
     private void addPriceResults(LinearLayout col,int fuel,int mode){
-        List<Fuel.Option> opts=Fuel.priceOptions(data,fuel,mode);
-        if(opts.isEmpty()){col.addView(Ui.text(this,"Nessun prezzo "+Fuel.NAMES[fuel]+" disponibile entro "+(int)Fuel.LOAD_KM+" km.",14,Ui.MUTED),Ui.wide(this,8));return;}
-        Fuel.Option best=opts.get(0);
-        col.addView(priceRecommendation(best,fuel),Ui.wide(this,4));
+        final int[] radii={5,10,15,25,0};
+        String[] radiusLabels={"5 km","10 km","15 km","25 km","Tutta l'area caricata"};
+        int index=0;for(int i=0;i<radii.length;i++)if(radii[i]==browseRadius)index=i;
+        final int selected=index;
+        TextView radiusChip=Ui.chip(this,(browseRadius>0?"Entro "+browseRadius+" km":"Tutta l'area")+" ▾",true);
+        radiusChip.setMinHeight(Ui.dp(this,44));radiusChip.setOnClickListener(v->Ui.choiceSheet(this,"Distanza massima stimata",null,radiusLabels,null,null,selected,(d,n)->{
+            if(n>=0&&n<radii.length){browsePrices=true;browseRadius=radii[n];visibleOthers=20;render();}
+        }));
+        col.addView(radiusChip,Ui.wide(this,4));
+        List<Fuel.Option> all=Fuel.priceOptions(data,fuel,mode);
+        if(all.isEmpty()){col.addView(Ui.text(this,"Nessun prezzo "+Fuel.NAMES[fuel]+" disponibile nell'area caricata.",14,Ui.MUTED),Ui.wide(this,8));return;}
+        List<Fuel.Option> opts=Fuel.priceOptionsWithin(all,browseRadius);
+        Fuel.Option best=Fuel.priceSuggestion(all,browseRadius);
+        col.addView(priceRecommendation(best,fuel,browseRadius),Ui.wide(this,4));
+        if(opts.isEmpty()){col.addView(Ui.text(this,"Nessun prezzo disponibile entro "+browseRadius+" km. Mostro il più vicino fuori raggio; puoi ampliare la distanza.",13,Ui.MUTED),Ui.wide(this,4));return;}
         col.addView(Ui.text(this,"Prezzi alla pompa, senza stime di consumo o costi di viaggio.",12,Ui.MUTED),Ui.wide(this,4));
         if(browseNearest)opts.sort((a,b)->{int distance=Double.compare(a.km,b.km);return distance!=0?distance:Double.compare(a.price,b.price);});
         LinearLayout filters=Ui.row(this);
