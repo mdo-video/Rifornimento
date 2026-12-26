@@ -23,6 +23,5 @@ with zipfile.ZipFile(apk) as z:
     # ARM64 code stays directly loadable from the APK.
     if not universal:
         assert all(z.getinfo(n).compress_type == zipfile.ZIP_STORED for n in natives), "ARM64 native libraries must remain directly loadable"
-        # Firebase AI Logic + App Check add a measured 2.98 MiB to the 38.13 MiB build.
-        assert apk.stat().st_size <= 42 * 1024 * 1024, f"APK exceeds 42 MiB: {apk.stat().st_size}"
+        assert apk.stat().st_size <= 40 * 1024 * 1024, f"APK exceeds 40 MiB: {apk.stat().st_size}"
     print(f"APK {apk.stat().st_size:,} bytes ({apk.stat().st_size / 2**20:.2f} MiB); ABI {', '.join(sorted(abis))}; native AI and OCR intact")
