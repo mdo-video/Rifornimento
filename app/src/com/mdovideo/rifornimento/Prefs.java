@@ -171,11 +171,26 @@ final class Prefs {
         long at=p.getLong("obd_level_at:"+key,0),age=System.currentTimeMillis()-at;
         return at>0&&age>=0&&age<=60000L&&p.getInt("obd_level_value:"+key,-2)==fillLevelFor(c,fuel);
     }
-    static double rangeConsumptionFor(Context c,int fuel){double v=obdAverageFor(c,fuel);return v>0?v:consumptionFor(c,fuel);}
+    private static String tripAverageKey="";
+    private static long tripAverageStamp,tripAverageSize,tripAverageChecked;
+    private static double tripAverageValue;
+    private static synchronized double tripAverageFor(Context c,int fuel){
+        if(supportedFuels(c).length!=1||fuel>1||!supportsFuel(c,fuel))return 0;
+        java.io.File dir=new java.io.File(c.getFilesDir(),"obd_trips/"+Garage.active(c));
+        java.io.File history=new java.io.File(dir,"trips.csv");if(!history.isFile())return 0;
+        String key=dir.getAbsolutePath()+"|"+fuel;long stamp=history.lastModified(),size=history.length(),now=System.currentTimeMillis();
+        if(!key.equals(tripAverageKey)||stamp!=tripAverageStamp||size!=tripAverageSize||now-tripAverageChecked>3600000L||now<tripAverageChecked){
+            double value=Double.NaN;try{value=new TripRecorder(dir).recentMeasuredAverage(now,fuel);}catch(java.io.IOException ignored){}
+            tripAverageKey=key;tripAverageStamp=stamp;tripAverageSize=size;tripAverageChecked=now;
+            tripAverageValue=Double.isFinite(value)&&value>=1&&value<=50?value:0;
+        }
+        return tripAverageValue;
+    }
+    static double rangeConsumptionFor(Context c,int fuel){double v=obdAverageFor(c,fuel);if(v>0)return v;v=tripAverageFor(c,fuel);return v>0?v:consumptionFor(c,fuel);}
     static String rangeSource(Context c,int fuel){
         if(manualRangeFor(c,fuel)>=0)return "Autonomia inserita manualmente";
         boolean live=obdLevelRecent(c,fuel),measured=obdAverageFor(c,fuel)>0;
-        return (live?"Livello OBD recente":"Livello salvato")+(measured?" · media portata OBD recente":" · consumo configurato");
+        return (live?"Livello OBD recente":"Livello salvato")+(measured?" · media portata OBD recente":tripAverageFor(c,fuel)>0?" · media viaggi OBD misurati":" · consumo configurato");
     }
     static int rangeKm(Context c){return rangeFor(c,fuel(c));}
     static int rangeFor(Context c,int fuel){int manual=manualRangeFor(c,fuel);return manual>=0?manual:Fuel.rangeKm(tankCapacityFor(c,fuel),fillLevelFor(c,fuel),rangeConsumptionFor(c,fuel));}
@@ -366,3 +381,4 @@ final class Prefs {
         return "impostata da te · registrati " + n + "/" + AUTO_AFTER;
     }
 }
+

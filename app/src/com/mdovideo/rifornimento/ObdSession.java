@@ -55,7 +55,7 @@ final class ObdSession implements Closeable {
             boolean slow=!hasFast||slowAt==0||now-slowAt>=15000L;
             int received=0;
             for(ObdMetrics.Metric m:ObdMetrics.ALL){
-                if(!supported.contains(m.pid)||(!slow&&!ObdMetrics.fast(m.pid)))continue;
+                if(!supported.contains(m.pid)||(!slow&&!ObdMetrics.fast(m.pid)&&!(m.pid==0x10&&!supported.contains(0x5E))))continue;
                 Double v=ObdData.decode(m.pid,command(String.format(Locale.ROOT,"01%02X",m.pid)));
                 if(v!=null){values.put(m.pid,v);sampled.put(m.pid,SystemClock.elapsedRealtime());received++;}
                 else{values.remove(m.pid);sampled.remove(m.pid);}
@@ -108,3 +108,4 @@ final class ObdSession implements Closeable {
     }
     public synchronized void close(){if(closed)return;closed=true;try{socket.close();}catch(IOException ignored){}timer.shutdownNow();}
 }
+

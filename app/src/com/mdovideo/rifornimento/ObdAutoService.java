@@ -364,13 +364,49 @@ public final class ObdAutoService extends Service {
         if(idleSince!=0&&now-idleSince>=ObdRetry.PARKED_MS){flushSnapshot();cancelProbe();idleSince=0;hadLive=false;phase=ObdStatus.Stage.IDLE;publish("Motore inattivo · attesa del modulo",false,true,null,0);schedule(ObdRetry.DISCOVERY_PAUSE_MS);return;}
         schedule(moving||engineUnknown?1500L:15000L);
     }
+    private static Double freshTripValue(ObdSession.Result data,int pid,long now,long window){
+        Long at=data.sampled.get(pid);
+        return at!=null&&now>=at&&now-at<=window?data.values.get(pid):null;
+    }
+    private TripRecorder tripRecorder(){return new TripRecorder(new java.io.File(getFilesDir(),"obd_trips/"+vehicle));}
     private void recordTrip(ObdSession.Result data){
+        if(oneShot||vehicle.isEmpty())return;
         long now=SystemClock.elapsedRealtime();
-        Long at=data.sampled.get(0x0D);if(at==null)at=data.sampled.get(0x0C);
-        if(at==null||now-at>15000L)return;
-        try{new TripRecorder(new java.io.File(getFilesDir(),"obd_trips/"+vehicle))
-            .add(System.currentTimeMillis()-(now-at),data.values.get(0x0D),data.values.get(0x0C),data.values.get(0x5E));
+        Long sample=data.sampled.get(0x0D);if(sample==null)sample=data.sampled.get(0x0C);
+        if(sample==null||now-sample>15000L)return;
+        long wall=System.currentTimeMillis()-(now-sample);
+        try{
+            int[] fuels=Prefs.supportedFuels(this);
+            int fuel=fuels.length==1&&fuels[0]<=1?fuels[0]:-1;
+            double reference=-1,price=-1;long lastPriceAt=-1;
+            TripRecorder recorder=tripRecorder();
+            TripRecorder.Trip existing=recorder.current();
+            if(existing!=null&&wall-existing.end<=TripRecorder.MERGE_MS){reference=existing.reference;price=existing.price;}
+            else if(fuel>=0){
+                List<History.Entry> entries=Prefs.history(this);
+                History.Consumption measured=History.measured(entries,fuel);
+                double avg=measured.average();
+                reference=measured.intervals>0&&Double.isFinite(avg)&&avg>=.5&&avg<=50?avg:Prefs.consumptionFor(this,fuel);
+                for(History.Entry e:entries)if(e.fuel==fuel&&e.time>lastPriceAt&&e.time<=wall&&Double.isFinite(e.unitPrice())&&e.unitPrice()>0){
+                    lastPriceAt=e.time;price=e.unitPrice();
+                }
+            }
+            recorder.add(wall,freshTripValue(data,0x0D,now,15000L),freshTripValue(data,0x0C,now,15000L),
+                fuel>=0?freshTripValue(data,0x5E,now,10000L):null,
+                fuel==0?freshTripValue(data,0x10,now,10000L):null,
+                freshTripValue(data,0x05,now,30000L),freshTripValue(data,0xA6,now,15000L),fuel,reference,price);
         }catch(IOException e){android.util.Log.w("TripRecorder","Salvataggio viaggio non riuscito",e);}
+    }
+    private void tripDisconnected(){
+        if(vehicle.isEmpty())return;
+        final TripRecorder recorder=tripRecorder();
+        try{
+            TripRecorder.Trip t=recorder.current();
+            if(t==null||t.gap)return;
+            recorder.disconnected();
+            MAIN.postDelayed(()->{try{recorder.expire(System.currentTimeMillis());}
+                catch(IOException e){android.util.Log.w("TripRecorder","Chiusura viaggio non riuscita",e);}},TripRecorder.MERGE_MS+1000L);
+        }catch(IOException e){android.util.Log.w("TripRecorder","Salvataggio disconnessione non riuscito",e);}
     }
     private static boolean engineActive(ObdSession.Result data,long now){
         Double rpm=data.values.get(0x0C),speed=data.values.get(0x0D);
@@ -404,6 +440,7 @@ public final class ObdAutoService extends Service {
         ObdSnapshotStore.write(this,vehicle,sessionSnapshot);savedStates.remove(vehicle);persistedAt=SystemClock.elapsedRealtime();
     }
     private void failed(String reason){
+        tripDisconnected();
         flushSnapshot();
         busy=false;failures++;phase=ObdStatus.Stage.ERROR;fuelGuard.reset();obdRange.reset();
         synchronized(lock){if(socket!=null)socket.close();socket=null;}
@@ -427,6 +464,7 @@ public final class ObdAutoService extends Service {
     }
     private void schedule(long delay){h.removeCallbacks(tick);scheduled=true;nextTickUptime=SystemClock.uptimeMillis()+Math.max(0,delay);h.postAtTime(tick,nextTickUptime);}
     private void cancelProbe(){
+        tripDisconnected();
         h.removeCallbacks(tick);scheduled=false;nextTickUptime=0;stopDiscovery();
         synchronized(lock){generation++;if(socket!=null)socket.close();socket=null;}
         busy=false;
@@ -444,3 +482,4 @@ public final class ObdAutoService extends Service {
     }
     @Override public IBinder onBind(Intent intent){return null;}
 }
+

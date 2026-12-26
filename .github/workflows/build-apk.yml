@@ -1,7 +1,7 @@
 name: release
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, feature/viaggi-obd]
     paths-ignore:
       - 'web/**'
       - '.github/workflows/web.yml'
@@ -200,7 +200,7 @@ jobs:
         run: |
           mkdir -p /tmp/stability-test
           SRC="$PROJ/src/com/mdovideo/rifornimento"
-          javac -encoding UTF-8 -d /tmp/stability-test "$PROJ/tests/fakes/android/content/Context.java" "$PROJ/tests/fakes/android/content/SharedPreferences.java" "$PROJ/tests/fakes/com/mdovideo/rifornimento/PlatformFakes.java" "$SRC/Fuel.java" "$SRC/History.java" "$SRC/TripLogic.java" "$SRC/TripMulti.java" "$SRC/ConsumptionPlan.java" "$SRC/Prefs.java" "$SRC/Garage.java" "$SRC/AciCatalog.java" "$SRC/CatalogFiles.java" "$SRC/ReleaseIntegrity.java" "$SRC/VehicleCare.java" "$SRC/Maintenance.java" "$SRC/BackupFormat.java" "$SRC/BackupStore.java" "$PROJ/tests/StabilityTest.java" "$PROJ/tests/BackupTest.java" "$SRC/CostLedger.java" "$SRC/ProfessionalStore.java" "$PROJ/tests/CostLedgerTest.java"
+          javac -encoding UTF-8 -d /tmp/stability-test "$PROJ/tests/fakes/android/content/Context.java" "$PROJ/tests/fakes/android/content/SharedPreferences.java" "$PROJ/tests/fakes/com/mdovideo/rifornimento/PlatformFakes.java" "$SRC/Fuel.java" "$SRC/History.java" "$SRC/TripLogic.java" "$SRC/TripMulti.java" "$SRC/ConsumptionPlan.java" "$SRC/Prefs.java" "$SRC/TripRecorder.java" "$SRC/Garage.java" "$SRC/AciCatalog.java" "$SRC/CatalogFiles.java" "$SRC/ReleaseIntegrity.java" "$SRC/VehicleCare.java" "$SRC/Maintenance.java" "$SRC/BackupFormat.java" "$SRC/BackupStore.java" "$PROJ/tests/StabilityTest.java" "$PROJ/tests/BackupTest.java" "$SRC/CostLedger.java" "$SRC/ProfessionalStore.java" "$PROJ/tests/CostLedgerTest.java"
           java -cp /tmp/stability-test com.mdovideo.rifornimento.StabilityTest
           java -cp /tmp/stability-test com.mdovideo.rifornimento.BackupTest
           java -cp /tmp/stability-test com.mdovideo.rifornimento.CostLedgerTest
@@ -248,7 +248,7 @@ jobs:
           test -n "$OLD"
           test "$OLD" = "$NEW"
           AAPT=$(command -v aapt)
-          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='173' versionName='1.114'"
+          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='174' versionName='1.115'"
           echo "Firma, package e versione compatibili"
       - name: APK di prova (branch)
         if: github.ref != 'refs/heads/main'
@@ -317,3 +317,4 @@ jobs:
               gh release create "$TAG" "$PROJ/build/Rifornimento.apk" "$PROJ/build/update.json" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --generate-notes
             fi
           fi
+

@@ -10,8 +10,8 @@ android {
         applicationId = "com.mdovideo.rifornimento"
         minSdk = 26
         targetSdk = 34
-        versionCode = 173
-        versionName = "1.114"
+        versionCode = 174
+        versionName = "1.115"
     }
     sourceSets {
         getByName("main") {
@@ -40,3 +40,4 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.activity:activity-compose:1.9.2")
 }
+
