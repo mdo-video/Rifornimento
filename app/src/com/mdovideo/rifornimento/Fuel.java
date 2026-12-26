@@ -37,6 +37,8 @@ final class Fuel {
     static final double ROAD_FACTOR = 1.3;
     static final double ZONE_KM = 15;
     static final double LOAD_KM = 25;
+    /** Default maximum estimated driving distance for generic price advice. */
+    static final int PRICE_RADIUS_DEFAULT_KM = 5;
 
     static final String URL_ANAG = "https://www.mimit.gov.it/images/exportCSV/anagrafica_impianti_attivi.csv";
     static final String URL_PREZZI = "https://www.mimit.gov.it/images/exportCSV/prezzo_alle_8.csv";
@@ -450,6 +452,23 @@ final class Fuel {
             return price!=0?price:Double.compare(a.km,b.km);
         });
         return result;
+    }
+
+    /** Filter the price-sorted results by the same estimated distance the UI displays. Zero means all loaded. */
+    static List<Option> priceOptionsWithin(List<Option> all,int radiusKm){
+        List<Option> nearby=new ArrayList<>();
+        for(Option o:all)if(radiusKm<=0||o.km<=radiusKm+1e-8)nearby.add(o);
+        return nearby;
+    }
+    static Option nearestPrice(List<Option> all){
+        Option nearest=null;
+        for(Option o:all)if(nearest==null||o.km<nearest.km-1e-9||(Math.abs(o.km-nearest.km)<=1e-9&&o.price<nearest.price))nearest=o;
+        return nearest;
+    }
+    /** If the radius is empty, prefer the nearest available priced station, not the distant cheapest. */
+    static Option priceSuggestion(List<Option> all,int radiusKm){
+        List<Option> local=priceOptionsWithin(all,radiusKm);
+        return local.isEmpty()?nearestPrice(all):local.get(0);
     }
 
     // Local round trip: selected fuel first, secondary fuel only if needed. Purchase occurs at the station.
