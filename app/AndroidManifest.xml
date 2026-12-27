@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="185"
-    android:versionName="1.126">
+    android:versionCode="186"
+    android:versionName="1.127">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -32,9 +32,9 @@
     <application
         android:name=".CrashLog"
         android:allowBackup="false"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/mdo_fluid_launcher"
         android:label="Rifornimento"
-        android:theme="@style/AppTheme">
+        android:theme="@style/AppTheme" android:roundIcon="@mipmap/mdo_fluid_launcher">
 
         <activity android:name=".MainActivity" android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden">
