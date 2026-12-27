@@ -80,11 +80,10 @@ final class HealthLocalAi {
         try{
             Bundle b=c.getContentResolver().call(URI,"status",null,null);
             if(b==null)return CloudState.UNAVAILABLE;
-            if(!b.containsKey("cloud_configured"))return CloudState.NEEDS_UPDATE;
-            if(!b.getBoolean("cloud_configured"))return CloudState.NOT_CONFIGURED;
-            if(!b.getBoolean("cloud_enabled"))return CloudState.DISABLED;
-            if(!b.getBoolean("cloud_authorized"))return CloudState.UNAUTHORIZED;
-            return CloudState.READY;
+            if(b.getInt("protocol",1)<3)return CloudState.NEEDS_UPDATE;
+            if(b.getBoolean("online_ready"))return CloudState.READY;
+            if(b.getBoolean("auto_ready"))return CloudState.READY;
+            return CloudState.DISABLED;
         }catch(SecurityException e){return CloudState.UNAUTHORIZED;}
         catch(Exception e){return CloudState.UNAVAILABLE;}
     }
@@ -93,15 +92,15 @@ final class HealthLocalAi {
     }
     static String cloudDescription(CloudState s){
         switch(s){
-            case READY:return "Gemini online · tramite MDO AI. Dati inviati solo dopo conferma.";
+            case READY:return "MDO AI Auto · motori autorizzati. Dati online solo dopo conferma.";
             case MISSING:return "Installa MDO AI da MDO Store.";
             case NEEDS_UPDATE:return "Aggiorna MDO AI da MDO Store.";
-            case NOT_CONFIGURED:return "In attesa della predisposizione del servizio gratuito in MDO AI.";
-            case DISABLED:return "Attiva Gemini esclusivamente in MDO AI → Modello.";
-            case UNAUTHORIZED:return "In MDO AI → Modello → App collegate, autorizza Rifornimento e Gemini.";
+            case NOT_CONFIGURED:return "Configura almeno un motore in MDO AI.";
+            case DISABLED:return "Attiva un motore online o Gemma offline in MDO AI → Modello → App collegate.";
+            case UNAUTHORIZED:return "In MDO AI → Modello → App collegate, autorizza Rifornimento e i motori desiderati.";
             case UNTRUSTED:return "Firma del motore AI non riconosciuta. Nessun dato inviato.";
             case UNAVAILABLE:return "MDO AI non raggiungibile. Riprova.";
-            default:return "Controllo disponibilità di Gemini…";
+            default:return "Controllo disponibilità di MDO AI…";
         }
     }
     static void askCloud(Context c,String report,HealthAiCallback cb){
@@ -128,8 +127,10 @@ final class HealthLocalAi {
             try{
                 Bundle args=new Bundle();args.putString("prompt",HealthAiPrompt.build(report));
                 Bundle status=ctx.getContentResolver().call(URI,"status",null,null);
-                boolean modern=status!=null&&status.getInt("protocol",1)>=2;
-                Bundle result=ctx.getContentResolver().call(URI,modern?"generate_auto":"generate",null,args);
+                boolean modern=status!=null&&status.getInt("protocol",1)>=3;
+                if(!modern){cb.result(null,null,"Aggiorna MDO AI.");return;}
+                args.putBoolean("online",true);
+                Bundle result=ctx.getContentResolver().call(URI,"generate_auto_v3",null,args);
                 String answer=result==null?null:result.getString("text");
                 if(answer==null||answer.trim().isEmpty())cb.result(null,null,result==null?"MDO AI non disponibile.":result.getString("error","Analisi non disponibile."));
                 else cb.result(answer.trim(),modern?result.getString("engine","Gemma"):"Gemma",null);
