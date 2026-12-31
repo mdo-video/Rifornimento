@@ -142,18 +142,54 @@ def artifact_archive(manifest, src_token, dst_token):
         print(f"Copied and verified artifact {i}", flush=True)
     print("All 9 CI artifact ZIPs verified in private archive. No CI artifacts removed.")
 
+def artifact_remove(manifest, src_token, dst_token):
+    source, target = "Rifornimento", "Rifornimento-Releases"
+    require(len(manifest) == 9 and len({x["id"] for x in manifest}) == 9, "Wrong approved artifact manifest")
+    vis(src_token, source, False)
+    vis(dst_token, target, True)
+    archive = {r["tag_name"]: r for r in releases(dst_token, target)}
+    expected = {e["id"]: e for e in manifest}
+    for e in manifest:
+        i = e["id"]
+        require(type(i) is int and i > 0 and e["name"] in ARTIFACT_NAMES and DIGEST.fullmatch(e["digest"]), "Invalid artifact")
+        name = f"{e['name']}-{i}.zip"
+        a = dict(e, name=name)
+        r = archive.get(f"legacy-ci-artifact-{i}")
+        require(r and r["prerelease"] and not r["draft"] and any(metadata_ok(x, a) for x in r["assets"]), "Private artifact archive missing or mismatched")
+    def current():
+        pages = json.loads(gh(src_token, "api", "--paginate", "--slurp", f"repos/{OWNER}/{source}/actions/artifacts?per_page=100"))
+        return [a for p in pages for a in p["artifacts"] if a["name"] in ARTIFACT_NAMES]
+    candidates = current()
+    for a in candidates:
+        e = expected.get(a["id"])
+        require(e and a["name"] == e["name"] and a["digest"] == e["digest"] and a["size_in_bytes"] == e["size"], "Undocumented or changed public CI artifact")
+    print(f"All 9 private CI archives verified, {len(candidates)} public duplicates remain.", flush=True)
+    for a in candidates:
+        i = a["id"]
+        e = expected[i]
+        vis(dst_token, target, True)
+        r = api(dst_token, f"repos/{OWNER}/{target}/releases/tags/legacy-ci-artifact-{i}")
+        require(not r["draft"] and r["prerelease"] and any(metadata_ok(x, dict(e, name=f"{e['name']}-{i}.zip")) for x in r["assets"]), "Archive changed")
+        actual = api(src_token, f"repos/{OWNER}/{source}/actions/artifacts/{i}")
+        require(actual["id"] == i and actual["digest"] == e["digest"] and actual["size_in_bytes"] == e["size"] and actual["name"] == e["name"], "Original artifact changed")
+        gh(src_token, "api", "--method", "DELETE", f"repos/{OWNER}/{source}/actions/artifacts/{i}")
+        print(f"Removed verified public CI duplicate {i}", flush=True)
+    require(not current(), "Public CI APK artifacts remain")
+    print("All nine public CI APK duplicates removed; private copies and Pages artifacts preserved.")
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=["verify", "remove-public-releases", "archive-artifacts"], required=True)
+    parser.add_argument("--mode", choices=["verify", "remove-public-releases", "archive-artifacts", "remove-artifacts"], required=True)
     args = parser.parse_args()
     base = Path(__file__).parent
     m = json.loads((base / "release-manifest.json").read_text())
     source, _, _ = validate_manifest(m)
     require(os.environ.get("GITHUB_REPOSITORY") == f"{OWNER}/{source}", "Wrong source repository")
     src_token, dst_token = os.environ.get("SOURCE_TOKEN"), os.environ.get("ARCHIVE_TOKEN")
-    if args.mode == "archive-artifacts":
+    if args.mode in ("archive-artifacts", "remove-artifacts"):
         require(source == "Rifornimento", "Wrong source for artifacts")
-        artifact_archive(json.loads((base / "artifact-manifest.json").read_text()), src_token, dst_token)
+        fn = artifact_archive if args.mode == "archive-artifacts" else artifact_remove
+        fn(json.loads((base / "artifact-manifest.json").read_text()), src_token, dst_token)
     else:
         release_action(m, src_token, dst_token, args.mode == "remove-public-releases")
 if __name__ == "__main__":

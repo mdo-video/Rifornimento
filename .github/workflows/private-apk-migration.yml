@@ -11,6 +11,7 @@ on:
           - verify
           - remove-public-releases
           - archive-artifacts
+          - remove-artifacts
 permissions:
   contents: write
   actions: read
@@ -19,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   migration:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.mode != 'remove-artifacts'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -33,3 +34,21 @@ jobs:
           ARCHIVE_TOKEN: ${{ secrets.MDO_RIFORNIMENTO_ARCHIVE_WRITE }}
           MIGRATION_MODE: ${{ inputs.mode }}
         run: python3 .github/mdo-migration/migration.py --mode "$MIGRATION_MODE"
+  artifact_cleanup:
+    if: github.ref == 'refs/heads/main' && inputs.mode == 'remove-artifacts'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 .github/mdo-migration/test_migration.py
+      - run: python3 .github/mdo-migration/test_artifact_cleanup.py
+      - name: Confirm private copies and remove only approved CI duplicates
+        env:
+          SOURCE_TOKEN: ${{ github.token }}
+          ARCHIVE_TOKEN: ${{ secrets.MDO_RIFORNIMENTO_ARCHIVE_WRITE }}
+        run: python3 .github/mdo-migration/migration.py --mode remove-artifacts
