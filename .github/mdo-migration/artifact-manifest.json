@@ -1,0 +1,56 @@
+[
+  {
+    "id": 17882756489,
+    "name": "Rifornimento-prova",
+    "size": 23867259,
+    "digest": "sha256:33211af42326b3d3cea16e8ff68d868edecd84d7067c75281d59ee27fccabd2b"
+  },
+  {
+    "id": 17882056115,
+    "name": "Rifornimento-prova",
+    "size": 23856483,
+    "digest": "sha256:6b068a62808185b09beb1460126773e18d92a5fc80e869d23cb78131ace3e728"
+  },
+  {
+    "id": 17881377074,
+    "name": "Rifornimento-prova",
+    "size": 44464533,
+    "digest": "sha256:93945e21de1e38493b37580da94fd8372f4a311fb2d83f5dddd1ecbb53a93b4c"
+  },
+  {
+    "id": 17813390363,
+    "name": "Rifornimento-prova",
+    "size": 44451678,
+    "digest": "sha256:eb3abff820919fe1d3ce7881b2c3e21f8c57c25185eda3ea051647791dfda59f"
+  },
+  {
+    "id": 16600555744,
+    "name": "Rifornimento-Fluid-Compose-experimental",
+    "size": 25453229,
+    "digest": "sha256:1f757ae887da0f02ca7ffb4a5dbe40c82a86305af8135565331c8085fe603e24"
+  },
+  {
+    "id": 16599960383,
+    "name": "Rifornimento-Fluid-Compose-experimental",
+    "size": 25452967,
+    "digest": "sha256:0b6af45de637445e5428ba11174636b35fdfecb4f9f98fa32f34a1477a1a7fec"
+  },
+  {
+    "id": 15850404770,
+    "name": "APK-Compilato",
+    "size": 44514,
+    "digest": "sha256:8df6581cf9878a6c63b4c1d975313ffcb31a8591c8941ae13f3e23cd7b0a1cd3"
+  },
+  {
+    "id": 15848920547,
+    "name": "APK-Compilato",
+    "size": 44515,
+    "digest": "sha256:cefbbca723468eb6c8caf7dabc4099104e809b7e4b377c457818fe5caa59084e"
+  },
+  {
+    "id": 15848386952,
+    "name": "APK-Compilato",
+    "size": 44514,
+    "digest": "sha256:f036e1540e5eaefac4e67c2b1bf41da1485ffea930b61aa49f161ca72d43311e"
+  }
+]
