@@ -60,7 +60,7 @@ public class MainActivity extends ThemedActivity {
     private boolean pricesRefreshing;
     private String priceStatus="";
     private Location latestFix;
-    private final Runnable priceTick=new Runnable(){public void run(){if(!foreground||isDestroyed())return;checkPriceCache();if(System.currentTimeMillis()-UpdateJob.prefs(MainActivity.this).getLong("last_attempt",0)>60L*60*1000)checkUpdate(false);ui.postDelayed(this,60000L);}};
+    private final Runnable priceTick=new Runnable(){public void run(){if(!foreground||isDestroyed())return;checkPriceCache();ui.postDelayed(this,60000L);}};
     private static final long LIVE_INTERVAL = 15000L;
     private static final float MOVE_METRES = 200f;
     private static final float AREA_METRES = 5000f;
@@ -138,8 +138,7 @@ public class MainActivity extends ThemedActivity {
         beginTracking();
         if(latestFix==null||System.currentTimeMillis()-latestFix.getTime()>REFRESH_AFTER)start(false);else render();
         checkPriceCache();ui.removeCallbacks(priceTick);ui.postDelayed(priceTick,60000L);
-        if(System.currentTimeMillis()-UpdateJob.prefs(this).getLong("last_attempt",0)>60L*60*1000)checkUpdate(false);
-        else new Thread(new Runnable(){public void run(){UpdateJob.notifyCached(getApplicationContext());}}).start();
+
     }
 
     @Override
@@ -171,20 +170,7 @@ public class MainActivity extends ThemedActivity {
         Intent intent=getIntent();
         if(intent==null || !intent.getBooleanExtra(UpdateJob.OPEN_READY,false))return;
         intent.removeExtra(UpdateJob.OPEN_READY);
-        if(updating)return;
-        updating=true;
-        new Thread(new Runnable(){public void run(){
-            String problem=null;
-            try{Updater.installReady(MainActivity.this);}catch(Exception e){problem=e.getMessage();}
-            final String error=problem;
-            ui.post(new Runnable(){public void run(){
-                updating=false;
-                if(!isDestroyed()){
-                    if(error!=null)Toast.makeText(MainActivity.this,error,Toast.LENGTH_LONG).show();
-                    render();
-                }
-            }});
-        }}).start();
+        startActivity(new Intent(this,UpdatesActivity.class));
     }
 
     @Override
@@ -1271,73 +1257,14 @@ public class MainActivity extends ThemedActivity {
     }
 
     private void checkUpdate(final boolean manual) {
-        if(manual){manualUpdateFeedback=true;appCheckStatus="Controllo in corso…";}
-        if(checkingUpdate){if(manual)render();return;}
-        checkingUpdate=true;
-        if(manual)render();
-        new Thread(new Runnable() {
-            public void run() {
-                Updater.Info found = null;
-                String error = null;
-                try {
-                    found = UpdateJob.check(getApplicationContext());
-                } catch (Exception e) {
-                    error = e.getMessage() == null ? e.toString() : e.getMessage();
-                }
-                final Updater.Info info = found;
-                final String err = error;
-                ui.post(new Runnable() {
-                    public void run() {
-                        checkingUpdate=false;
-                        if (isDestroyed()) return;
-                        if (err == null) {
-                            Prefs.setLastCheck(MainActivity.this, System.currentTimeMillis());
-                            boolean isNew = info != null && Updater.newer(info.version, Updater.installed(MainActivity.this));
-                            update = isNew ? info : null;
-                        }
-                        boolean feedback=manualUpdateFeedback;manualUpdateFeedback=false;
-                        appCheckStatus=err!=null?"Controllo non riuscito":update!=null?"Disponibile "+update.version:"App aggiornata";
-                        if (feedback) {
-                            String msg = err != null ? "Controllo non riuscito: " + err
-                                    : update != null ? "Disponibile la versione " + update.version
-                                    : "Hai già la versione più recente";
-                            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
-                        }
-                        render();
-                    }
-                });
-            }
-        }).start();
+        checkingUpdate=false;
+        update=null;
+        appCheckStatus="Aggiornamenti da MDO App Store";
+        if(manual) startActivity(new Intent(this,UpdatesActivity.class));
     }
 
     private void installUpdate() {
-        if (updating || update == null) return;
-        updating = true;
-        updateStatus = "Apro l’installazione…";
-        render();
-        final Updater.Info info = update;
-        new Thread(new Runnable() {
-            public void run() {
-                String error = null;
-                try {
-                    Updater.installReady(MainActivity.this);
-                } catch (Exception e) {
-                    error = e.getMessage() == null ? e.toString() : e.getMessage();
-                }
-                final String err = error;
-                ui.post(new Runnable() {
-                    public void run() {
-                        updating = false;
-                        if (isDestroyed()) return;
-                        if (err != null) {
-                            Toast.makeText(MainActivity.this, "Aggiornamento non riuscito: " + err,
-                                    Toast.LENGTH_LONG).show();
-                        }
-                        render();
-                    }
-                });
-            }
-        }).start();
+        startActivity(new Intent(this,UpdatesActivity.class));
     }
 
     private String timeLabel(long stamp,String pattern){
