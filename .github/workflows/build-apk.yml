@@ -5,6 +5,11 @@ on:
     paths-ignore:
       - 'web/**'
       - '.github/workflows/web.yml'
+      - '.github/workflows/build-apk.yml'
+      - '.github/workflows/private-apk-migration.yml'
+      - '.github/mdo-migration/**'
+      - 'app/tools/publish_private_apk.py'
+      - 'app/tools/test_publish_private_apk.py'
   workflow_dispatch:
     inputs:
       universal_apk:
@@ -22,6 +27,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
+      - name: Verify private publishing policy
+        run: python3 app/tools/test_publish_private_apk.py
       - name: Prepara i sorgenti
         run: |
           B=$(find app -name build.sh 2>/dev/null | head -1)
@@ -130,14 +137,14 @@ jobs:
           key: tanks-v1.39-04b44018e52dbba3
       - name: Ripristina archivio capacità serbatoi ODbL
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.MDO_RIFORNIMENTO_ARCHIVE_WRITE }}
         run: |
           set -euo pipefail
           mkdir -p .tank-cache "$PROJ/assets"
           if ! (cd .tank-cache && sha256sum --check --status checksums.sha256) 2>/dev/null; then
             TMP=$(mktemp -d)
             trap 'rm -rf "$TMP"' EXIT
-            gh release download v1.39 --pattern Rifornimento.apk --dir "$TMP"
+            gh release download v1.39 --repo mdo-video/Rifornimento-Releases --pattern Rifornimento.apk --dir "$TMP"
             echo "04b44018e52dbba3fcd1fbf9ed17658e839c85a6cd7dab1f64d02d1579371bb5  $TMP/Rifornimento.apk" | sha256sum --check
             unzip -p "$TMP/Rifornimento.apk" assets/tanks.tsv > .tank-cache/tanks.tsv
             unzip -p "$TMP/Rifornimento.apk" assets/tanks-license.txt > .tank-cache/tanks-license.txt
@@ -253,11 +260,11 @@ jobs:
         run: python3 "$PROJ/tests/test_apk_package.py" "$PROJ/build/Rifornimento.apk"
       - name: Verifica compatibilità con release precedente
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.MDO_RIFORNIMENTO_ARCHIVE_WRITE }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/stable-previous
-          gh release download v1.86 --pattern Rifornimento.apk --dir /tmp/stable-previous
+          gh release download v1.86 --repo mdo-video/Rifornimento-Releases --pattern Rifornimento.apk --dir /tmp/stable-previous
           OLD=$(apksigner verify --print-certs /tmp/stable-previous/Rifornimento.apk | grep 'certificate SHA-256 digest' | sort)
           NEW=$(apksigner verify --print-certs "$PROJ/build/Rifornimento.apk" | grep 'certificate SHA-256 digest' | sort)
           test -n "$OLD"
@@ -265,12 +272,13 @@ jobs:
           AAPT=$(command -v aapt)
           "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='186' versionName='1.127'"
           echo "Firma, package e versione compatibili"
-      - name: APK di prova (branch)
+      - name: APK di prova (solo archivio privato)
         if: github.ref != 'refs/heads/main' || inputs.universal_apk
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ inputs.universal_apk && 'Rifornimento-universale' || 'Rifornimento-prova' }}
-          path: ${{ env.PROJ }}/build/Rifornimento.apk
+        env:
+          GH_TOKEN: ${{ secrets.MDO_RIFORNIMENTO_ARCHIVE_WRITE }}
+        run: |
+          set -euo pipefail
+          python3 app/tools/publish_private_apk.py --prerelease --tag "dev-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --apk "$PROJ/build/Rifornimento.apk"
       - name: Pubblica cataloghi aggiornabili (beta)
         if: github.ref == 'refs/heads/main' && !inputs.universal_apk
         env:
@@ -312,26 +320,11 @@ jobs:
         run: |
           V=$(grep -o 'versionName="[^"]*"' "$PROJ/AndroidManifest.xml" | head -1 | cut -d'"' -f2)
           echo "tag=v$V" >> "$GITHUB_OUTPUT"
-      - name: Pubblica la release
+      - name: Pubblica APK esclusivamente nell'archivio privato
         if: github.ref == 'refs/heads/main' && !inputs.universal_apk
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.MDO_RIFORNIMENTO_ARCHIVE_WRITE }}
           TAG: ${{ steps.ver.outputs.tag }}
         run: |
-          NOTES="app/changelog/$TAG.md"
-          python3 app/tools/update_manifest.py "$TAG" "$PROJ/build/Rifornimento.apk" "$NOTES" "$PROJ/build/update.json"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            if [ -f "$NOTES" ]; then
-              gh release edit "$TAG" --notes-file "$NOTES"
-            fi
-            gh release upload "$TAG" "$PROJ/build/Rifornimento.apk" "$PROJ/build/update.json" --clobber
-          else
-            if [ -f "$NOTES" ]; then
-              gh release create "$TAG" "$PROJ/build/Rifornimento.apk" "$PROJ/build/update.json" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --notes-file "$NOTES"
-            else
-              gh release create "$TAG" "$PROJ/build/Rifornimento.apk" "$PROJ/build/update.json" --target "$GITHUB_SHA" --title "Rifornimento $TAG" --generate-notes
-            fi
-          fi
-
-
-
+          set -euo pipefail
+          python3 app/tools/publish_private_apk.py --tag "$TAG" --apk "$PROJ/build/Rifornimento.apk" --notes "app/changelog/$TAG.md"

@@ -1,0 +1,1430 @@
+{
+  "source": "Rifornimento",
+  "target": "Rifornimento-Releases",
+  "entries": [
+    {
+      "id": 832240405,
+      "tag": "V1.2",
+      "archive_tag": "V1.2",
+      "name": "Rifornimento.apk",
+      "size": 50358,
+      "digest": "sha256:f4c493b21397824998430a8d04fc87502bac622cb11513c6c3fdd0c70b9416fa"
+    },
+    {
+      "id": 832469768,
+      "tag": "v1.3",
+      "archive_tag": "v1.3",
+      "name": "Rifornimento.apk",
+      "size": 50358,
+      "digest": "sha256:669b6cc15ab03c72748fa369b211045453291db3b32976530b90993fb7816805"
+    },
+    {
+      "id": 832538445,
+      "tag": "v1.4",
+      "archive_tag": "v1.4",
+      "name": "Rifornimento.apk",
+      "size": 58906,
+      "digest": "sha256:40e8815a0cf3a899e09104e1e43e85c26271965db4d6d650c7030018fd458284"
+    },
+    {
+      "id": 832571466,
+      "tag": "v1.5",
+      "archive_tag": "v1.5",
+      "name": "Rifornimento.apk",
+      "size": 58906,
+      "digest": "sha256:5ba42dc980c70f489e69d6a716f50745356a5a3ec5c668f3c7113df66246be2c"
+    },
+    {
+      "id": 832652625,
+      "tag": "v1.6",
+      "archive_tag": "v1.6",
+      "name": "Rifornimento.apk",
+      "size": 58906,
+      "digest": "sha256:c76a3b9766350b2714e5776ded1c574b6e41901597ff2d4710952ff67864d676"
+    },
+    {
+      "id": 832682987,
+      "tag": "v1.7",
+      "archive_tag": "v1.7",
+      "name": "Rifornimento.apk",
+      "size": 63002,
+      "digest": "sha256:5ba8f590e3514432fb103726f54d75db2e973bf3caad92a04df1d6b6a9ec6a75"
+    },
+    {
+      "id": 832709052,
+      "tag": "v1.9",
+      "archive_tag": "v1.9",
+      "name": "Rifornimento.apk",
+      "size": 63002,
+      "digest": "sha256:acff792901ee2ab793597ee35c8e069d595a3b4f861a9660717d3b9df061de9f"
+    },
+    {
+      "id": 832740640,
+      "tag": "v1.10",
+      "archive_tag": "v1.10",
+      "name": "Rifornimento.apk",
+      "size": 63002,
+      "digest": "sha256:da886279fc02e02a91459c30184361ecd6d2b06866312f7dd23f720847f34b0d"
+    },
+    {
+      "id": 832842008,
+      "tag": "v1.11",
+      "archive_tag": "v1.11",
+      "name": "Rifornimento.apk",
+      "size": 403035,
+      "digest": "sha256:410e6a2dea1b21c614ab3bacb60281c00a1bf2485d1e15aa365d4c20c84b20cf"
+    },
+    {
+      "id": 832964308,
+      "tag": "v1.12",
+      "archive_tag": "v1.12",
+      "name": "Rifornimento.apk",
+      "size": 669275,
+      "digest": "sha256:0483b25dda43d83c2179b60e1c62c0f57d3790dff045970b4d865c3d13b95823"
+    },
+    {
+      "id": 832973039,
+      "tag": "v1.13",
+      "archive_tag": "v1.13",
+      "name": "Rifornimento.apk",
+      "size": 669275,
+      "digest": "sha256:2cd8fd5515928fe1c5b4f7be80afa4bdbe45c62a27ad5c6c990730ece504f839"
+    },
+    {
+      "id": 833025461,
+      "tag": "v1.14",
+      "archive_tag": "v1.14",
+      "name": "Rifornimento.apk",
+      "size": 673371,
+      "digest": "sha256:820de735bc457587203d80719cb76c13a4f2d885710c17a989f7d18e7fd7cebd"
+    },
+    {
+      "id": 833044967,
+      "tag": "v1.15",
+      "archive_tag": "v1.15",
+      "name": "Rifornimento.apk",
+      "size": 673371,
+      "digest": "sha256:2adbe8942461a42b915c82a25b3ad81fc7133af6de35afbbc96f9cf706ab22bf"
+    },
+    {
+      "id": 833065744,
+      "tag": "v1.16",
+      "archive_tag": "v1.16",
+      "name": "Rifornimento.apk",
+      "size": 673371,
+      "digest": "sha256:ae7597c7df63bfc3bef1c7da9c0a50e514d2ef3646d5814dce077317e209e43e"
+    },
+    {
+      "id": 833075558,
+      "tag": "v1.17",
+      "archive_tag": "v1.17",
+      "name": "Rifornimento.apk",
+      "size": 673371,
+      "digest": "sha256:1e0d7f3ac98d44c53a941d602c035274f3b07cc49b1eb3e7a4831ddd9eec3d7a"
+    },
+    {
+      "id": 833090893,
+      "tag": "v1.18",
+      "archive_tag": "v1.18",
+      "name": "Rifornimento.apk",
+      "size": 673371,
+      "digest": "sha256:548aa42770fbf8d4796aebe4bb4af21ead7f54bc57e43caa71a9d6c0811ce36e"
+    },
+    {
+      "id": 833136967,
+      "tag": "v1.19",
+      "archive_tag": "v1.19",
+      "name": "Rifornimento.apk",
+      "size": 673371,
+      "digest": "sha256:314c842af11de4a66428b7b31b9adb94bc8ff8233ad412441c162128c79e96e2"
+    },
+    {
+      "id": 833179944,
+      "tag": "v1.20",
+      "archive_tag": "v1.20",
+      "name": "Rifornimento.apk",
+      "size": 677467,
+      "digest": "sha256:637115e39ad13899872e89ef7eedd86ee50e86c9b3ebfd9eca819701f18c791d"
+    },
+    {
+      "id": 833293306,
+      "tag": "v1.21",
+      "archive_tag": "v1.21",
+      "name": "Rifornimento.apk",
+      "size": 677467,
+      "digest": "sha256:a67d0036338a6ce96d951675f7c69721f1b344d734e8626e3068e874303c33f7"
+    },
+    {
+      "id": 833346059,
+      "tag": "v1.22",
+      "archive_tag": "v1.22",
+      "name": "Rifornimento.apk",
+      "size": 677467,
+      "digest": "sha256:13cdeb1b88237e4676a1f0ac4922655920b6cc07c5cb42a3aa29b483747ec47c"
+    },
+    {
+      "id": 833383413,
+      "tag": "v1.23",
+      "archive_tag": "v1.23",
+      "name": "Rifornimento.apk",
+      "size": 677467,
+      "digest": "sha256:291241982e6be1bd5210915a2ebbbc062148bc80dcd3e1354191f006fba6cd38"
+    },
+    {
+      "id": 833424783,
+      "tag": "v1.24",
+      "archive_tag": "v1.24",
+      "name": "Rifornimento.apk",
+      "size": 677467,
+      "digest": "sha256:9459c22193ebbdae256351e403a51162258ad5dbf904a6d5d1c8b0d77cd23cff"
+    },
+    {
+      "id": 833448784,
+      "tag": "v1.25",
+      "archive_tag": "v1.25",
+      "name": "Rifornimento.apk",
+      "size": 681563,
+      "digest": "sha256:97111a56cf867d2befaba8b666faeb18d11d23308df07fc0a8bf240e55718bc3"
+    },
+    {
+      "id": 833656654,
+      "tag": "v1.26",
+      "archive_tag": "v1.26",
+      "name": "Rifornimento.apk",
+      "size": 681563,
+      "digest": "sha256:7a8ad6405addc57e1006d10f814ba2351df992861e3498351378f2fee4c39139"
+    },
+    {
+      "id": 833904078,
+      "tag": "v1.27",
+      "archive_tag": "v1.27",
+      "name": "Rifornimento.apk",
+      "size": 689824,
+      "digest": "sha256:71877035588e28d9a2e52e8ee56105be2bf35cf4f31518f321c07acdd6418db2"
+    },
+    {
+      "id": 833984176,
+      "tag": "v1.28",
+      "archive_tag": "v1.28",
+      "name": "Rifornimento.apk",
+      "size": 689824,
+      "digest": "sha256:df4cbceef1b40981ba54fa65320228b84b60d32ea46b07c63ad43ae12b749298"
+    },
+    {
+      "id": 834008514,
+      "tag": "v1.29",
+      "archive_tag": "v1.29",
+      "name": "Rifornimento.apk",
+      "size": 689824,
+      "digest": "sha256:b3d8eaa5e01d597fa87fcdbf1da528235868b79be13a8fe9f9c108c24592f3b0"
+    },
+    {
+      "id": 834021856,
+      "tag": "v1.30",
+      "archive_tag": "v1.30",
+      "name": "Rifornimento.apk",
+      "size": 693920,
+      "digest": "sha256:d38089d6e6b7bb9dbca64c93b161d5ecdee7493dacf5c180c5d540c01fd673c2"
+    },
+    {
+      "id": 834037775,
+      "tag": "v1.31",
+      "archive_tag": "v1.31",
+      "name": "Rifornimento.apk",
+      "size": 693920,
+      "digest": "sha256:90522e845d984a34bc6c7d8031149c3fb17f384ba6579eb0a46482c6c14abbac"
+    },
+    {
+      "id": 834145115,
+      "tag": "v1.32",
+      "archive_tag": "v1.32",
+      "name": "Rifornimento.apk",
+      "size": 698016,
+      "digest": "sha256:7e29be8f88f40266848dfb50a6adf973a749ee03cf27c3d5b3fed200b7e9fcc2"
+    },
+    {
+      "id": 834164276,
+      "tag": "v1.33",
+      "archive_tag": "v1.33",
+      "name": "Rifornimento.apk",
+      "size": 698086,
+      "digest": "sha256:742423fbc70c4f1e69253e2b6f4cfa39708e373b7d3ed029e139d35433e52355"
+    },
+    {
+      "id": 834216683,
+      "tag": "v1.35",
+      "archive_tag": "v1.35",
+      "name": "Rifornimento.apk",
+      "size": 698086,
+      "digest": "sha256:601528caac5bd4a0487b8bd3c6a91d55c0e470fe53f873dd5810c0508e4de361"
+    },
+    {
+      "id": 834230234,
+      "tag": "v1.36",
+      "archive_tag": "v1.36",
+      "name": "Rifornimento.apk",
+      "size": 702247,
+      "digest": "sha256:560f87afd0d95f0f8075f7a84723c38ada7e77efd6a10c85c75ef4d8b8d07190"
+    },
+    {
+      "id": 834263532,
+      "tag": "v1.37",
+      "archive_tag": "v1.37",
+      "name": "Rifornimento.apk",
+      "size": 702247,
+      "digest": "sha256:a78336c25149d590f6b631b4a11b05b350151f5a51ecb5f3b091fc1a8fdb8760"
+    },
+    {
+      "id": 835430366,
+      "tag": "v1.38",
+      "archive_tag": "v1.38",
+      "name": "Rifornimento.apk",
+      "size": 706343,
+      "digest": "sha256:131abfcb15fbdaed4694126d963d06a8e4f3474865f7cad95d544493d3e86340"
+    },
+    {
+      "id": 835450535,
+      "tag": "v1.39",
+      "archive_tag": "v1.39",
+      "name": "Rifornimento.apk",
+      "size": 874411,
+      "digest": "sha256:04b44018e52dbba3fcd1fbf9ed17658e839c85a6cd7dab1f64d02d1579371bb5"
+    },
+    {
+      "id": 835514983,
+      "tag": "v1.40",
+      "archive_tag": "v1.40",
+      "name": "Rifornimento.apk",
+      "size": 882603,
+      "digest": "sha256:86e011990f72c993c0f001a6389144c53ae8e4ee12130a125563ea7dbfa58613"
+    },
+    {
+      "id": 835535291,
+      "tag": "v1.41",
+      "archive_tag": "v1.41",
+      "name": "Rifornimento.apk",
+      "size": 886699,
+      "digest": "sha256:7bc56022741f468a80f392922e899b3ed8e45b7991e450053722d943b8f42142"
+    },
+    {
+      "id": 835588230,
+      "tag": "v1.42",
+      "archive_tag": "v1.42",
+      "name": "Rifornimento.apk",
+      "size": 886699,
+      "digest": "sha256:cb84314a8b6c5e0528c636ae12a358f9db91101a01f7a349f465f40a9fed3417"
+    },
+    {
+      "id": 835638890,
+      "tag": "v1.43",
+      "archive_tag": "v1.43",
+      "name": "Rifornimento.apk",
+      "size": 895103,
+      "digest": "sha256:4f328f3f9e89e28fb601da86993b828c2456e62cf23fcdde5ec588139dcc0d16"
+    },
+    {
+      "id": 835676528,
+      "tag": "v1.44",
+      "archive_tag": "v1.44",
+      "name": "Rifornimento.apk",
+      "size": 899199,
+      "digest": "sha256:a4d4834f424aa21a4ca3de91b44c307ff3606c8107b8af2dedcfb3ec7bc8a688"
+    },
+    {
+      "id": 835701365,
+      "tag": "v1.45",
+      "archive_tag": "v1.45",
+      "name": "Rifornimento.apk",
+      "size": 915583,
+      "digest": "sha256:b39d6da5bc874729fb93562ff604aeb5c0d00fbae6efca4c820156e8d3a6bcca"
+    },
+    {
+      "id": 835730318,
+      "tag": "v1.46",
+      "archive_tag": "v1.46",
+      "name": "Rifornimento.apk",
+      "size": 915583,
+      "digest": "sha256:7e6de9134839fddc69eb5a112eee67f127c542bfefd7a279c287f46c1b733c28"
+    },
+    {
+      "id": 835769526,
+      "tag": "v1.47",
+      "archive_tag": "v1.47",
+      "name": "Rifornimento.apk",
+      "size": 919679,
+      "digest": "sha256:158d0b92f126b54f6d26c90a2f53fb5e7e3010c3ab64df29119662d0e90c2132"
+    },
+    {
+      "id": 835827654,
+      "tag": "v1.48",
+      "archive_tag": "v1.48",
+      "name": "Rifornimento.apk",
+      "size": 919750,
+      "digest": "sha256:0b0eb1b1d716676dde1bff03ca63931031537e1c0d92991b8b12064670b40ff4"
+    },
+    {
+      "id": 835856460,
+      "tag": "v1.49",
+      "archive_tag": "v1.49",
+      "name": "Rifornimento.apk",
+      "size": 927942,
+      "digest": "sha256:c3877cf787e7161b08aa905299d16288f94c2e5be68ecd79d309b9df7ff900b8"
+    },
+    {
+      "id": 835880201,
+      "tag": "v1.50",
+      "archive_tag": "v1.50",
+      "name": "Rifornimento.apk",
+      "size": 927942,
+      "digest": "sha256:060cc2ffee514c8835c162c9fa782afcda4c2d3080d9d71788f114e3b6c25a9c"
+    },
+    {
+      "id": 835926951,
+      "tag": "v1.51",
+      "archive_tag": "v1.51",
+      "name": "Rifornimento.apk",
+      "size": 941098,
+      "digest": "sha256:e738dc5077e642d1eb6595814ada279c41520c00320bfcd7a07f08895ba7b584"
+    },
+    {
+      "id": 835953535,
+      "tag": "v1.52",
+      "archive_tag": "v1.52",
+      "name": "Rifornimento.apk",
+      "size": 949290,
+      "digest": "sha256:ed21ce3bb3ecee74100a15e3cc089dd2cc055a924e0560e2e92d4c6193da4d03"
+    },
+    {
+      "id": 835964020,
+      "tag": "v1.53",
+      "archive_tag": "v1.53",
+      "name": "Rifornimento.apk",
+      "size": 949290,
+      "digest": "sha256:da45aba0095410c21fdd295009d831fd5db56f6a79be66793bd7240e4cd777ef"
+    },
+    {
+      "id": 835970642,
+      "tag": "v1.54",
+      "archive_tag": "v1.54",
+      "name": "Rifornimento.apk",
+      "size": 949290,
+      "digest": "sha256:13990ee89a41f9c2e46dfa42c4b9d6bac354ea5cea7bf2308061b99413d6632d"
+    },
+    {
+      "id": 836000771,
+      "tag": "v1.55",
+      "archive_tag": "v1.55",
+      "name": "Rifornimento.apk",
+      "size": 953386,
+      "digest": "sha256:eafced0cbe9823793e5ae243dd96f39f457fb9fd19fc74579a486a156d774a97"
+    },
+    {
+      "id": 836023656,
+      "tag": "v1.56",
+      "archive_tag": "v1.56",
+      "name": "Rifornimento.apk",
+      "size": 957482,
+      "digest": "sha256:34a3b9425601b18dc371e3fdeab601997da99345cbfe3c35b616d3f20a64bb20"
+    },
+    {
+      "id": 836050337,
+      "tag": "v1.57",
+      "archive_tag": "v1.57",
+      "name": "Rifornimento.apk",
+      "size": 957482,
+      "digest": "sha256:3df79acc91b55987b6e2d9d60a3bab4af5d644964132f39b6d5a901d93473e01"
+    },
+    {
+      "id": 836120371,
+      "tag": "v1.58",
+      "archive_tag": "v1.58",
+      "name": "Rifornimento.apk",
+      "size": 978099,
+      "digest": "sha256:b08171d18a268b1c073d83c7bf45c67f576e17a8f83fcaf037c6738bc7fc8d30"
+    },
+    {
+      "id": 836143203,
+      "tag": "v1.59",
+      "archive_tag": "v1.59",
+      "name": "Rifornimento.apk",
+      "size": 986291,
+      "digest": "sha256:c6ac77baf3dfc91f0399bffd94fbfb3443c7fa3b7ec46f6461e2aa4556240bde"
+    },
+    {
+      "id": 836162358,
+      "tag": "v1.60",
+      "archive_tag": "v1.60",
+      "name": "Rifornimento.apk",
+      "size": 990387,
+      "digest": "sha256:0ae068e1c0b082cf16c53268106372b849150384d90c6727bb32070a9538e0e9"
+    },
+    {
+      "id": 836183287,
+      "tag": "v1.61",
+      "archive_tag": "v1.61",
+      "name": "Rifornimento.apk",
+      "size": 1002675,
+      "digest": "sha256:e183c95239c3b53f5b5fb6e89f753665995a9bbfbd9799caf748e220be3f2209"
+    },
+    {
+      "id": 836200046,
+      "tag": "v1.62",
+      "archive_tag": "v1.62",
+      "name": "Rifornimento.apk",
+      "size": 1002675,
+      "digest": "sha256:bfc3f37cd2dd4cdba5e2d8ac114b9f8c905c3a540146d238a8749ef0bb75145c"
+    },
+    {
+      "id": 836243631,
+      "tag": "v1.63",
+      "archive_tag": "v1.63",
+      "name": "Rifornimento.apk",
+      "size": 1006771,
+      "digest": "sha256:1046b264d31c9fc3eafb4cba0f6945b94526320fdc4df97c1a13966099ed279a"
+    },
+    {
+      "id": 836311392,
+      "tag": "v1.64",
+      "archive_tag": "v1.64",
+      "name": "Rifornimento.apk",
+      "size": 1162636,
+      "digest": "sha256:84f9d7996c64e38103e6b0c0237fce14978bb99a78a0d45c57e0fefc1921f843"
+    },
+    {
+      "id": 836348038,
+      "tag": "v1.65",
+      "archive_tag": "v1.65",
+      "name": "Rifornimento.apk",
+      "size": 1166732,
+      "digest": "sha256:68474ef9a2f84be40f5e13806e4da8af51f898d3c5f984d8b4c10bc9b04e4dd9"
+    },
+    {
+      "id": 836399623,
+      "tag": "v1.66",
+      "archive_tag": "v1.66",
+      "name": "Rifornimento.apk",
+      "size": 1166732,
+      "digest": "sha256:fbd8080963a601ff57c17ca20ca72b141ca2a3c2b654c5c298f0a7ab334708a7"
+    },
+    {
+      "id": 836425044,
+      "tag": "v1.66.1",
+      "archive_tag": "v1.66.1",
+      "name": "Rifornimento.apk",
+      "size": 1170828,
+      "digest": "sha256:ed6deb98b5f60a9ccb92c5599b4e37387316429bb6a74fe6e979bd30a563195a"
+    },
+    {
+      "id": 836457406,
+      "tag": "v1.67",
+      "archive_tag": "v1.67",
+      "name": "Rifornimento.apk",
+      "size": 1179177,
+      "digest": "sha256:64115c5ab090693f336e171cc786e556ca61d79ecdb691f5dbdec9f397fa1cea"
+    },
+    {
+      "id": 836478864,
+      "tag": "v1.67.1",
+      "archive_tag": "v1.67.1",
+      "name": "Rifornimento.apk",
+      "size": 1179177,
+      "digest": "sha256:f526b4d87a1610907f6b77c0497915fc098c684309c2c5fc5f136af6f86fefb4"
+    },
+    {
+      "id": 836504684,
+      "tag": "v1.68",
+      "archive_tag": "v1.68",
+      "name": "Rifornimento.apk",
+      "size": 1183273,
+      "digest": "sha256:56436b80a1b6788ad3ee6386fa1a3cd1e6eae7e0fe32c9010dad245e58750c29"
+    },
+    {
+      "id": 836560076,
+      "tag": "v1.69",
+      "archive_tag": "v1.69",
+      "name": "Rifornimento.apk",
+      "size": 1187369,
+      "digest": "sha256:dc1af62db1719d22a888baefbe4e072bdb28131503433621fea70743ecd3e6ed"
+    },
+    {
+      "id": 836708881,
+      "tag": "v1.70.1",
+      "archive_tag": "v1.70.1",
+      "name": "Rifornimento.apk",
+      "size": 1195561,
+      "digest": "sha256:a888c064cfd663a401820bb9c9fb54b9abfdc3857ffc04ea6c2f2abb94f4fcc1"
+    },
+    {
+      "id": 836723508,
+      "tag": "v1.70.2",
+      "archive_tag": "v1.70.2",
+      "name": "Rifornimento.apk",
+      "size": 1195561,
+      "digest": "sha256:a5608073bc2c532c426c277501e6e77c074a4292f3e338cde7412458acb8656e"
+    },
+    {
+      "id": 836792436,
+      "tag": "v1.70.3",
+      "archive_tag": "v1.70.3",
+      "name": "Rifornimento.apk",
+      "size": 1199657,
+      "digest": "sha256:1edd8f84122dcc330f8e6d60d1fbab5ff574821cb85c5c751bf580a2a5dae0a4"
+    },
+    {
+      "id": 836854446,
+      "tag": "v1.70.4",
+      "archive_tag": "v1.70.4",
+      "name": "Rifornimento.apk",
+      "size": 1203753,
+      "digest": "sha256:eeeffe82e4182816ad543366d2b83fab2a2947cea9486dc899e75e76f9a4c094"
+    },
+    {
+      "id": 836884185,
+      "tag": "v1.70.4.1",
+      "archive_tag": "v1.70.4.1",
+      "name": "Rifornimento.apk",
+      "size": 1207849,
+      "digest": "sha256:156dfaa7451e954d463451bbbca1d02ba8f1ca9c3e3559be86c268986683633b"
+    },
+    {
+      "id": 836889256,
+      "tag": "v1.70.4.2",
+      "archive_tag": "v1.70.4.2",
+      "name": "Rifornimento.apk",
+      "size": 1207849,
+      "digest": "sha256:f6d86365d78847a430607b35224b49fab328424da86d6074bd32bfbc2e4d5d06"
+    },
+    {
+      "id": 836906530,
+      "tag": "v1.70.4.3",
+      "archive_tag": "v1.70.4.3",
+      "name": "Rifornimento.apk",
+      "size": 1207849,
+      "digest": "sha256:cbb3961e35e050c61e4a01409bbd166b322d52cecd41c5a079358a025bd70098"
+    },
+    {
+      "id": 836948135,
+      "tag": "v1.70.4.4",
+      "archive_tag": "v1.70.4.4",
+      "name": "Rifornimento.apk",
+      "size": 1207849,
+      "digest": "sha256:ce29472e64bceb41856567d0ae5fffdbb83bf3d9cfb84243420cf475ab622c51"
+    },
+    {
+      "id": 836995882,
+      "tag": "v1.70.4.5",
+      "archive_tag": "v1.70.4.5",
+      "name": "Rifornimento.apk",
+      "size": 1211945,
+      "digest": "sha256:6a1490e2290811db878bf422e1c0cbac95b03358d01c5647caeb2fbf5f8e45bd"
+    },
+    {
+      "id": 837044234,
+      "tag": "v1.70.5",
+      "archive_tag": "v1.70.5",
+      "name": "Rifornimento.apk",
+      "size": 1220137,
+      "digest": "sha256:3acc5a8440a0cfdd4351bd47aabb0afd3ffd894035826dba3494b518fad855ae"
+    },
+    {
+      "id": 837165601,
+      "tag": "v1.70.6",
+      "archive_tag": "v1.70.6",
+      "name": "Rifornimento.apk",
+      "size": 1224233,
+      "digest": "sha256:7db61a932f2709ff88b3be63b4ea15d41ced8c19543b630cfb4cf35aa1ef71e1"
+    },
+    {
+      "id": 837218681,
+      "tag": "v1.70.7",
+      "archive_tag": "v1.70.7",
+      "name": "Rifornimento.apk",
+      "size": 1224233,
+      "digest": "sha256:dd4994066f9392cf2edab02745fba0d24189e796deeb7788577eca9c13bad77a"
+    },
+    {
+      "id": 837241055,
+      "tag": "v1.70.8",
+      "archive_tag": "v1.70.8",
+      "name": "Rifornimento.apk",
+      "size": 1224233,
+      "digest": "sha256:36bb201fa062deeda46693d7233960f91d222d9e2d9c3b0c5c29e0021de3a692"
+    },
+    {
+      "id": 837259875,
+      "tag": "v1.70.9",
+      "archive_tag": "v1.70.9",
+      "name": "Rifornimento.apk",
+      "size": 1228329,
+      "digest": "sha256:5fa9041b5f6cd5d8b986b9a9eed53d04f5d0632a94d089b742132c5e9de282d8"
+    },
+    {
+      "id": 837293140,
+      "tag": "v1.70.10",
+      "archive_tag": "v1.70.10",
+      "name": "Rifornimento.apk",
+      "size": 1228329,
+      "digest": "sha256:630ca57a5e0733998512407566aeba259799e5f5128cfbe45e3ecb19adbb558b"
+    },
+    {
+      "id": 837311461,
+      "tag": "v1.70.11",
+      "archive_tag": "v1.70.11",
+      "name": "Rifornimento.apk",
+      "size": 1228329,
+      "digest": "sha256:a1b627dc14505e3e3a65bf6af399aec8d568e61dbd23d88b5f6bffdcdfe85676"
+    },
+    {
+      "id": 837368247,
+      "tag": "v1.70.12",
+      "archive_tag": "v1.70.12",
+      "name": "Rifornimento.apk",
+      "size": 1228621,
+      "digest": "sha256:e4279ad60b8b0e72eb7c12b3f0aaa6213913f6723bb911b7288b1f9275644bcf"
+    },
+    {
+      "id": 837388817,
+      "tag": "v1.70.13",
+      "archive_tag": "v1.70.13",
+      "name": "Rifornimento.apk",
+      "size": 1232717,
+      "digest": "sha256:9539010078a3b2a1a35970ee59900cc609ca1e26ba50def2b4bb0b69b4423a58"
+    },
+    {
+      "id": 837431348,
+      "tag": "v1.70.14",
+      "archive_tag": "v1.70.14",
+      "name": "Rifornimento.apk",
+      "size": 1228329,
+      "digest": "sha256:883584717061d7717465440a60680addbaf1712d544662c5c3bf8a286b0ebaa1"
+    },
+    {
+      "id": 837456827,
+      "tag": "v1.71",
+      "archive_tag": "v1.71",
+      "name": "Rifornimento.apk",
+      "size": 1236521,
+      "digest": "sha256:c848063da43a75b6a773322869ef7cbc15076ff7ac7a25e25dd257638c7ad6ee"
+    },
+    {
+      "id": 837484029,
+      "tag": "v1.71.1",
+      "archive_tag": "v1.71.1",
+      "name": "Rifornimento.apk",
+      "size": 1236521,
+      "digest": "sha256:77935b97736d02a4aa9fd724a81bd479164bb44c35d49bb94fc22021d8ba4d2a"
+    },
+    {
+      "id": 837551261,
+      "tag": "v1.71.3",
+      "archive_tag": "v1.71.3",
+      "name": "Rifornimento.apk",
+      "size": 1240695,
+      "digest": "sha256:02d754d9c0733df69cfb42deaa0eb889ea00230fae3028a8a6605ffa8caa946c"
+    },
+    {
+      "id": 837575497,
+      "tag": "v1.71.4",
+      "archive_tag": "v1.71.4",
+      "name": "Rifornimento.apk",
+      "size": 1240695,
+      "digest": "sha256:f681ff0be400c25631c08f2c4a540531d558415c0f999a904a7798599db06da6"
+    },
+    {
+      "id": 837590864,
+      "tag": "v1.71.5",
+      "archive_tag": "v1.71.5",
+      "name": "Rifornimento.apk",
+      "size": 1244935,
+      "digest": "sha256:2d81bdc16a9c7686473ed1e69c8d3444d9018855f62978ad0731f62b7cb33be9"
+    },
+    {
+      "id": 837605061,
+      "tag": "v1.72",
+      "archive_tag": "v1.72",
+      "name": "Rifornimento.apk",
+      "size": 1244935,
+      "digest": "sha256:20197b4afae0446723afe04b7fb8af99d0690db23eb48c1773ed5ebcb66e8973"
+    },
+    {
+      "id": 837612952,
+      "tag": "v1.72.1",
+      "archive_tag": "v1.72.1",
+      "name": "Rifornimento.apk",
+      "size": 1249031,
+      "digest": "sha256:a0b6cfa5b58b9f9578e3be46f76826d9c30c9998b65fa32a47150f7ca1acbbf5"
+    },
+    {
+      "id": 837655992,
+      "tag": "v1.72.2",
+      "archive_tag": "v1.72.2",
+      "name": "Rifornimento.apk",
+      "size": 1249031,
+      "digest": "sha256:d6980bfb836ee5a8d891573adadc1302e978807b1229bd72b0d5b744159db760"
+    },
+    {
+      "id": 837686527,
+      "tag": "v1.72.3",
+      "archive_tag": "v1.72.3",
+      "name": "Rifornimento.apk",
+      "size": 1249031,
+      "digest": "sha256:abaa7744afd10b11a22f72ecbef9495b79e67bd5e92d56103efb2cdfa1407718"
+    },
+    {
+      "id": 837705506,
+      "tag": "v1.72.4",
+      "archive_tag": "v1.72.4",
+      "name": "Rifornimento.apk",
+      "size": 1253127,
+      "digest": "sha256:241689681da22ee767e9cc8032805c49d7fb7d6beb0260b912070372257a4271"
+    },
+    {
+      "id": 837718835,
+      "tag": "v1.72.5",
+      "archive_tag": "v1.72.5",
+      "name": "Rifornimento.apk",
+      "size": 1253127,
+      "digest": "sha256:c48af2bd77f67102a9efdf9e69fcb378081b79c08af2064be2380859c9399415"
+    },
+    {
+      "id": 837773371,
+      "tag": "v1.73",
+      "archive_tag": "v1.73",
+      "name": "Rifornimento.apk",
+      "size": 1257223,
+      "digest": "sha256:f2d91b383ca1786590d1349c3e709f721df8959f872a9334910e98a6459fd77f"
+    },
+    {
+      "id": 837789142,
+      "tag": "v1.73.1",
+      "archive_tag": "v1.73.1",
+      "name": "Rifornimento.apk",
+      "size": 1257223,
+      "digest": "sha256:77ee7d4e0efed9306f14491e2fd2ee2b75020d55c8107c7f8aa01c344d7eb70c"
+    },
+    {
+      "id": 837801382,
+      "tag": "v1.73.2",
+      "archive_tag": "v1.73.2",
+      "name": "Rifornimento.apk",
+      "size": 1261319,
+      "digest": "sha256:543a0712fbfaf9e1d58a0bf3e0b70d5c84c9a3ebb6ebf297b910ef3e7fa8c55b"
+    },
+    {
+      "id": 837864400,
+      "tag": "v1.73.3",
+      "archive_tag": "v1.73.3",
+      "name": "Rifornimento.apk",
+      "size": 1261319,
+      "digest": "sha256:9572394ff70b333d46b51e7e02b66a62beab51779e30868ebee433393c0c208d"
+    },
+    {
+      "id": 837927782,
+      "tag": "v1.73.4",
+      "archive_tag": "v1.73.4",
+      "name": "Rifornimento.apk",
+      "size": 1265415,
+      "digest": "sha256:a5c313a6f9a45664073ba0b43227faae8640c6f929417c7bfd95d54827bfd568"
+    },
+    {
+      "id": 837944064,
+      "tag": "v1.73.5",
+      "archive_tag": "v1.73.5",
+      "name": "Rifornimento.apk",
+      "size": 1265415,
+      "digest": "sha256:fb500e53f91560515a9042aad8ca1857efaa110b09dd1271a16ce373652ac910"
+    },
+    {
+      "id": 837963021,
+      "tag": "v1.73.6",
+      "archive_tag": "v1.73.6",
+      "name": "Rifornimento.apk",
+      "size": 1265415,
+      "digest": "sha256:e1f61578812c62717e1af2377c815401e591be5d6367caba9c68fb402f3b4ef2"
+    },
+    {
+      "id": 838018694,
+      "tag": "v1.73.7",
+      "archive_tag": "v1.73.7",
+      "name": "Rifornimento.apk",
+      "size": 1269511,
+      "digest": "sha256:8597f2c54572f594ac6e86a8b457e3c654b816cf6708b615bc11e1ab55749500"
+    },
+    {
+      "id": 838043584,
+      "tag": "v1.74",
+      "archive_tag": "v1.74",
+      "name": "Rifornimento.apk",
+      "size": 1273607,
+      "digest": "sha256:94f58a22edfcde5f35eaf7bd5c236610a379cf4741ceb9676396cde73c4089f5"
+    },
+    {
+      "id": 838083383,
+      "tag": "v1.74.1",
+      "archive_tag": "v1.74.1",
+      "name": "Rifornimento.apk",
+      "size": 1273607,
+      "digest": "sha256:a515cd0d59726a4e53317759e03105d7fe38a86841fbb13e2d73e5896ac32189"
+    },
+    {
+      "id": 838123097,
+      "tag": "v1.74.2",
+      "archive_tag": "v1.74.2",
+      "name": "Rifornimento.apk",
+      "size": 1277703,
+      "digest": "sha256:f525c76dbedb4eaea735666283ae2c25e88fb567f1c0e4655ecc6d039473bac3"
+    },
+    {
+      "id": 838175075,
+      "tag": "v1.74.3",
+      "archive_tag": "v1.74.3",
+      "name": "Rifornimento.apk",
+      "size": 1961803,
+      "digest": "sha256:a32d6207ee7772c6e891c9c0263f5008dc76d7f99c63cdfec140abe0741dd1a8"
+    },
+    {
+      "id": 838193225,
+      "tag": "v1.74.4",
+      "archive_tag": "v1.74.4",
+      "name": "Rifornimento.apk",
+      "size": 1961803,
+      "digest": "sha256:63c69bcbedb943f513a2f94adea2bf4923d69e35172cd660220ce67a0796843d"
+    },
+    {
+      "id": 838241030,
+      "tag": "v1.74.5",
+      "archive_tag": "v1.74.5",
+      "name": "Rifornimento.apk",
+      "size": 1965899,
+      "digest": "sha256:839021694f6bcfe403dcd41a04ff6b61a29c08503864af1f62b41a672624d09a"
+    },
+    {
+      "id": 838268305,
+      "tag": "v1.74.6",
+      "archive_tag": "v1.74.6",
+      "name": "Rifornimento.apk",
+      "size": 1965972,
+      "digest": "sha256:405c830e6e8af23efd49c727202fc2322c615ef1b1956ca0160a3168dd12469c"
+    },
+    {
+      "id": 838289550,
+      "tag": "v1.74.7",
+      "archive_tag": "v1.74.7",
+      "name": "Rifornimento.apk",
+      "size": 1965972,
+      "digest": "sha256:52fe9709fed18ca60a433cc949cad9361e05fc359a3cec9f1e7cf2d44516f3c9"
+    },
+    {
+      "id": 838309939,
+      "tag": "v1.74.8",
+      "archive_tag": "v1.74.8",
+      "name": "Rifornimento.apk",
+      "size": 1965972,
+      "digest": "sha256:a911664f0a28be268eda139584e1258f016644c574183d56ff09232b5ffa2ba4"
+    },
+    {
+      "id": 838334283,
+      "tag": "v1.75",
+      "archive_tag": "v1.75",
+      "name": "Rifornimento.apk",
+      "size": 1974164,
+      "digest": "sha256:b624aae20302e6a177cb22c75d398ac536e3cf6d00bf26d9ebd9ee7dc69f07fe"
+    },
+    {
+      "id": 838353334,
+      "tag": "v1.76",
+      "archive_tag": "v1.76",
+      "name": "Rifornimento.apk",
+      "size": 1978260,
+      "digest": "sha256:7988793fe079adc31d24022159e257b874d2131e89bb10d33623afaf6d0738d8"
+    },
+    {
+      "id": 838396172,
+      "tag": "v1.76.1",
+      "archive_tag": "v1.76.1",
+      "name": "Rifornimento.apk",
+      "size": 1978260,
+      "digest": "sha256:7ba14b45c369fd434737c09611a97ce3c2846eab30c67be5d0f01d737a756109"
+    },
+    {
+      "id": 838440748,
+      "tag": "v1.77",
+      "archive_tag": "v1.77",
+      "name": "Rifornimento.apk",
+      "size": 1978260,
+      "digest": "sha256:32a3458509bd2420d524e54d6f7a8579a477b4ab82d2fb18f36b0393bdf7cf84"
+    },
+    {
+      "id": 838462219,
+      "tag": "v1.77.1",
+      "archive_tag": "v1.77.1",
+      "name": "Rifornimento.apk",
+      "size": 1978260,
+      "digest": "sha256:d203d9db610adc5a6a343571c174628454a86225b0be93b0bed796f191e54e34"
+    },
+    {
+      "id": 838497200,
+      "tag": "v1.77.2",
+      "archive_tag": "v1.77.2",
+      "name": "Rifornimento.apk",
+      "size": 1978260,
+      "digest": "sha256:93d90807063f037c706b1b9f5eb30923feec9f5a6ae8480b688ec75fa68f1651"
+    },
+    {
+      "id": 838511473,
+      "tag": "v1.77.3",
+      "archive_tag": "v1.77.3",
+      "name": "Rifornimento.apk",
+      "size": 1978260,
+      "digest": "sha256:6dc240b230ba71c97d6d71228b263aa391b977950f7a32b216bb95ca82d14609"
+    },
+    {
+      "id": 838521815,
+      "tag": "v1.77.4",
+      "archive_tag": "v1.77.4",
+      "name": "Rifornimento.apk",
+      "size": 1978260,
+      "digest": "sha256:614ba7c75ab5e35cef6e8c764b3a8a368c15f25984d012e2a9e73d6d1b4d18e2"
+    },
+    {
+      "id": 842772173,
+      "tag": "v1.77.5",
+      "archive_tag": "v1.77.5",
+      "name": "Rifornimento.apk",
+      "size": 1982356,
+      "digest": "sha256:422d7a4c0bd58566902907765d9a38f09dbc59722ae14c03390409ac0ceff832"
+    },
+    {
+      "id": 842788610,
+      "tag": "v1.77.6",
+      "archive_tag": "v1.77.6",
+      "name": "Rifornimento.apk",
+      "size": 1982356,
+      "digest": "sha256:4f74b9b0762e04756c825fbe09a144e6ec1d7cbea9cd99990905be2f6dea0fb5"
+    },
+    {
+      "id": 847671929,
+      "tag": "v1.77.7",
+      "archive_tag": "v1.77.7",
+      "name": "Rifornimento.apk",
+      "size": 1982356,
+      "digest": "sha256:2a781cce5592db348f98f7d6d2ad14c7c588a112d70efb5bc66c00b7b6aad89e"
+    },
+    {
+      "id": 847716672,
+      "tag": "v1.78",
+      "archive_tag": "v1.78",
+      "name": "Rifornimento.apk",
+      "size": 1986452,
+      "digest": "sha256:a2046f92410ae1aaae2abcbd99d53b2941de74c4819acb6ff74a678ca420ebb4"
+    },
+    {
+      "id": 847789808,
+      "tag": "v1.78.1",
+      "archive_tag": "v1.78.1",
+      "name": "Rifornimento.apk",
+      "size": 1986452,
+      "digest": "sha256:442e7853767c1a830235f441c20b1889afa26ee5c16c4a546ed71182c92cb46b"
+    },
+    {
+      "id": 847818985,
+      "tag": "v1.78.2",
+      "archive_tag": "v1.78.2",
+      "name": "Rifornimento.apk",
+      "size": 1994644,
+      "digest": "sha256:eb211529e3a0c62b8efa6d27bdd4789feb13c059b0a1f55b43f0ffaf85e8f82e"
+    },
+    {
+      "id": 848050011,
+      "tag": "v1.79",
+      "archive_tag": "v1.79",
+      "name": "Rifornimento.apk",
+      "size": 16140252,
+      "digest": "sha256:2187cc0b3e461735adddac043092f3af7110d8329495a0befde41f61c555c4f2"
+    },
+    {
+      "id": 848068787,
+      "tag": "v1.79.1",
+      "archive_tag": "v1.79.1",
+      "name": "Rifornimento.apk",
+      "size": 16144348,
+      "digest": "sha256:540e8619257ddadf7899dd88ef0f6d56d000ddc82c1b902f19e8bad58b00ac59"
+    },
+    {
+      "id": 850695987,
+      "tag": "v1.79.2",
+      "archive_tag": "v1.79.2",
+      "name": "Rifornimento.apk",
+      "size": 16148444,
+      "digest": "sha256:e65d23d310b17f3540ab5e2cd83f2c695c9996a14d146fff483ccedb5825f96c"
+    },
+    {
+      "id": 850792220,
+      "tag": "v1.80",
+      "archive_tag": "v1.80",
+      "name": "Rifornimento.apk",
+      "size": 16164828,
+      "digest": "sha256:6987dd1c30b34175d9e7649bdea177c7ce691c306976a2e95d501cc489138771"
+    },
+    {
+      "id": 867857524,
+      "tag": "v1.81",
+      "archive_tag": "v1.81",
+      "name": "Rifornimento.apk",
+      "size": 16181212,
+      "digest": "sha256:0daf0d99a7808c04bb871f6f07162fec7ad71ef538c454950c0cf8ee740de80e"
+    },
+    {
+      "id": 867866652,
+      "tag": "v1.82",
+      "archive_tag": "v1.82",
+      "name": "Rifornimento.apk",
+      "size": 16181212,
+      "digest": "sha256:23865907fbbf4499a09008508a185dbf6b677de22528033af254031868c43597"
+    },
+    {
+      "id": 867888176,
+      "tag": "v1.83",
+      "archive_tag": "v1.83",
+      "name": "Rifornimento.apk",
+      "size": 16181212,
+      "digest": "sha256:0f3a1a673ffc6742136f1f94bd15da401c94152e799f105eff393bdaf60b8ab7"
+    },
+    {
+      "id": 868630224,
+      "tag": "v1.84",
+      "archive_tag": "v1.84",
+      "name": "Rifornimento.apk",
+      "size": 16181212,
+      "digest": "sha256:113ee048acc27d68cb2b4571dc36f7126474a2a11c9f7bbde59709216c893bf1"
+    },
+    {
+      "id": 868722546,
+      "tag": "fluid-preview-168",
+      "archive_tag": "fluid-preview-168",
+      "name": "Rifornimento-Fluid.apk",
+      "size": 41694160,
+      "digest": "sha256:1bcefba42fdbd0470678e2d7279d83322b1e258bd92a6d184faaa6638165fb63"
+    },
+    {
+      "id": 868769084,
+      "tag": "v1.85",
+      "archive_tag": "v1.85",
+      "name": "Rifornimento.apk",
+      "size": 38792143,
+      "digest": "sha256:3437cd77dfdf7edf955da699ca54bb0dce64806640837619bb391bb4ee07c0ce"
+    },
+    {
+      "id": 868784216,
+      "tag": "v1.86",
+      "archive_tag": "v1.86",
+      "name": "Rifornimento.apk",
+      "size": 38792143,
+      "digest": "sha256:9ecf1ea19105ef996ea79361a29cda6598fe9f92300955e6ef15dabc2603a49f"
+    },
+    {
+      "id": 868810184,
+      "tag": "v1.87",
+      "archive_tag": "v1.87",
+      "name": "Rifornimento.apk",
+      "size": 38792143,
+      "digest": "sha256:43f4425e0bc64c56381452823e03b1633760c3ebdfa32e512c37298da4134104"
+    },
+    {
+      "id": 874757976,
+      "tag": "v1.88",
+      "archive_tag": "v1.88",
+      "name": "Rifornimento.apk",
+      "size": 38792143,
+      "digest": "sha256:83f33e1b7cb00e1877c6557f608a59899a760abc55e70cd2f484d1908e635808"
+    },
+    {
+      "id": 876316386,
+      "tag": "v1.89",
+      "archive_tag": "v1.89",
+      "name": "Rifornimento.apk",
+      "size": 38808527,
+      "digest": "sha256:4a2fb309c5294e6b7afdd3d32a1cec51a01364020277364c35da6d1ca97d69e6"
+    },
+    {
+      "id": 878118261,
+      "tag": "v1.90",
+      "archive_tag": "v1.90",
+      "name": "Rifornimento.apk",
+      "size": 38808527,
+      "digest": "sha256:ab6d6bc13528d1b60c765a60502a022eb646394b64442e587f2481e7ec111a82"
+    },
+    {
+      "id": 878267528,
+      "tag": "v1.91",
+      "archive_tag": "v1.91",
+      "name": "Rifornimento.apk",
+      "size": 38808527,
+      "digest": "sha256:0de8cd592fe83ae698d4e5e31346a3fe09b59c4f44cb7e18b25006918be8d27e"
+    },
+    {
+      "id": 878296301,
+      "tag": "v1.93",
+      "archive_tag": "v1.93",
+      "name": "Rifornimento.apk",
+      "size": 38824911,
+      "digest": "sha256:11169660596477d61b89b3ddd69038c5f7089ee21cabc0cdac6c84dbfc2a92be"
+    },
+    {
+      "id": 878445485,
+      "tag": "v1.94",
+      "archive_tag": "v1.94",
+      "name": "Rifornimento.apk",
+      "size": 38824911,
+      "digest": "sha256:5a00b9159aad98cea98e4d65e3d2223f17d4ff5464ac6c97f76c56b1dc4cb845"
+    },
+    {
+      "id": 878485859,
+      "tag": "v1.96",
+      "archive_tag": "v1.96",
+      "name": "Rifornimento.apk",
+      "size": 38824911,
+      "digest": "sha256:80b17bf6115d570419c9ace9990e6442597318064fe1424a680d1e4562195d77"
+    },
+    {
+      "id": 878518986,
+      "tag": "v1.97",
+      "archive_tag": "v1.97",
+      "name": "Rifornimento.apk",
+      "size": 38824911,
+      "digest": "sha256:9107f85eaed7a14d4a3bcec9fb25a83814b83d2339ff747ea25e6b29eda22c73"
+    },
+    {
+      "id": 878554321,
+      "tag": "v1.98",
+      "archive_tag": "v1.98",
+      "name": "Rifornimento.apk",
+      "size": 38824911,
+      "digest": "sha256:b817a762b70848fa179aa6b3a7d6290cefd5634f371a54f66f5842666b9acaf5"
+    },
+    {
+      "id": 878646170,
+      "tag": "v1.99",
+      "archive_tag": "v1.99",
+      "name": "Rifornimento.apk",
+      "size": 38824911,
+      "digest": "sha256:07ecbf25ff17b5763701894f1ad7616a9ee6223924579058687b450f628e9c00"
+    },
+    {
+      "id": 879823820,
+      "tag": "v1.100",
+      "archive_tag": "v1.100",
+      "name": "Rifornimento.apk",
+      "size": 38841295,
+      "digest": "sha256:b258609e9599a02477f0d7cd828b5287dca3564ba9eead1463a92c8a3d72c01f"
+    },
+    {
+      "id": 879886213,
+      "tag": "v1.101",
+      "archive_tag": "v1.101",
+      "name": "Rifornimento.apk",
+      "size": 38841295,
+      "digest": "sha256:b7e1842eb38ae8e62e0780c4813bd0a2783e713a9657c947b1375ff2f155ae76"
+    },
+    {
+      "id": 879986791,
+      "tag": "v1.102",
+      "archive_tag": "v1.102",
+      "name": "Rifornimento.apk",
+      "size": 38841295,
+      "digest": "sha256:8077256fa835b6cb770b05372a0af78f835a3634991e0cfd76fd855305e5dc54"
+    },
+    {
+      "id": 880061627,
+      "tag": "v1.103",
+      "archive_tag": "v1.103",
+      "name": "Rifornimento.apk",
+      "size": 38841295,
+      "digest": "sha256:538e3b2828878c62840854cce18e4a4b470073f5434afbf99bc86cfa53d79a00"
+    },
+    {
+      "id": 880152052,
+      "tag": "v1.104",
+      "archive_tag": "v1.104",
+      "name": "Rifornimento.apk",
+      "size": 38841295,
+      "digest": "sha256:d5cb544d16a8e81323272be6ebf042b529455ca4ece76e6920387e83af281ce7"
+    },
+    {
+      "id": 880244762,
+      "tag": "v1.105",
+      "archive_tag": "v1.105",
+      "name": "Rifornimento.apk",
+      "size": 38841295,
+      "digest": "sha256:84ffd529273cee570d5b892d47a2de544917bc915751588f235b197e125a0de6"
+    },
+    {
+      "id": 880473986,
+      "tag": "v1.106",
+      "archive_tag": "v1.106",
+      "name": "Rifornimento.apk",
+      "size": 38841295,
+      "digest": "sha256:37df6003aae74f669af5a29630825957b96538951efa8f535d7f6694c0476318"
+    },
+    {
+      "id": 880702597,
+      "tag": "v1.108",
+      "archive_tag": "v1.108",
+      "name": "Rifornimento.apk",
+      "size": 38841295,
+      "digest": "sha256:485c0496975a8ae657bcaaa565df716e572517cdc9ac357d73281ed675f03efe"
+    },
+    {
+      "id": 880731325,
+      "tag": "v1.107",
+      "archive_tag": "v1.107",
+      "name": "Rifornimento.apk",
+      "size": 38841295,
+      "digest": "sha256:4e757b8dcb3dd802172eea6bf50e76ea9497490bca18642fc50b968b0b807445"
+    },
+    {
+      "id": 880902804,
+      "tag": "v1.109",
+      "archive_tag": "v1.109",
+      "name": "Rifornimento.apk",
+      "size": 38857679,
+      "digest": "sha256:c0c4f10da978100405a582ed315be0692492c3e8e8519dc8706ca2c3707021c3"
+    },
+    {
+      "id": 881003181,
+      "tag": "v1.110",
+      "archive_tag": "v1.110",
+      "name": "Rifornimento.apk",
+      "size": 38857679,
+      "digest": "sha256:b324bcee4df1dbc2d4d71ccd1ffc80467dc448b05db7bef0ac80ca8f75cae246"
+    },
+    {
+      "id": 881644002,
+      "tag": "v1.112",
+      "archive_tag": "v1.112",
+      "name": "Rifornimento.apk",
+      "size": 38857679,
+      "digest": "sha256:7cbd6947fe5f0ee221dcaaa4b8c69515e654307dbb15f14250395a4ba1fdf72b"
+    },
+    {
+      "id": 885741281,
+      "tag": "v1.113",
+      "archive_tag": "v1.113",
+      "name": "Rifornimento.apk",
+      "size": 87047666,
+      "digest": "sha256:d9082d152eb6d22bf24302d2262631f98c59b215de0c27068fad6dbcc0a97382"
+    },
+    {
+      "id": 887828499,
+      "tag": "v1.114",
+      "archive_tag": "v1.114",
+      "name": "Rifornimento.apk",
+      "size": 87064050,
+      "digest": "sha256:469acef822a3cb23782e20beceabe719b24150339d7981605737cf83beed2d20"
+    },
+    {
+      "id": 943522730,
+      "tag": "v1.115",
+      "archive_tag": "v1.115",
+      "name": "Rifornimento.apk",
+      "size": 87064050,
+      "digest": "sha256:b085de9fd2307670a233e0ff165d5fc92932204121ad2e1434d0435f5bbb0366"
+    },
+    {
+      "id": 943567844,
+      "tag": "v1.116",
+      "archive_tag": "v1.116",
+      "name": "Rifornimento.apk",
+      "size": 39967068,
+      "digest": "sha256:c3980cd9f5765df067fb09c8b2f0d1f252bf12268929b73902a4bb440cf990d7"
+    },
+    {
+      "id": 943658989,
+      "tag": "v1.117",
+      "archive_tag": "v1.117",
+      "name": "Rifornimento.apk",
+      "size": 39983452,
+      "digest": "sha256:8cc1ba4674e1ce01d6addc6dfd1b4d932c1cbd04ae1771a39e7e2b0162c57b6f"
+    },
+    {
+      "id": 943743105,
+      "tag": "v1.118",
+      "archive_tag": "v1.118",
+      "name": "Rifornimento.apk",
+      "size": 39983452,
+      "digest": "sha256:f97e75d671d4dc1a754467dbb5c766a2957ca53aba7ec1e8a61a092c291edef0"
+    },
+    {
+      "id": 943814747,
+      "tag": "v1.119",
+      "archive_tag": "v1.119",
+      "name": "Rifornimento.apk",
+      "size": 43101735,
+      "digest": "sha256:b00f67c7827aaaadbf31cdca719edb375466564c5f20d48c3508c839a31162dc"
+    },
+    {
+      "id": 945070148,
+      "tag": "v1.120",
+      "archive_tag": "v1.120",
+      "name": "Rifornimento.apk",
+      "size": 40003988,
+      "digest": "sha256:5af3f8f0b3b137b4f81d974c4590c94785a15682e53ea769a8145f957d465338"
+    },
+    {
+      "id": 945137804,
+      "tag": "v1.121",
+      "archive_tag": "v1.121",
+      "name": "Rifornimento.apk",
+      "size": 40003988,
+      "digest": "sha256:bfef661c376642a81d21ab0e55444db7a4ac653e62c05842bbdfedb73f5070e8"
+    },
+    {
+      "id": 945466587,
+      "tag": "v1.122",
+      "archive_tag": "v1.122",
+      "name": "Rifornimento.apk",
+      "size": 40003988,
+      "digest": "sha256:9344dc2f7a2cb5fac6949801c2461175ccc09159443e5927506ed5ba5b1c1e06"
+    },
+    {
+      "id": 945530487,
+      "tag": "v1.123",
+      "archive_tag": "v1.123",
+      "name": "Rifornimento.apk",
+      "size": 40003988,
+      "digest": "sha256:887b35240abbc1cd28df65bea5570313a0bb420d19456f33f217db070d1c74cb"
+    },
+    {
+      "id": 946883299,
+      "tag": "v1.124",
+      "archive_tag": "v1.124",
+      "name": "Rifornimento.apk",
+      "size": 40003988,
+      "digest": "sha256:5951c5cfe708e559a9ab94797e351163814a0a8d809a5ac453e99d792d372259"
+    },
+    {
+      "id": 952892208,
+      "tag": "v1.125",
+      "archive_tag": "v1.125",
+      "name": "Rifornimento.apk",
+      "size": 40003988,
+      "digest": "sha256:b6613eff37c22166953a759effd81aa440e0a9a0c11acb608508a545da699b6c"
+    },
+    {
+      "id": 952913305,
+      "tag": "v1.126",
+      "archive_tag": "v1.126",
+      "name": "Rifornimento.apk",
+      "size": 40003988,
+      "digest": "sha256:2028be086341c135b115930b0c71531c42fc4e4cd7aebf73eb1a6045b46481f9"
+    },
+    {
+      "id": 954420144,
+      "tag": "v1.127",
+      "archive_tag": "v1.127",
+      "name": "Rifornimento.apk",
+      "size": 40008420,
+      "digest": "sha256:12223b376a97276dfae06cee537c0af9d7f0afa5b6b9ebec6cf9afccdeea8638"
+    }
+  ]
+}
