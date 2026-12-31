@@ -270,7 +270,12 @@ jobs:
           test -n "$OLD"
           test "$OLD" = "$NEW"
           AAPT=$(command -v aapt)
-          "$AAPT" dump badging "$PROJ/build/Rifornimento.apk" | grep -q "package: name='com.mdovideo.rifornimento' versionCode='186' versionName='1.127'"
+          VC=$(grep -o 'android:versionCode="[0-9]*"' "$PROJ/AndroidManifest.xml" | head -1 | cut -d'"' -f2)
+          VN=$(grep -o 'android:versionName="[^"]*"' "$PROJ/AndroidManifest.xml" | head -1 | cut -d'"' -f2)
+          [[ "$VC" =~ ^[1-9][0-9]*$ ]]
+          [[ "$VN" =~ ^[0-9]+(\.[0-9]+)+$ ]]
+          BADGING=$("$AAPT" dump badging "$PROJ/build/Rifornimento.apk")
+          grep -Fq "package: name='com.mdovideo.rifornimento' versionCode='$VC' versionName='$VN'" <<< "$BADGING"
           echo "Firma, package e versione compatibili"
       - name: APK di prova (solo archivio privato)
         if: github.ref != 'refs/heads/main' || inputs.universal_apk

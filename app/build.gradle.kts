@@ -1,3 +1,5 @@
+import javax.xml.parsers.DocumentBuilderFactory
+
 plugins {
     id("com.android.application") version "8.13.2"
     id("org.jetbrains.kotlin.android") version "2.3.21"
@@ -6,6 +8,18 @@ plugins {
 // The store release is optimized for the user's ARM64 phones/tablets.
 // A separate compatibility build is available with -PuniversalApk=true.
 val universalApk = providers.gradleProperty("universalApk").orNull == "true"
+
+// Keep the release version in one source of truth: the checked-in manifest.
+val versionManifest = DocumentBuilderFactory.newInstance().apply {
+    isNamespaceAware = true
+    setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+}.newDocumentBuilder().parse(file("AndroidManifest.xml")).documentElement
+val androidManifestNamespace = "http://schemas.android.com/apk/res/android"
+val manifestVersionCode = versionManifest.getAttributeNS(androidManifestNamespace, "versionCode").toInt()
+val manifestVersionName = versionManifest.getAttributeNS(androidManifestNamespace, "versionName")
+require(manifestVersionCode > 0 && manifestVersionName.matches(Regex("[0-9]+(\\.[0-9]+)+"))) {
+    "Invalid release version in AndroidManifest.xml"
+}
 android {
     namespace = "com.mdovideo.rifornimento"
     compileSdk = 36
@@ -13,8 +27,8 @@ android {
         applicationId = "com.mdovideo.rifornimento"
         minSdk = 26
         targetSdk = 34
-        versionCode = 186
-        versionName = "1.127"
+        versionCode = manifestVersionCode
+        versionName = manifestVersionName
         if (!universalApk) {
             ndk { abiFilters.add("arm64-v8a") }
         }
